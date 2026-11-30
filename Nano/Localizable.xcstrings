@@ -581,6 +581,16 @@
         }
       }
     },
+    "%@ stopped": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ durdu"
+          }
+        }
+      }
+    },
     "%@ tokens": {
       "localizations": {
         "tr": {
@@ -2330,6 +2340,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aksesuar"
+          }
+        }
+      }
+    },
+    "Account or billing problem. Check your account.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesap ya da ödeme sorunu. Hesabını kontrol et."
           }
         }
       }
@@ -15956,6 +15976,16 @@
         }
       }
     },
+    "Sign-in failed. Run /login in the session.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturum açılamadı. Oturumda /login çalıştır."
+          }
+        }
+      }
+    },
     "Sign-in took too long. Try connecting again.": {
       "localizations": {
         "tr": {
@@ -16596,6 +16626,16 @@
         }
       }
     },
+    "Stopped on an error": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hatayla durdu"
+          }
+        }
+      }
+    },
     "Stops the current Quill dictation and pastes the text.": {
       "localizations": {
         "tr": {
@@ -17176,6 +17216,26 @@
         }
       }
     },
+    "The reply hit the output limit.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cevap çıktı limitine takıldı."
+          }
+        }
+      }
+    },
+    "The request failed (%@).": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İstek başarısız oldu (%@)."
+          }
+        }
+      }
+    },
     "The second focus": {
       "localizations": {
         "tr": {
@@ -17262,6 +17322,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sunucunun %@ için verdiği yanıt anlaşılamadı."
+          }
+        }
+      }
+    },
+    "The service is overloaded or down. Try again in a moment.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Servis aşırı yüklü ya da çalışmıyor. Biraz sonra tekrar dene."
           }
         }
       }
@@ -18422,6 +18492,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kullanım sorguları doğrudan her agent'ın sağlayıcısına gider"
+          }
+        }
+      }
+    },
+    "Usage limit reached.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım limiti doldu."
+          }
+        }
+      }
+    },
+    "Usage limit reached. Resets at %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım limiti doldu. %@ itibarıyla açılıyor."
           }
         }
       }
