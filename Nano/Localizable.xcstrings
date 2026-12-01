@@ -235,6 +235,16 @@
         }
       }
     },
+    "%@ asks": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ soruyor"
+          }
+        }
+      }
+    },
     "%@ can't go in a %@ slot. %@": {
       "localizations": {
         "tr": {
@@ -19108,6 +19118,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erişilebilirlik izni bekleniyor"
+          }
+        }
+      }
+    },
+    "Waiting for approval": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onay bekliyor"
           }
         }
       }
