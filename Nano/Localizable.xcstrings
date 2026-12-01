@@ -2754,6 +2754,16 @@
         }
       }
     },
+    "Agent working": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent çalışıyor"
+          }
+        }
+      }
+    },
     "Agents": {
       "localizations": {
         "tr": {
