@@ -996,6 +996,8 @@ private struct AgentNotificationCard: View {
             styled
                 .lineLimit(attention.headlineMaxLines)
                 .fixedSize(horizontal: false, vertical: true)
+                // The whole target, however the headline shortened it.
+                .help(attention.detail ?? attention.displayHeadline)
         }
     }
 
