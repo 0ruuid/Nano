@@ -1053,3 +1053,11 @@ final class NanoRestingIslandTests: XCTestCase {
         XCTAssertTrue(NanoSettings(defaults: defaults).showsMenuBarIcon)
     }
 }
+
+final class NanoRestingWorkSizeTests: XCTestCase {
+    @MainActor
+    func testWorkingIslandClearsTheNotchForItsOutline() {
+        XCTAssertEqual(IslandViewModel.notchRestingSize(notchWidth: 185, notchHeight: 32, attached: true, working: true),
+                       CGSize(width: 211, height: 35))
+    }
+}
