@@ -468,6 +468,8 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .init("Live hooks", "Connect agents for approvals and questions", .agents, anchor: "agents.hooks"),
             .init("Codex approvals", "Answer them in Nano or leave them to Codex", .agents, anchor: "agents.codexApprovals"),
             .init("Open sessions in cmux", "Jump to the exact cmux tab running a session", .agents, anchor: "agents.cmux"),
+            .init("Agent sounds", "A sound when an agent needs approval or asks a question", .agents, anchor: "agents.alerts.sounds"),
+            .init("Usage alerts", "A card when a usage limit passes a level", .agents, anchor: "agents.alerts.usage"),
             .init("Claude usage", "Local status data for the 5h and 7d windows", .agents, anchor: "agents.claudeUsage"),
             .init("Sessions and usage", "Which agents Nano tracks", .agents, anchor: "agents.providers"),
             .init("Quill insights", "Speed, time saved, words, streak", .voiceDictation),
