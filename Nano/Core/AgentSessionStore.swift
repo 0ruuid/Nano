@@ -662,6 +662,8 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var hostBundleID: String? = nil
     /// The cmux workspace and tab running this session, from its hooks.
     var cmuxLocation: CmuxSessionJump.Location? = nil
+    /// The Warp terminal session running this session, from its hooks.
+    var warpSessionID: String? = nil
 
     /// What to call this session on screen.
     ///
@@ -2124,6 +2126,10 @@ final class AgentSessionStore: ObservableObject {
             session.cmuxLocation = state.cmuxLocation
             changed = true
         }
+        if session.warpSessionID != state.warpSessionID {
+            session.warpSessionID = state.warpSessionID
+            changed = true
+        }
         if let detail = state.lastToolInputDescription, session.currentActivity != detail {
             session.currentActivity = detail
             changed = true
@@ -2189,6 +2195,7 @@ final class AgentSessionStore: ObservableObject {
         built.host = state.host
         built.hostBundleID = state.hostBundleID
         built.cmuxLocation = state.cmuxLocation
+        built.warpSessionID = state.warpSessionID
         built.startedAt = state.firstSeen
         // The same silence rule as `merge`. A disk scan rebuilds the list
         // without hook-only sessions, and this path puts them back, so
@@ -4407,6 +4414,7 @@ enum AgentSessionParsers {
         if winner.host == nil { winner.host = other.host }
         if winner.hostBundleID == nil { winner.hostBundleID = other.hostBundleID }
         if winner.cmuxLocation == nil { winner.cmuxLocation = other.cmuxLocation }
+        if winner.warpSessionID == nil { winner.warpSessionID = other.warpSessionID }
         if winner.gitBranch == nil { winner.gitBranch = other.gitBranch }
         if winner.startedAt == nil { winner.startedAt = other.startedAt }
         if winner.contextWindow == nil { winner.contextWindow = other.contextWindow }
