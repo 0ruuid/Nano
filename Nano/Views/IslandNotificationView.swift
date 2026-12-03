@@ -886,29 +886,22 @@ private struct AgentNotificationCard: View {
         VStack(alignment: .leading, spacing: 4) {
             headline
             if let command = attention.commandPreview {
+                // Six lines fit. A longer command says so, rather than
+                // looking complete while its tail is out of sight.
+                let overflows = AgentApprovalCopy.wrappedLineCount(
+                    command, perLine: IslandAgentAttention.commandCharactersPerLine
+                ) > IslandAgentAttention.commandVisibleLines
                 ScrollView(.vertical) {
                     Text(Self.highlightedCommand(command)).font(.system(size: 11, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
+                        .padding(.bottom, overflows ? ScrollForTheRestHint.clearance : 0)
                 }
+                .modifier(ScrollForTheRestHint(shows: overflows, inset: 5))
                 .frame(height: IslandAgentAttention.commandBoxHeight(command))
                 .background(.white.opacity(0.025), in: RoundedRectangle(cornerRadius: 7))
                 .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.15), lineWidth: 0.75))
-                // Six lines fit. A longer command says so, rather than
-                // looking complete while its tail is out of sight.
-                .overlay(alignment: .bottomTrailing) {
-                    if AgentApprovalCopy.wrappedLineCount(command, perLine: IslandAgentAttention.commandCharactersPerLine) > IslandAgentAttention.commandVisibleLines {
-                        Text("Scroll for the rest")
-                            .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.7))
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.black.opacity(0.75), in: Capsule())
-                            .padding(5)
-                            .allowsHitTesting(false)
-                    }
-                }
             } else if let detail = attention.displayDetail, !detail.isEmpty {
                 Text(detail)
                     .font(.system(size: 10.5))
@@ -943,17 +936,10 @@ private struct AgentNotificationCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, ScrollForTheRestHint.clearance)
             }
+            .modifier(ScrollForTheRestHint(shows: true, inset: 0))
             .frame(height: CGFloat(attention.headlineMaxLines) * IslandAgentAttention.headlineLineHeight)
-            .overlay(alignment: .bottomTrailing) {
-                Text("Scroll for the rest")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.7))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(.black.opacity(0.75), in: Capsule())
-                    .allowsHitTesting(false)
-            }
         } else {
             text
                 .lineLimit(attention.headlineMaxLines)
@@ -1869,5 +1855,43 @@ private struct AgentSetupCard: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.nanoPress)
+    }
+}
+
+/// "Scroll for the rest" over a scroll box whose content runs past it. The
+/// content leaves `clearance` below its last line, so scrolled to the end the
+/// hint covers nothing, and on macOS 15 and later the hint goes away there.
+private struct ScrollForTheRestHint: ViewModifier {
+    static let clearance: CGFloat = 20
+    let shows: Bool
+    let inset: CGFloat
+    @State private var atEnd = false
+
+    func body(content: Content) -> some View {
+        Group {
+            if #available(macOS 15.0, *) {
+                content.onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.containerSize.height >= geometry.contentSize.height - 2
+                } action: { _, isAtEnd in
+                    atEnd = isAtEnd
+                }
+            } else {
+                content
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if shows, !atEnd {
+                Text("Scroll for the rest")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.7))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.black.opacity(0.75), in: Capsule())
+                    .padding(inset)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: atEnd)
     }
 }
