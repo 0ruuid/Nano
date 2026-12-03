@@ -224,11 +224,9 @@ final class IslandViewModel: ObservableObject {
     }()
     lazy var modelPricing = NanoModelPricing()
     lazy var tokenLedger = TokenLedger(resolver: modelPricing)
-    /// Sounds and reminders for agent cards.
+    /// The approval and question sound, and usage cards.
     lazy var agentAlerts = AgentAlertCenter(
         preferences: { [unowned self] in settings.agentAlerts },
-        isPending: { [unowned self] id in hookBridge.pending.contains { $0.id == id } },
-        represent: { [weak self] attention in self?.routeNotification(.agent(attention)) },
         presentUsage: { [weak self] alert in self?.routeNotification(.usage(alert)) }
     )
 

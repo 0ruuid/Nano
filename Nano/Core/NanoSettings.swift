@@ -647,8 +647,7 @@ final class NanoSettings: ObservableObject {
         didSet { defaults.set(opensSessionsInCmux, forKey: Key.opensSessionsInCmux) }
     }
 
-    /// Sounds, quiet conditions and reminders for agent alerts, kept as one
-    /// value. Sounds are on by default.
+    /// Agent sounds and usage alerts, kept as one value. Both are on by default.
     @Published var agentAlerts: AgentAlertPreferences {
         didSet {
             guard agentAlerts != oldValue, let data = try? JSONEncoder().encode(agentAlerts) else { return }

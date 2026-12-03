@@ -463,7 +463,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
         case update(NanoUpdate)
         /// Something Quill learned from the user's fixes, offered to keep.
         case quillSuggestion(VoiceDictationCorrection)
-        /// A usage window past the user's threshold, or back after a reset.
+        /// A usage window past the user's threshold.
         case usage(AgentUsageAlert)
     }
 
@@ -787,15 +787,12 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
 
     static func usage(_ alert: AgentUsageAlert) -> Self {
         let percent = Int(alert.window.usedPercent.rounded())
-        let title = alert.kind == .threshold
-            ? "\(alert.provider.title) \(alert.window.label) limit at \(percent)%"
-            : "\(alert.provider.title) \(alert.window.label) limit reset"
         return IslandNotification(
             id: UUID(),
             source: .agent,
-            title: title,
-            subtitle: alert.kind == .threshold ? alert.window.resetCountdown.map { "Resets in \($0)" } : "\(percent)% used now",
-            symbol: alert.kind == .threshold ? "gauge.with.dots.needle.67percent" : "arrow.clockwise",
+            title: "\(alert.provider.title) \(alert.window.label) limit at \(percent)%",
+            subtitle: alert.window.resetCountdown.map { "Resets in \($0)" },
+            symbol: "gauge.with.dots.needle.67percent",
             duration: 8,
             coalesceKey: "usage:\(alert.key)",
             payload: .usage(alert),

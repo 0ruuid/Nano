@@ -1605,9 +1605,8 @@ private struct QuillSuggestionCard: View {
     }
 }
 
-/// Offer to connect an agent that appeared after setup. Shown once per agent.
-/// A usage window past the threshold, or back after a reset: who, which
-/// window, how much, and when it resets.
+/// A usage window past the threshold: who, which window, how much, and when
+/// it resets.
 private struct AgentUsageAlertCard: View {
     let alert: AgentUsageAlert
     @ObservedObject var settings: NanoSettings
@@ -1616,23 +1615,13 @@ private struct AgentUsageAlertCard: View {
 
     private var headline: String {
         let window = "\(alert.provider.title) \(alert.window.label)"
-        switch alert.kind {
-        case .threshold:
-            return settings.usageDisplayMode == .used
-                ? "\(window): \(Int(used.rounded()))% used"
-                : "\(window): \(Int(alert.window.remainingPercent.rounded()))% left"
-        case .reset:
-            return "\(window) limit reset"
-        }
+        return settings.usageDisplayMode == .used
+            ? "\(window): \(Int(used.rounded()))% used"
+            : "\(window): \(Int(alert.window.remainingPercent.rounded()))% left"
     }
 
     private var detail: String {
-        switch alert.kind {
-        case .threshold:
-            return alert.window.resetCountdown.map { "Resets in \($0)" } ?? "Close to the limit"
-        case .reset:
-            return "\(Int(alert.window.remainingPercent.rounded()))% available again"
-        }
+        alert.window.resetCountdown.map { "Resets in \($0)" } ?? "Close to the limit"
     }
 
     var body: some View {
@@ -1655,7 +1644,7 @@ private struct AgentUsageAlertCard: View {
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.12))
                         Capsule()
-                            .fill(alert.kind == .reset ? Color.green.opacity(0.8) : alert.provider.accentColor)
+                            .fill(alert.provider.accentColor)
                             .frame(width: proxy.size.width * used / 100)
                     }
                 }
@@ -1670,6 +1659,7 @@ private struct AgentUsageAlertCard: View {
     }
 }
 
+/// Offer to connect an agent that appeared after setup. Shown once per agent.
 private struct AgentSetupCard: View {
     let provider: AgentProviderID
     @ObservedObject var viewModel: IslandViewModel

@@ -1919,7 +1919,7 @@ private struct AgentSettingsPane: View {
                 .settingsAnchor("agents.cmux")
             }
 
-            AgentAlertSettingsSections(settings: settings, alerts: viewModel.agentAlerts)
+            AgentAlertSettingsSections(settings: settings)
 
             SettingsCard {
                 ClaudeLocalUsageRow(settings: settings, service: viewModel.agentService)
