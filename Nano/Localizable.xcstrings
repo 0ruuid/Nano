@@ -16646,16 +16646,6 @@
         }
       }
     },
-    "Stopped on an error": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hatayla durdu"
-          }
-        }
-      }
-    },
     "Stops the current Quill dictation and pastes the text.": {
       "localizations": {
         "tr": {

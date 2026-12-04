@@ -1100,5 +1100,4 @@ final class AgentStopReasonTests: XCTestCase {
         XCTAssertEqual(AgentStopReason.limitReset(in: [fiveHour, weekly], now: now), weekly.resetsAt)
         XCTAssertNil(AgentStopReason.limitReset(in: [roomy], now: now))
     }
-
 }
