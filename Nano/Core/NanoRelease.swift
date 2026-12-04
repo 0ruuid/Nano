@@ -334,6 +334,12 @@ final class NanoUpdateChecker: ObservableObject {
     /// feed or a cache hands back is checked against this before it opens.
     nonisolated static func isNanoRelease(_ url: URL, repository: String = NanoLinks.repository) -> Bool {
         guard isSecure(url), url.host?.lowercased() == "github.com", url.port == nil, url.user == nil else { return false }
+        // The raw path, still percent-encoded: `%2f`, `%5c` and `;` change
+        // which page GitHub serves.
+        let raw = url.path(percentEncoded: true)
+        guard url.absoluteString.lowercased().hasPrefix("https://github.com/"),
+              !raw.contains(where: { "%\\;".contains($0) })
+        else { return false }
         let path = url.path.lowercased()
         return path.hasPrefix("/\(repository.lowercased())/releases/")
             && !url.pathComponents.contains { $0 == ".." || $0 == "." }

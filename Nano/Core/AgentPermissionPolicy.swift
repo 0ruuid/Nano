@@ -20,7 +20,7 @@ enum AgentPermissionScope {
         "git", "ls", "pwd", "wc", "cat", "head", "tail", "rg", "grep", "echo", "which",
     ]
     private static let readOnlyGit: Set<String> = [
-        "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog", "remote", "fetch",
+        "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog", "fetch",
     ]
 
     /// `localSettingsIgnored` says whether git ignores the project's
@@ -150,7 +150,7 @@ enum AgentPermissionScope {
     static func safePathOrDomainRule(_ content: String) -> Bool {
         if content.hasPrefix("domain:") {
             let host = content.dropFirst("domain:".count).lowercased()
-            return !host.isEmpty && !host.contains("*") && !localHosts.contains(where: { host.hasPrefix($0) })
+            return isPublicHostName(host)
         }
         let path = normalized(content)
         guard !path.isEmpty, !content.hasPrefix("//") else { return false }
@@ -182,7 +182,18 @@ enum AgentPermissionScope {
         return absolute.split(separator: "/").count >= 3
     }
 
-    private static let localHosts = ["localhost", "127.", "0.0.0.0", "169.254.", "[::1]", "::1"]
+    /// A named public host: no address literal in any spelling (decimal,
+    /// hex, IPv6), no local or internal name, no stray whitespace.
+    private static func isPublicHostName(_ host: String) -> Bool {
+        let host = host.lowercased()
+        guard !host.isEmpty, host.allSatisfy({ ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "." || $0 == "-" })
+        else { return false }
+        // `127.1`, `2130706433` and `0x7f.1` are all loopback to curl.
+        let labels = host.split(separator: ".")
+        if labels.allSatisfy({ $0.allSatisfy(\.isNumber) || $0.hasPrefix("0x") }) { return false }
+        let local = ["localhost", "local", "internal", "lan", "home", "arpa"]
+        return !local.contains { host == $0 || host.hasSuffix("." + $0) }
+    }
 
     private static func normalized(_ path: String) -> String {
         var text = path
@@ -275,7 +286,7 @@ enum AgentPermissionScope {
 /// outside the project all take the hold. Within readable commands it
 /// knows which git, find, rm and SQL forms destroy work.
 enum AgentCommandRisk {
-    static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "ksh", "tcsh", "csh"]
+    static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "ksh", "tcsh", "csh", "pwsh", "powershell"]
     static let interpreters: Set<String> = shells.union([
         "python", "python3", "node", "ruby", "perl", "php", "osascript", "deno", "bun", "lua", "rscript", "swift", "irb",
     ])
@@ -325,7 +336,7 @@ enum AgentCommandRisk {
     /// are redirections, not background jobs.
     private static func segments(_ command: String) -> [String] {
         var text = command
-        for redirect in [">&", "<&"] { text = text.replacingOccurrences(of: redirect, with: redirect.dropLast() + "") }
+        for redirect in [">&", "<&", ">|"] { text = text.replacingOccurrences(of: redirect, with: redirect.dropLast() + "") }
         let breaks = Set(";|&\n\r".unicodeScalars)
         var parts: [String] = []
         var current = String.UnicodeScalarView()
@@ -464,7 +475,8 @@ enum AgentCommandRisk {
         // A glob, brace or `=cmd` in the program name hides which program runs.
         guard !first.contains(where: { "[]?*{}=$~".contains($0) }) else { return nil }
         return Command(
-            program: URL(fileURLWithPath: first).lastPathComponent.lowercased(),
+            // `URL` would read `.` as the current folder's name.
+            program: first == "." ? "." : URL(fileURLWithPath: first).lastPathComponent.lowercased(),
             args: Array(raw.dropFirst()),
             wrapped: wrapped
         )
@@ -560,17 +572,22 @@ enum AgentCommandRisk {
         case "rm", "unlink":
             return true
         case "chmod", "chown", "chgrp":
-            return shortFlag("R") || flags.contains("--recursive")
+            return shortFlag("R") || flags.contains("--recursive") || args.contains { !$0.hasPrefix("-") && writesOutside($0) }
         case "find":
             return args.contains { ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"].contains($0) }
-        case "rsync":
-            return args.contains { $0.hasPrefix("--delete") || $0 == "--remove-source-files" }
         case "sed":
             return shortFlag("i") || flags.contains { $0.hasPrefix("--in-place") }
         case "tee":
             return args.contains { !$0.hasPrefix("-") && writesOutside($0) }
-        case "mv", "cp", "ln":
-            return args.contains { !$0.hasPrefix("-") && writesOutside($0) }
+        case "mv", "cp", "ln", "install", "touch", "mkdir", "ditto", "rsync", "scp", "tar", "unzip", "sort", "patch":
+            // Any path or option value outside the project may be written.
+            return args.contains { arg in
+                if !arg.hasPrefix("-") { return writesOutside(arg) }
+                if let equals = arg.firstIndex(of: "=") { return writesOutside(String(arg[arg.index(after: equals)...])) }
+                return arg.count > 2 && !arg.hasPrefix("--") && writesOutside(String(arg.dropFirst(2)))
+            } || (program == "rsync" && args.contains { $0.hasPrefix("--delete") || $0 == "--remove-source-files" })
+        case "npm", "pnpm", "yarn", "bun":
+            return args.contains { $0 == "-g" || $0 == "--global" || $0.hasPrefix("--prefix") }
         case "git":
             return gitDestroys(args)
         default:
@@ -578,44 +595,66 @@ enum AgentCommandRisk {
         }
     }
 
+    /// Subcommands read below, plus ones that only read or add history.
+    /// Anything else, a user's alias included, takes the hold.
+    private static let knownGit: Set<String> = [
+        "", "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog", "fetch",
+        "pull", "push", "commit", "add", "checkout", "switch", "branch", "merge", "rebase", "reset", "clean",
+        "stash", "tag", "init", "clone", "restore", "rm", "mv", "gc", "worktree", "reflog", "update-ref",
+        "config", "bisect", "cherry-pick", "revert", "grep", "remote", "submodule", "ls-remote", "rev-list",
+        "cat-file", "help", "version", "notes", "format-patch", "am", "apply", "range-diff", "show-ref", "for-each-ref",
+    ]
+
     private static func gitDestroys(_ args: [String]) -> Bool {
-        guard let git = gitSubcommand(args) else { return true }
+        guard let git = gitSubcommand(args), knownGit.contains(git.name) else { return true }
         let rest = Array(args.dropFirst(git.index + 1))
         let flags = rest.filter { $0.hasPrefix("-") }
         let paths = rest.filter { !$0.hasPrefix("-") }
         func short(_ letter: Character) -> Bool {
             flags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
         }
-        if flags.contains(where: { $0 == "--output" || $0.hasPrefix("--output=") }) { return true }
+        // Git takes any unambiguous start of a long option: `--forc` is
+        // `--force`.
+        func long(_ name: String) -> Bool {
+            flags.contains { flag in
+                let base = flag.split(separator: "=", maxSplits: 1).first.map(String.init) ?? flag
+                return base.count >= 4 && base.hasPrefix("--") && name.hasPrefix(base)
+            }
+        }
+        if long("--output") || long("--exec") { return true }
         switch git.name {
         case "push":
             return short("f") || short("d")
-                || flags.contains { $0.hasPrefix("--force") || $0 == "--mirror" || $0 == "--delete" || $0 == "--prune" }
+                || long("--force") || long("--force-with-lease") || long("--mirror") || long("--delete") || long("--prune")
                 || paths.contains { $0.hasPrefix(":") || $0.hasPrefix("+") }
-        case "reset": return flags.contains { ["--hard", "--merge", "--keep"].contains($0) }
-        case "clean": return short("f") || flags.contains("--force")
+        case "reset": return long("--hard") || long("--merge") || long("--keep")
+        case "clean": return short("f") || long("--force")
         case "branch":
-            return short("D") || short("f") || flags.contains("--force")
-                || (flags.contains { $0 == "-d" || $0 == "--delete" } && flags.contains("--force"))
+            return short("D") || short("f") || long("--force")
+                || ((short("d") || long("--delete")) && long("--force"))
         case "checkout":
             // A name can be a branch or a path, and a path discards edits.
             // Only creating a branch is known not to; `git switch` changes
-            // branches without the hold.
-            // Any option beyond these may name paths (`--pathspec-from-file`)
-            // or discard edits.
+            // branches without the hold. Any other option may name paths
+            // (`--pathspec-from-file`) or discard edits.
             let known: Set<String> = ["-b", "-q", "--quiet", "-t", "--track", "--no-track", "--detach", "-"]
             if flags.contains(where: { !known.contains($0) }) || rest.contains("--") { return true }
             if flags.contains("-b") { return false }
             return !paths.isEmpty
-        case "switch": return short("f") || flags.contains { $0 == "--force" || $0 == "--discard-changes" }
-        case "restore": return true
-        case "rm": return short("r") || short("f") || flags.contains { $0 == "--force" || $0 == "--recursive" }
+        case "switch": return short("f") || long("--force") || long("--discard-changes")
+        case "restore":
+            // Only unstaging leaves the working tree alone.
+            return !(flags.allSatisfy { $0 == "--staged" || $0 == "-S" } && !flags.isEmpty)
+        case "rm": return short("r") || short("f") || long("--force") || long("--recursive")
         case "stash": return ["drop", "clear"].contains(paths.first ?? "")
         case "reflog": return ["expire", "delete"].contains(paths.first ?? "")
-        case "gc": return flags.contains { $0.hasPrefix("--prune") }
-        case "worktree": return paths.first == "remove" && (short("f") || flags.contains("--force"))
-        case "update-ref": return short("d") || flags.contains("--delete")
-        case "filter-branch", "filter-repo": return true
+        case "gc": return long("--prune")
+        case "worktree": return paths.first == "remove" && (short("f") || long("--force"))
+        case "update-ref": return short("d") || long("--delete")
+        case "rebase": return short("x")
+        // Settings can point hooks, pagers and editors at any program.
+        case "config", "bisect", "submodule", "am", "apply": return true
+        case "clone": return paths.dropFirst().contains(where: writesOutside)
         default: return false
         }
     }
@@ -702,9 +741,10 @@ enum AgentDecisionLog {
         #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|auth|cookie|credential)[\w-]{0,40}["']?\s*[:=]\s*)("[^"]*"|'[^']*')"#,
         #"(?i)((?:authorization|x-api-key|api-key|cookie)["']?\s*[:=]\s*["']?(?:bearer\s+|basic\s+|token\s+)?)[^"'\n]+"#,
         #"(?i)(bearer\s+)[^\s"']+"#,
-        #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)[\w-]{0,40}["']?\s*[:=]\s*["']?)[^\s"',}]+"#,
-        #"(?i)((?:^|\s)--?[\w-]{0,40}(?:token|password|passwd|secret|key|cookie|credential|user)[\w-]{0,20}[ =])("[^"]*"|'[^']*'|[^\s"']+)"#,
+        #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|pass|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth|jwt|session|sid|signature)[\w-]{0,40}["']?\s*[:=]\s*["']?)[^\s"',}]+"#,
+        #"(?i)((?:^|\s)--?[\w-]{0,40}(?:token|pass|pwd|secret|key|cookie|credential|user|auth|jwt|session|sid|signature)[\w-]{0,20}[ =])("[^"]*"|'[^']*'|[^\s"']+)"#,
         #"((?:^|\s)-[upb](?: +|(?=[^\s-])))("[^"]*"|'[^']*'|[^\s"']+)"#,
+        #"(?i)(_auth(?:token)?\s+)("[^"]*"|'[^']*'|[^\s"']+)"#,
         #"()(?:sk-[A-Za-z0-9_-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*|hooks\.slack\.com/services/[\w/]+)"#,
     ].map { try! NSRegularExpression(pattern: $0) }
 }

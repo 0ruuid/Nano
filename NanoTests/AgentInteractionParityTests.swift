@@ -1433,7 +1433,9 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         for bad in ["http://github.com/valenxi0/Nano/releases/tag/v1", "https://evil.example/valenxi0/Nano/releases/x.dmg",
                     "https://github.com/someone/Nano/releases/x.dmg", "https://github.com/valenxi0/Nano/archive/x.zip",
                     "https://github.com:8443/valenxi0/Nano/releases/x.dmg",
-                    "https://github.com/valenxi0/Nano/releases/..", "https://github.com/valenxi0/Nano/releases/../../x"] {
+                    "https://github.com/valenxi0/Nano/releases/..", "https://github.com/valenxi0/Nano/releases/../../x",
+                    "https://github.com/valenxi0/Nano/releases/%2e%2e/x", "https://github.com/valenxi0/Nano/releases/x%2fy",
+                    "https://github.com/valenxi0/Nano/releases/x;y", "https://github.com:/valenxi0/Nano/releases/x"] {
             XCTAssertFalse(NanoUpdateChecker.isNanoRelease(URL(string: bad)!), bad)
         }
     }
@@ -1498,6 +1500,34 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
                                 ("curl -b 'session=abc123' x", "abc123"), ("mysql -pabc123", "abc123"),
                                 ("curl -u me:abc123 x", "abc123")] {
             XCTAssertFalse(AgentDecisionLog.redacted(input).contains(secret), input)
+        }
+    }
+
+    func testAbbreviatedOptionsAndOutsideWritesHold() {
+        for command in ["echo x >| /etc/hosts", ". ./x.sh", "git reset --har", "git push --forc", "git push --del origin x",
+                        "git rm --recurs a", "git switch --discard", "install a /etc/x", "rsync a /etc/x", "touch /etc/x",
+                        "mkdir ~/x", "tar -C ~ -xf a.tar", "unzip a.zip -d/etc", "sort -o /etc/x a", "npm install -g x",
+                        "chmod 777 /etc/x", "git clone u /etc/x", "git config core.hooksPath x", "git rebase --exec 'rm x' main",
+                        "git bisect run ./x", "pwsh -c 'rm x'", "git co ."] {
+            XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
+        }
+        for command in ["git restore --staged a", "mkdir build", "touch a.txt", "npm install", "git rebase main"] {
+            XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
+        }
+    }
+
+    func testDomainRulesRefuseAddressesAndLocalNames() {
+        for host in ["2130706433", "0x7f000001", "127.1", "0", "[::]", "[::ffff:127.0.0.1]", " evil.com", "10.0.0.1",
+                     "printer.local", "metadata.google.internal", "localhost"] {
+            XCTAssertFalse(AgentPermissionScope.safePathOrDomainRule("domain:" + host), host)
+        }
+        XCTAssertTrue(AgentPermissionScope.safePathOrDomainRule("domain:api.example.com"))
+    }
+
+    func testDecisionLogBlanksPassAuthAndSessionValues() {
+        for input in ["--pass abc123", "--passphrase abc123", "--auth abc123", "--jwt abc123", "--sessionid=abc123",
+                      "DB_PASS=abc123", "sid=abc123", "signature=abc123", "npm config set //r/:_authToken abc123"] {
+            XCTAssertFalse(AgentDecisionLog.redacted(input).contains("abc123"), input)
         }
     }
 }
