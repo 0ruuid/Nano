@@ -2294,6 +2294,16 @@
         }
       }
     },
+    "Accept every edit %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tüm düzenlemeleri kabul et"
+          }
+        }
+      }
+    },
     "Access %@.": {
       "localizations": {
         "tr": {
@@ -3144,12 +3154,32 @@
         }
       }
     },
+    "Allow all edits": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm düzenlemelere izin ver"
+          }
+        }
+      }
+    },
     "Allow audio access": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Ses erişimine izin ver"
+          }
+        }
+      }
+    },
+    "Allow folder": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klasöre izin ver"
           }
         }
       }
@@ -3170,6 +3200,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mikrofona izin ver"
+          }
+        }
+      }
+    },
+    "Allow work in %@ %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ %1$@ içinde çalışmaya izin ver"
           }
         }
       }
@@ -3240,6 +3280,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yanlış duyulan hâli (isteğe bağlı)"
+          }
+        }
+      }
+    },
+    "Always allow %@ %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ %1$@ için hep izin ver"
           }
         }
       }
@@ -5884,6 +5934,16 @@
         }
       }
     },
+    "Decision log": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karar kaydı"
+          }
+        }
+      }
+    },
     "Deep Work": {
       "localizations": {
         "tr": {
@@ -6270,6 +6330,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Üstten uzaklık"
+          }
+        }
+      }
+    },
+    "Don't ask again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir daha sorma"
           }
         }
       }
@@ -6960,6 +7030,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Island'ı kendiliğinden açan olaylar. Canlı görmek için önizlemeye tıkla."
+          }
+        }
+      }
+    },
+    "Every allow and deny you give from Nano, one line each.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano'dan verdiğin her izin ve ret, her biri bir satır."
           }
         }
       }
@@ -8224,6 +8304,16 @@
         }
       }
     },
+    "Hold to allow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basılı tut"
+          }
+        }
+      }
+    },
     "Hold to talk, release to paste": {
       "localizations": {
         "tr": {
@@ -8800,6 +8890,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Her proje için kendi klasöründe ayrı bir liste tut."
+          }
+        }
+      }
+    },
+    "Keep a log of approvals": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onayların kaydını tut"
           }
         }
       }
@@ -9482,6 +9582,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Konum kapalı"
+          }
+        }
+      }
+    },
+    "Log file": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıt dosyası"
           }
         }
       }
@@ -16616,6 +16726,16 @@
         }
       }
     },
+    "Stays on this Mac. Commands are cut at 200 characters.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sadece bu Mac'te kalır. Komutlar 200 karakterde kesilir."
+          }
+        }
+      }
+    },
     "Step %lld of %lld": {
       "localizations": {
         "tr": {
@@ -17592,6 +17712,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bu ayar bu Mac'te kullanılamıyor."
+          }
+        }
+      }
+    },
+    "This command can destroy work. Hold to allow it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu komut iş kaybettirebilir. İzin vermek için basılı tut."
           }
         }
       }
@@ -20352,6 +20482,16 @@
         }
       }
     },
+    "for this session": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bu oturum boyunca"
+          }
+        }
+      }
+    },
     "ggml Q5_0 via whisper.cpp (Metal)": {
       "localizations": {
         "tr": {
@@ -20408,6 +20548,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld dk sonra"
+          }
+        }
+      }
+    },
+    "in this project": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bu projede"
           }
         }
       }
