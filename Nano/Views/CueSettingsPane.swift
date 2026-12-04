@@ -39,8 +39,14 @@ struct CueSettingsPane: View {
 
     private var cueFacts: [SettingsStageFact] {
         let open = store.items.filter { !$0.isDone }
-        let projects = Set(open.compactMap(\.folderID)).count
-        var facts = [SettingsStageFact(value: "\(open.count)", label: projects > 0 ? "open in \(projects) project\(projects == 1 ? "" : "s")" : "open")]
+        // Same count as the headline below: the Inbox is a place too.
+        let places = Set(open.map(\.folderID)).count
+        let label: LocalizedStringResource = switch places {
+        case 0: "open"
+        case 1: "open in 1 place"
+        default: "open in \(places) places"
+        }
+        var facts = [SettingsStageFact(value: "\(open.count)", label: label)]
         if settings.cueQuickCaptureEnabled {
             facts.append(.init(value: settings.cueQuickCaptureHotkey.displayString, label: "quick capture"))
         }
@@ -242,7 +248,7 @@ private struct CueOverviewTab: View {
             (kind, store.items.filter { $0.kind == kind }.count)
         }
         return VStack(alignment: .leading, spacing: 8) {
-            Text("What you save")
+            Text("Everything you've saved")
                 .font(.system(size: 11.5))
                 .foregroundStyle(.secondary)
             GeometryReader { proxy in
@@ -737,7 +743,7 @@ struct CueStageArt: View {
                             Text("Prompt").font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                         if !item.images.isEmpty {
-                            Text("\(item.images.count) screenshot\(item.images.count == 1 ? "" : "s")")
+                            (item.images.count == 1 ? Text("1 screenshot") : Text("\(item.images.count) screenshots"))
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                     }

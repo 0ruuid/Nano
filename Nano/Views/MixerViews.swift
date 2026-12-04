@@ -622,7 +622,9 @@ struct MixerSettingsPane: View {
                 + (output.map { [SettingsStageFact(label: "Output: \($0)")] } ?? [])
         ) {
             if settings.isEnabled(.mixer) {
-                SettingsSection(footer: "Apps you adjust in the Mixer are listed under Adjusted apps.") {
+                SettingsSection(footer: adjustedApps.isEmpty
+                                ? LocalizedStringResource("Apps you adjust in the Mixer show up here.")
+                                : LocalizedStringResource("Apps you adjust in the Mixer are listed under Adjusted apps.")) {
                     SettingsRow("Open Mixer", subtitle: "Set each app's volume from the island.") {
                         Button("Open", action: openMixer).controlSize(.small)
                     }

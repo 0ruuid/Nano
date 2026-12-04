@@ -45,8 +45,8 @@ struct VoiceDictationSettingsPane: View {
             glow: SettingsStageGlow.bit(.voiceDictation),
             art: AnyView(QuillStageArt(settings: settings, history: controller.history)),
             facts: [
-                SettingsStageFact(value: settings.voiceDictationEngine.title, label: ""),
-                SettingsStageFact(label: settings.voiceDictationEngine.choiceTitle),
+                SettingsStageFact(value: settings.voiceDictationEngine.title, verbatim: ""),
+                SettingsStageFact(verbatim: settings.voiceDictationEngine.choiceTitle),
                 SettingsStageFact(label: "Audio never leaves this Mac"),
             ]
         ) {

@@ -132,7 +132,7 @@ enum NanoCrestWave {
     }
 
     static let textOpacity: [NSNumber] = crest.map {
-        NSNumber(value: 0.5 + 0.5 * $0)
+        NSNumber(value: 0.72 + 0.28 * $0)
     }
 }
 
@@ -919,7 +919,7 @@ private final class NanoActivityChipView: NSView {
                 width: advance,
                 height: 12
             )
-            glyph.opacity = 0.5
+            glyph.opacity = 0.72
             layer?.addSublayer(glyph)
             glyphLayers.append(glyph)
         }
@@ -935,7 +935,7 @@ private final class NanoActivityChipView: NSView {
 
         guard isAnimating, window != nil else {
             rimLayer.transform = CATransform3DIdentity
-            for glyph in glyphLayers { glyph.opacity = 0.5 }
+            for glyph in glyphLayers { glyph.opacity = 0.72 }
             return
         }
 

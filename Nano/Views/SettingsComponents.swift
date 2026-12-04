@@ -97,6 +97,16 @@ struct SettingsStageFact: Hashable {
     var value: String?
     var label: String
     var isWarning = false
+
+    init(value: String? = nil, label: LocalizedStringResource, isWarning: Bool = false) {
+        self.init(value: value, verbatim: String(localized: label), isWarning: isWarning)
+    }
+
+    init(value: String? = nil, verbatim label: String, isWarning: Bool = false) {
+        self.value = value
+        self.label = label
+        self.isWarning = isWarning
+    }
 }
 
 /// Each page's colours, glowing inside its header card. They stay inside
@@ -761,6 +771,8 @@ struct NotificationPreviewPill: View {
         .overlay { Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
         .opacity(isOn ? 1 : 0.45)
         .fixedSize()
+        // The row already names the source; the sample adds nothing spoken.
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -889,6 +901,9 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .localized("Open Mixer", "Give every app its own volume", .mixer),
             .localized("Mute microphone shortcut", "Mute the microphone from any app", .mixer),
             .localized("Audio access", "Lets the Mixer change each app's volume", .mixer),
+            .localized("Open Storage", "Measure the disk and see what could go to the Trash", .storage),
+            .localized("Low space alert", "Suggest a cleanup when free space runs low", .storage),
+            .localized("Cleanup agent", "Clean up disk space and trash old folders with an agent", .storage),
             .localized("Version", "About Nano", .privacy, anchor: "privacy.about"),
             .localized("Donate", "Tip on Ko-fi, optional", .support, anchor: "support.tip"),
             .localized("More apps", "Quill for Windows and Screenie", .support, anchor: "support.projects"),

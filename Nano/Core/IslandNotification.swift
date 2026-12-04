@@ -663,7 +663,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
     /// Left-aligned cards read across the housing, so they sit under it.
     var dropsBelowNotch: Bool {
         switch payload {
-        case .system, .update: true
+        case .system, .update, .quillSuggestion: true
         default: false
         }
     }

@@ -246,7 +246,7 @@ struct DashboardEditor: View {
                         .frame(width: 18, height: 18)
                         .background(Color(white: 0.16), in: Circle())
                         .overlay { Circle().strokeBorder(.white.opacity(0.25), lineWidth: 0.5) }
-                        .opacity(hovered == area ? 1 : 0.6)
+                        .opacity(hovered == area ? 1 : 0)
                         .scaleEffect(hovered == area ? 1.1 : 1)
                         .contentShape(Circle().inset(by: -6))
                 }
@@ -465,7 +465,7 @@ struct DashboardEditor: View {
                 Button("Cancel") { self.held = nil }
                     .buttonStyle(.link)
             } else {
-                Text("Features only appear in the slot sizes they're designed for. To remove one, click its ×.")
+                Text("Features only appear in the slot sizes they're designed for. To remove one, point at it and click its ×.")
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

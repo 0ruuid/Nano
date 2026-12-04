@@ -1093,7 +1093,7 @@ private struct GeneralStageArt: View {
     }
 
     private var facts: [SettingsStageFact] {
-        var facts = [SettingsStageFact(value: "Nano \(NanoAppInfo.version)", label: updateLabel)]
+        var facts = [SettingsStageFact(value: "Nano \(NanoAppInfo.version)", verbatim: updateLabel)]
         facts.append(.init(label: loginItem.isEnabled || loginItem.needsApproval ? "Opens at login" : "Opens when you launch it"))
         facts.append(.init(label: settings.followActiveDisplay ? "Follows the active display" : "Stays on one display"))
         return facts
@@ -1258,6 +1258,11 @@ private struct IslandSettingsPane: View {
                     .settingsAnchor("island.reset")
 
             }
+            // Picking a value also points the preview at it, so the caption
+            // never describes a row that just went away.
+            .onChange(of: settings.placement) { focus = .shape }
+            .onChange(of: settings.islandGeometry.isMini) { focus = .size }
+            .onChange(of: settings.appearance) { focus = .surface }
         }
     }
 
@@ -1511,6 +1516,23 @@ private struct IslandLivePreview: View {
             cornerRadius: radius
         )
         .frame(width: idleSize.width, height: idleSize.height)
+        .overlay {
+            // What the closed island shows while music plays: art on the
+            // left, levels on the right, the middle left for the notch.
+            HStack {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(LinearGradient(colors: [.orange, .pink], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .frame(width: idleSize.height * 0.55, height: idleSize.height * 0.55)
+                Spacer(minLength: 0)
+                HStack(spacing: 2) {
+                    ForEach([0.5, 0.9, 0.65, 0.8], id: \.self) { level in
+                        Capsule().fill(Color.white.opacity(0.85)).frame(width: 2.5, height: idleSize.height * 0.45 * level)
+                    }
+                }
+            }
+            .padding(.horizontal, idleSize.height * 0.3)
+            .padding(.top, attached ? idleSize.height * 0.1 : 0)
+        }
         .clipShape(shape)
         .overlay { shape.stroke(Color.white.opacity(settings.appearance == .solidBlack ? 0.08 : 0.2), lineWidth: 1.2) }
         .shadow(color: .black.opacity(0.34), radius: 9, y: 4)
@@ -3324,7 +3346,6 @@ private struct UpdateStatusRow: View {
 struct HeroSwitchToggleStyle: ToggleStyle {
     var showsLabel: Bool = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 10) {
@@ -3345,19 +3366,9 @@ struct HeroSwitchToggleStyle: ToggleStyle {
                     configuration.isOn.toggle()
                 }
             } label: {
-                Capsule()
-                    .fill(configuration.isOn ? SettingsChrome.accent : Color.primary.opacity(0.18))
-                    .frame(width: 34, height: 20)
-                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
-                        Circle()
-                            .fill(Color.white)
-                            .frame(width: 16, height: 16)
-                            .shadow(color: .black.opacity(0.16), radius: 2, y: 1)
-                            .padding(2)
-                    }
+                HeroSwitchTrack(isOn: configuration.isOn)
             }
             .buttonStyle(.plain)
-            .opacity(isEnabled ? 1 : 0.45)
             // A real switch for VoiceOver, named by the toggle's own label
             // (the row title), even where the label is not drawn.
             .accessibilityRepresentation {
@@ -3371,6 +3382,27 @@ struct HeroSwitchToggleStyle: ToggleStyle {
 
     private var thumbAnimation: Animation? {
         reduceMotion ? nil : .interpolatingSpring(stiffness: 380, damping: 28)
+    }
+}
+
+/// A view of its own so it reads `isEnabled` where the row disables it; a
+/// disabled switch that is on goes grey instead of keeping the accent.
+private struct HeroSwitchTrack: View {
+    let isOn: Bool
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Capsule()
+            .fill(isOn && isEnabled ? SettingsChrome.accent : Color.primary.opacity(isOn ? 0.3 : 0.18))
+            .frame(width: 34, height: 20)
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 16, height: 16)
+                    .shadow(color: .black.opacity(0.16), radius: 2, y: 1)
+                    .padding(2)
+            }
+            .opacity(isEnabled ? 1 : 0.5)
     }
 }
 

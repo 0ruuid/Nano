@@ -155,6 +155,7 @@
         }
       }
     },
+    "%@ (%@)": {},
     "%@ (has a microphone)": {
       "localizations": {
         "tr": {
@@ -185,16 +186,6 @@
         }
       }
     },
-    "%@ and %@": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ve %@"
-          }
-        }
-      }
-    },
     "%@ and %@ found": {
       "localizations": {
         "tr": {
@@ -205,32 +196,12 @@
         }
       }
     },
-    "%@ and %lld more": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ ve %lld tane daha"
-          }
-        }
-      }
-    },
     "%@ and %lld more.zip": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ ve %lld tane daha.zip"
-          }
-        }
-      }
-    },
-    "%@ are off until you grant access.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ izin verilene kadar kapalı."
           }
         }
       }
@@ -305,6 +276,16 @@
         }
       }
     },
+    "%@ free of %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ içinde %1$@ boş"
+          }
+        }
+      }
+    },
     "%@ has %lld questions for you": {
       "localizations": {
         "tr": {
@@ -375,22 +356,22 @@
         }
       }
     },
-    "%@ is off until you grant access.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ izin verilene kadar kapalı."
-          }
-        }
-      }
-    },
     "%@ is waiting for your answer": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ yanıtını bekliyor"
+          }
+        }
+      }
+    },
+    "%@ needs %@ access": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ için %2$@ erişimi gerekiyor"
           }
         }
       }
@@ -557,6 +538,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ oturumu"
+          }
+        }
+      }
+    },
+    "%@ settings": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ayarları"
           }
         }
       }
@@ -821,6 +812,16 @@
         }
       }
     },
+    "%@'s default": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ varsayılanı"
+          }
+        }
+      }
+    },
     "%@, %@": {
       "localizations": {
         "tr": {
@@ -941,6 +942,26 @@
         }
       }
     },
+    "%@: off. Click to switch.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: kapalı. Değiştirmek için tıkla."
+          }
+        }
+      }
+    },
+    "%@: on. Click to switch.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: açık. Değiştirmek için tıkla."
+          }
+        }
+      }
+    },
     "%@x your typing speed": {
       "localizations": {
         "tr": {
@@ -957,6 +978,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld"
+          }
+        }
+      }
+    },
+    "%lld GB": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld GB"
           }
         }
       }
@@ -1101,6 +1132,16 @@
         }
       }
     },
+    "%lld layouts": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld düzen"
+          }
+        }
+      }
+    },
     "%lld lines added": {
       "localizations": {
         "tr": {
@@ -1197,6 +1238,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld tane daha bekliyor"
+          }
+        }
+      }
+    },
+    "%lld muted": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld sessize alındı"
           }
         }
       }
@@ -1321,6 +1372,16 @@
         }
       }
     },
+    "%lld of %lld, %lld hidden": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld, %lld gizli"
+          }
+        }
+      }
+    },
     "%lld open": {
       "localizations": {
         "tr": {
@@ -1437,6 +1498,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld kayıtlı"
+          }
+        }
+      }
+    },
+    "%lld screenshots": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ekran görüntüsü"
           }
         }
       }
@@ -1982,6 +2053,16 @@
         }
       }
     },
+    "1 screenshot": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ekran görüntüsü"
+          }
+        }
+      }
+    },
     "1 second": {
       "localizations": {
         "tr": {
@@ -2134,16 +2215,6 @@
         }
       }
     },
-    "A one-time tip on Ko-fi helps me keep building Nano and the other tools I make. It's never needed, and Nano works exactly the same either way, but every tip is greatly appreciated.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ko-fi'den yapacağın tek seferlik bir bağış, Nano'yu ve diğer araçlarımı geliştirmeye devam etmemi sağlar. Zorunlu değil; Nano her durumda aynı şekilde çalışır. Ama her bağış benim için çok değerli."
-          }
-        }
-      }
-    },
     "A private live preview. Nano never records it.": {
       "localizations": {
         "tr": {
@@ -2194,6 +2265,16 @@
         }
       }
     },
+    "A smaller model is plenty: the cleanup mostly measures folders and asks you.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha küçük bir model yeter: temizlik çoğunlukla klasörleri ölçer ve sana sorar."
+          }
+        }
+      }
+    },
     "A sound when an agent needs approval or asks a question": {
       "localizations": {
         "tr": {
@@ -2220,6 +2301,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Her proje için bir yapılacaklar listesi, üzerine gelmen yeter."
+          }
+        }
+      }
+    },
+    "A window dragged past the island to the menu bar fills the screen instead. Turn off \"Drag windows to menu bar to fill screen\" in Desktop & Dock.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Island'ı geçip menü çubuğuna sürüklenen pencere bunun yerine ekranı doldurur. Masaüstü ve Dock'ta \"Pencereleri ekranı doldurmak için menü çubuğuna sürükle\" seçeneğini kapat."
           }
         }
       }
@@ -2444,6 +2535,16 @@
         }
       }
     },
+    "Add a button under the island": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Island'ın altına düğme ekle"
+          }
+        }
+      }
+    },
     "Add a goal, then press Return": {
       "localizations": {
         "tr": {
@@ -2484,6 +2585,16 @@
         }
       }
     },
+    "Add button": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düğme ekle"
+          }
+        }
+      }
+    },
     "Add clipboard image": {
       "localizations": {
         "tr": {
@@ -2520,26 +2631,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kısayola ⌃, ⌥ veya ⌘ ekle."
-          }
-        }
-      }
-    },
-    "Add-on: %@": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eklenti: %@"
-          }
-        }
-      }
-    },
-    "Add-ons": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eklentiler"
           }
         }
       }
@@ -2640,16 +2731,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 uygulama ayarlanıyor"
-          }
-        }
-      }
-    },
-    "Adjusts the built-in display.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dahili ekranı ayarlar."
           }
         }
       }
@@ -2784,12 +2865,12 @@
         }
       }
     },
-    "Agent updates stay for six seconds. Approvals and questions stay until you answer.": {
+    "Agent updates stay six seconds. Approvals and questions stay until you answer.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent güncellemeleri altı saniye görünür. Onaylar ve sorular yanıtlanana kadar kalır."
+            "value": "Agent güncellemeleri altı saniye kalır. Onaylar ve sorular sen yanıtlayana kadar kalır."
           }
         }
       }
@@ -2820,16 +2901,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nano'nun bu Mac'te bulamadığı agent'lar listelenmez. Codex, olay göndermeden önce yeni hook'ların /hooks ile onaylanmasını isteyebilir."
-          }
-        }
-      }
-    },
-    "Agents, cues, and dictation stay on this Mac": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agent'lar, cue'lar ve dikte bu Mac'te kalır"
           }
         }
       }
@@ -2984,6 +3055,16 @@
         }
       }
     },
+    "All %lld places are taken. Remove one to add another.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld yerin tümü dolu. Yenisini eklemek için birini kaldır."
+          }
+        }
+      }
+    },
     "All %lld subagents finished": {
       "localizations": {
         "tr": {
@@ -3034,16 +3115,6 @@
         }
       }
     },
-    "All of these are free.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hepsi ücretsiz."
-          }
-        }
-      }
-    },
     "All-Day Events": {
       "localizations": {
         "tr": {
@@ -3090,16 +3161,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kameraya İzin Ver"
-          }
-        }
-      }
-    },
-    "Allow Contacts": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kişiler'e İzin Ver"
           }
         }
       }
@@ -3170,6 +3231,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ses erişimine izin ver"
+          }
+        }
+      }
+    },
+    "Allow audio access and each app gets its own bar here.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses erişimine izin ver, her uygulama burada kendi çubuğunu alsın."
           }
         }
       }
@@ -3294,6 +3365,16 @@
         }
       }
     },
+    "Always first": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her zaman ilk"
+          }
+        }
+      }
+    },
     "An agent is waiting for your answer": {
       "localizations": {
         "tr": {
@@ -3350,6 +3431,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Codex onaylarını Nano'da yanıtla"
+          }
+        }
+      }
+    },
+    "Answer iMessages inside the card": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iMessage'ları kartın içinden yanıtla"
+          }
+        }
+      }
+    },
+    "Answer or decline on the macOS banner; macOS gives no other way. Mute FaceTime or Phone below to turn this off.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS bannerında yanıtla veya reddet; macOS başka yol sunmuyor. Bunu kapatmak için aşağıdan FaceTime'ı veya Telefon'u sessize al."
           }
         }
       }
@@ -3504,12 +3605,12 @@
         }
       }
     },
-    "Apps you adjust in the Mixer appear here.": {
+    "Apps you adjust in the Mixer show up here.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mixer'da ayarlanan uygulamalar burada görünür."
+            "value": "Mixer'da ayarladığın uygulamalar burada görünür."
           }
         }
       }
@@ -3540,6 +3641,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alan %lld"
+          }
+        }
+      }
+    },
+    "Asks for %@ next. Press again for the rest, one at a time.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıradaki izin: %@. Kalanlar için tekrar bas, her seferinde bir tane."
           }
         }
       }
@@ -3630,6 +3741,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ses asla saklanmaz."
+          }
+        }
+      }
+    },
+    "Audio never leaves this Mac": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses bu Mac'ten asla çıkmaz"
           }
         }
       }
@@ -3744,6 +3865,16 @@
         }
       }
     },
+    "Back to Notifications": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirimler'e dön"
+          }
+        }
+      }
+    },
     "Back to agent activity": {
       "localizations": {
         "tr": {
@@ -3770,6 +3901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oturumlara dön"
+          }
+        }
+      }
+    },
+    "Back to the dashboard": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Panoya dön"
           }
         }
       }
@@ -3844,6 +3985,26 @@
         }
       }
     },
+    "Bit: %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bit: %@"
+          }
+        }
+      }
+    },
+    "Bits": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bits"
+          }
+        }
+      }
+    },
     "Blocked in System Settings › General › Login Items.": {
       "localizations": {
         "tr": {
@@ -3900,6 +4061,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bluetooth aygıtı"
+          }
+        }
+      }
+    },
+    "Both are free.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İkisi de ücretsiz."
           }
         }
       }
@@ -4000,6 +4171,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dahili"
+          }
+        }
+      }
+    },
+    "Buttons under the island": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Island'ın altındaki düğmeler"
           }
         }
       }
@@ -4254,12 +4435,12 @@
         }
       }
     },
-    "Cards show either way.": {
+    "Cards": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kartlar her durumda gösterilir."
+            "value": "Kartlar"
           }
         }
       }
@@ -4434,6 +4615,16 @@
         }
       }
     },
+    "Check now": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi denetle"
+          }
+        }
+      }
+    },
     "Check your face before a call. The camera is off until you open it.": {
       "localizations": {
         "tr": {
@@ -4530,6 +4721,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Agent'ın devam edebilmesi için bir yanıt seç."
+          }
+        }
+      }
+    },
+    "Choose and order the buttons under the open island": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık island'ın altındaki düğmeleri seç ve sırala"
           }
         }
       }
@@ -4664,6 +4865,26 @@
         }
       }
     },
+    "Clean up disk space and trash old folders with an agent": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir agent ile disk alanını temizle ve eski klasörleri çöpe at"
+          }
+        }
+      }
+    },
+    "Clean up with %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ile temizle"
+          }
+        }
+      }
+    },
     "Cleaning up": {
       "localizations": {
         "tr": {
@@ -4680,6 +4901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Düzenleme"
+          }
+        }
+      }
+    },
+    "Cleanup agent": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizlik agent'ı"
           }
         }
       }
@@ -4804,12 +5035,32 @@
         }
       }
     },
+    "Clears the Messages unread badge": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesajlar okunmamış rozetini temizler"
+          }
+        }
+      }
+    },
     "Click a highlighted slot to place %@.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ için vurgulanan bir yuvaya tıkla."
+          }
+        }
+      }
+    },
+    "Click again to move it to the Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çöp Sepeti'ne taşımak için tekrar tıkla"
           }
         }
       }
@@ -4854,12 +5105,12 @@
         }
       }
     },
-    "Close the matching macOS banner once the island shows it. Needs Accessibility, which Nano already asks for.": {
+    "Close the matching macOS banner": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Island bildirimi gösterince eşleşen macOS banner'ı kapatılır. Nano'nun zaten istediği Erişilebilirlik izni gerekir."
+            "value": "Eşleşen macOS bannerını kapat"
           }
         }
       }
@@ -5034,12 +5285,22 @@
         }
       }
     },
-    "Complete, Archive, Snooze and other buttons the app registered appear on the card. They press the matching macOS banner button, so they work best with the banner visible.": {
+    "Complete, Archive, Snooze and the other buttons an app registered. They press the matching macOS banner button, so they work best with the banner visible.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tamamla, Arşivle, Ertele gibi uygulamanın tanımladığı düğmeler kartta görünür. Bunlar macOS banner'ındaki ilgili düğmeye basar; en iyi banner görünürken çalışır."
+            "value": "Tamamla, Arşivle, Ertele ve bir uygulamanın kaydettiği diğer düğmeler. Eşleşen macOS banner düğmesine basarlar, bu yüzden banner görünürken en iyi çalışır."
+          }
+        }
+      }
+    },
+    "Complete, Archive, Snooze on the card": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kartta Tamamla, Arşivle, Ertele"
           }
         }
       }
@@ -5110,6 +5371,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bilgisayar"
+          }
+        }
+      }
+    },
+    "Confirm moving %@ to the Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ öğesini Çöp Sepeti'ne taşımayı onayla"
           }
         }
       }
@@ -5290,6 +5561,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bağlan…"
+          }
+        }
+      }
+    },
+    "Contact photos on iMessage cards": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iMessage kartlarında kişi fotoğrafları"
           }
         }
       }
@@ -5894,6 +6175,26 @@
         }
       }
     },
+    "Custom model": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özel model"
+          }
+        }
+      }
+    },
+    "Custom…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Özel…"
+          }
+        }
+      }
+    },
     "Daily": {
       "localizations": {
         "tr": {
@@ -6484,6 +6785,16 @@
         }
       }
     },
+    "Downloading Storage Rescue…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage Rescue indiriliyor…"
+          }
+        }
+      }
+    },
     "Downloading…": {
       "localizations": {
         "tr": {
@@ -6534,22 +6845,32 @@
         }
       }
     },
+    "Drag a window to the island and drop it on a layout to place it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir pencereyi island'a sürükleyip bir düzenin üzerine bırakarak yerleştir."
+          }
+        }
+      }
+    },
+    "Drag a window to the island and drop it on a layout to place it. Hover a zone to see where it lands.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir pencereyi island'a sürükleyip bir düzenin üzerine bırakarak yerleştir. Nereye oturacağını görmek için bir bölgenin üzerine gel."
+          }
+        }
+      }
+    },
     "Drag everything held at once": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Hepsini birlikte sürükle"
-          }
-        }
-      }
-    },
-    "Drag features into slots, or click a slot to choose.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Özellikleri yuvalara sürükle ya da bir yuvaya tıklayıp seç."
           }
         }
       }
@@ -6684,16 +7005,6 @@
         }
       }
     },
-    "Each add-on gets its own page in the sidebar while it's on.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Açık olan her eklentinin kenar çubuğunda kendi sayfası olur."
-          }
-        }
-      }
-    },
     "Edit": {
       "localizations": {
         "tr": {
@@ -6810,16 +7121,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Takvimi Etkinleştir"
-          }
-        }
-      }
-    },
-    "Enable Mixer": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mixer'ı etkinleştir"
           }
         }
       }
@@ -6994,6 +7295,26 @@
         }
       }
     },
+    "Esc cancels": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İptal için Esc"
+          }
+        }
+      }
+    },
+    "Esc cancels a drag": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc sürüklemeyi iptal eder"
+          }
+        }
+      }
+    },
     "Esc twice": {
       "localizations": {
         "tr": {
@@ -7044,12 +7365,12 @@
         }
       }
     },
-    "Every app comes through. Mute an app here or from a card in the Notifications history.": {
+    "Every app comes through. Mute one here or from a card in the history.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tüm uygulamaların bildirimleri gelir. Bir uygulamayı buradan ya da Bildirimler geçmişindeki bir karttan sessize al."
+            "value": "Her uygulama gelir. Birini burada veya geçmişteki bir karttan sessize al."
           }
         }
       }
@@ -7080,6 +7401,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hepsi tamamlandı."
+          }
+        }
+      }
+    },
+    "Everything you've saved": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydettiğin her şey"
           }
         }
       }
@@ -7174,12 +7505,22 @@
         }
       }
     },
-    "FaceTime and iPhone calls show who is ringing while the macOS banner is up. Answer or decline on that banner; macOS gives no other way to do it. Tap the card to open FaceTime. Add FaceTime or Phone to Muted apps below to turn this off.": {
+    "FaceTime and iPhone calls on the island": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "FaceTime ve iPhone aramalarında, macOS banner'ı açıkken arayanın kim olduğu gösterilir. Yanıtlamak ya da reddetmek için o banner'ı kullan; macOS başka bir yol sunmuyor. Karta tıklayınca FaceTime açılır. Kapatmak için FaceTime'ı veya Telefon'u aşağıdaki Sessize alınan uygulamalar listesine ekle."
+            "value": "FaceTime ve iPhone aramaları island'da"
+          }
+        }
+      }
+    },
+    "FaceTime and iPhone calls show the caller while the macOS banner is up. Click the card to open FaceTime.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaceTime ve iPhone aramaları, macOS bannerı görünürken arayanı gösterir. FaceTime'ı açmak için karta tıkla."
           }
         }
       }
@@ -7234,12 +7575,12 @@
         }
       }
     },
-    "Features only appear in the slot sizes they're designed for. To remove one, click its ×.": {
+    "Features only appear in the slot sizes they're designed for. To remove one, point at it and click its ×.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Her özellik yalnızca kendisi için tasarlanmış yuva boyutlarında görünür. Kaldırmak için × işaretine tıkla."
+            "value": "Her özellik yalnızca kendisi için tasarlanmış yuva boyutlarında görünür. Kaldırmak için üzerine gelip × işaretine tıkla."
           }
         }
       }
@@ -7614,6 +7955,16 @@
         }
       }
     },
+    "Follows the active display": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkin ekranı izler"
+          }
+        }
+      }
+    },
     "For Macs with a notch": {
       "localizations": {
         "tr": {
@@ -7724,6 +8075,16 @@
         }
       }
     },
+    "Full Disk Access lets Nano read macOS notifications": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tam Disk Erişimi, Nano'nun macOS bildirimlerini okumasını sağlar"
+          }
+        }
+      }
+    },
     "Fusion": {
       "localizations": {
         "tr": {
@@ -7774,6 +8135,16 @@
         }
       }
     },
+    "GitHub rate-limited update checks": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub güncelleme denetimlerini sınırladı"
+          }
+        }
+      }
+    },
     "Give every app its own volume": {
       "localizations": {
         "tr": {
@@ -7784,12 +8155,12 @@
         }
       }
     },
-    "Give every app its own volume.": {
+    "Give every app its own volume. Per-app volume stays active while Nano runs.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Her uygulamaya ayrı ses düzeyi."
+            "value": "Her uygulamaya kendi ses düzeyini ver. Uygulama bazlı ses düzeyi Nano çalışırken etkin kalır."
           }
         }
       }
@@ -7880,6 +8251,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "İzin Ver"
+          }
+        }
+      }
+    },
+    "Grant %lld": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld izni ver"
+          }
+        }
+      }
+    },
+    "Grant Full Disk Access": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tam Disk Erişimi ver"
           }
         }
       }
@@ -8334,6 +8725,16 @@
         }
       }
     },
+    "Home": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ana sayfa"
+          }
+        }
+      }
+    },
     "Hooks send approvals and questions to the island.": {
       "localizations": {
         "tr": {
@@ -8524,16 +8925,6 @@
         }
       }
     },
-    "If Nano saves you time, you can buy me a coffee": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nano sana zaman kazandırıyorsa bana bir kahve ısmarlayabilirsin"
-          }
-        }
-      }
-    },
     "Ignore": {
       "localizations": {
         "tr": {
@@ -8694,6 +9085,16 @@
         }
       }
     },
+    "Install": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükle"
+          }
+        }
+      }
+    },
     "Install Claude usage status line?": {
       "localizations": {
         "tr": {
@@ -8710,6 +9111,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Durum Satırını Yükle"
+          }
+        }
+      }
+    },
+    "Install an agent Nano supports, like Claude Code or Codex, to clean up with it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claude Code veya Codex gibi Nano'nun desteklediği bir agent yükle, temizliği onunla yap."
+          }
+        }
+      }
+    },
+    "Installed in %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şuraya yüklendi: %@"
+          }
+        }
+      }
+    },
+    "Installed when you turn Storage on.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage'ı açtığında yüklenir."
           }
         }
       }
@@ -8904,12 +9335,22 @@
         }
       }
     },
-    "Keep agent actions in Nano and dismiss matching native banners when macOS allows it.": {
+    "Keep agent actions in Nano and dismiss matching macOS banners when macOS allows it.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent eylemleri Nano'da kalır; macOS izin verdiğinde eşleşen yerel banner'lar kapatılır."
+            "value": "Agent işlemlerini Nano'da tut ve macOS izin verdiğinde eşleşen macOS bannerlarını kapat."
+          }
+        }
+      }
+    },
+    "Keep an app's notifications off the island": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir uygulamanın bildirimlerini island'dan uzak tut"
           }
         }
       }
@@ -8990,6 +9431,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Klavye kısayolu"
+          }
+        }
+      }
+    },
+    "Keys": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuşlar"
           }
         }
       }
@@ -9112,6 +9563,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Son metin"
+          }
+        }
+      }
+    },
+    "Latest notification: %@, %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son bildirim: %@, %@"
           }
         }
       }
@@ -9466,6 +9927,26 @@
         }
       }
     },
+    "Live hooks off": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı hook'lar kapalı"
+          }
+        }
+      }
+    },
+    "Live hooks on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı hook'lar açık"
+          }
+        }
+      }
+    },
     "Live preview": {
       "localizations": {
         "tr": {
@@ -9626,6 +10107,26 @@
         }
       }
     },
+    "Looking for caches and old projects…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önbellekler ve eski projeler aranıyor…"
+          }
+        }
+      }
+    },
+    "Low space alert": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşük alan uyarısı"
+          }
+        }
+      }
+    },
     "Lower gradient tint": {
       "localizations": {
         "tr": {
@@ -9656,12 +10157,22 @@
         }
       }
     },
-    "Made by %@": {
+    "Made by ": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ tarafından yapıldı"
+            "value": "Yapan: "
+          }
+        }
+      }
+    },
+    "Made by Nano": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano'dan"
           }
         }
       }
@@ -9792,6 +10303,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Maya: 8'de yemek?"
+          }
+        }
+      }
+    },
+    "Measure the disk and see what could go to the Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diski ölç ve nelerin Çöp Sepeti'ne gidebileceğini gör"
+          }
+        }
+      }
+    },
+    "Measure the disk and see what could go.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diski ölç ve nelerin silinebileceğini gör."
+          }
+        }
+      }
+    },
+    "Measured %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ölçüldü: %@"
+          }
+        }
+      }
+    },
+    "Measuring the disk…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk ölçülüyor…"
           }
         }
       }
@@ -9996,6 +10547,16 @@
         }
       }
     },
+    "Model": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model"
+          }
+        }
+      }
+    },
     "Month": {
       "localizations": {
         "tr": {
@@ -10026,12 +10587,22 @@
         }
       }
     },
-    "More public repos on GitHub": {
+    "More apps": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub'daki diğer açık repolar"
+            "value": "Diğer uygulamalar"
+          }
+        }
+      }
+    },
+    "More apps I make": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yaptığım diğer uygulamalar"
           }
         }
       }
@@ -10056,6 +10627,16 @@
         }
       }
     },
+    "Move %@ to the Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ öğesini Çöp Sepeti'ne taşı"
+          }
+        }
+      }
+    },
     "Move Down": {
       "localizations": {
         "tr": {
@@ -10072,6 +10653,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yukarı Taşı"
+          }
+        }
+      }
+    },
+    "Move down": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aşağı taşı"
           }
         }
       }
@@ -10122,6 +10713,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "En Üste Taşı"
+          }
+        }
+      }
+    },
+    "Move to Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çöp Sepeti'ne taşı"
+          }
+        }
+      }
+    },
+    "Move to the Trash. You can put it back from there.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çöp Sepeti'ne taşı. Oradan geri alabilirsin."
+          }
+        }
+      }
+    },
+    "Move up": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yukarı taşı"
           }
         }
       }
@@ -10192,6 +10813,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ sesini kapat"
+          }
+        }
+      }
+    },
+    "Mute an app": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir uygulamayı sessize al"
           }
         }
       }
@@ -10316,6 +10947,16 @@
         }
       }
     },
+    "Nano & Privacy": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano ve Gizlilik"
+          }
+        }
+      }
+    },
     "Nano Settings": {
       "localizations": {
         "tr": {
@@ -10416,16 +11057,6 @@
         }
       }
     },
-    "Nano could not verify that this banner disappeared. Check Accessibility access or turn off this app's Desktop banners while leaving Allow Notifications on.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nano bu banner'ın kaybolduğunu doğrulayamadı. Erişilebilirlik iznini denetle ya da Bildirimlere İzin Ver'i açık bırakıp bu uygulamanın Masaüstü banner'larını kapat."
-          }
-        }
-      }
-    },
     "Nano couldn't write these files. Check they aren't read-only, then try again.": {
       "localizations": {
         "tr": {
@@ -10456,12 +11087,12 @@
         }
       }
     },
-    "Nano is free and open source, with no paywall, trial or account.": {
+    "Nano is free and open source, with no paywall, trial or account. A one-time tip on Ko-fi keeps it going, and Nano works the same either way.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nano ücretsiz ve açık kaynak. Ödeme duvarı, deneme süresi ya da hesap yok."
+            "value": "Nano ücretsiz ve açık kaynak; ödeme duvarı, deneme sürümü ya da hesap yok. Ko-fi'de tek seferlik bir bahşiş devam etmesini sağlar, Nano her iki durumda da aynı çalışır."
           }
         }
       }
@@ -10482,6 +11113,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nano'nun Anımsatıcılar'ı kullanmasına izin verilmedi. Sistem Ayarları > Gizlilik ve Güvenlik > Anımsatıcılar'dan aç."
+          }
+        }
+      }
+    },
+    "Nano measures and suggests. It only moves a folder to the Trash when you press its trash button, so you can put it back.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano ölçer ve önerir. Bir klasörü yalnızca çöp düğmesine bastığında Çöp Sepeti'ne taşır, böylece geri alabilirsin."
           }
         }
       }
@@ -10632,16 +11273,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nano'nun kaydettiği Claude durum satırı bilgisi eksik."
-          }
-        }
-      }
-    },
-    "Needs %@ access": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ izni gerekli"
           }
         }
       }
@@ -10916,16 +11547,6 @@
         }
       }
     },
-    "No account, no analytics, no ads": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hesap yok, analitik yok, reklam yok"
-          }
-        }
-      }
-    },
     "No adjustable display found, so macOS keeps handling these keys.": {
       "localizations": {
         "tr": {
@@ -11002,6 +11623,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bu Mac'e bağlı kamera yok."
+          }
+        }
+      }
+    },
+    "No cleanup agent": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizlik agent'ı yok"
           }
         }
       }
@@ -11156,6 +11787,16 @@
         }
       }
     },
+    "No notifications yet": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz bildirim yok"
+          }
+        }
+      }
+    },
     "No open cues match.": {
       "localizations": {
         "tr": {
@@ -11262,6 +11903,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sonuç üretilmedi."
+          }
+        }
+      }
+    },
+    "No sessions right now. Start Claude Code, Codex or another agent and it shows up here.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu an oturum yok. Claude Code, Codex veya başka bir agent başlat, burada görünsün."
           }
         }
       }
@@ -11516,6 +12167,16 @@
         }
       }
     },
+    "Nothing big to clear. Anything under 50 MB is left out.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizlenecek büyük bir şey yok. 50 MB altı olanlar dahil edilmez."
+          }
+        }
+      }
+    },
     "Nothing cued up in %@": {
       "localizations": {
         "tr": {
@@ -11596,6 +12257,16 @@
         }
       }
     },
+    "Nothing open here. Press the quick capture shortcut anywhere to add one.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burada açık bir şey yok. Eklemek için herhangi bir yerde hızlı yakalama kısayoluna bas."
+          }
+        }
+      }
+    },
     "Nothing playing": {
       "localizations": {
         "tr": {
@@ -11646,6 +12317,16 @@
         }
       }
     },
+    "Nothing to suggest right now.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu an önerilecek bir şey yok."
+          }
+        }
+      }
+    },
     "Nothing to transcribe": {
       "localizations": {
         "tr": {
@@ -11692,6 +12373,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bildirim"
+          }
+        }
+      }
+    },
+    "Notification access": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildirim erişimi"
           }
         }
       }
@@ -11796,6 +12487,26 @@
         }
       }
     },
+    "Off in Bits, so it's hidden for now.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bits'te kapalı, bu yüzden şimdilik gizli."
+          }
+        }
+      }
+    },
+    "Off in General, so it's hidden for now.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genel'de kapalı, bu yüzden şimdilik gizli."
+          }
+        }
+      }
+    },
     "Off keeps Nano on the display where you last placed it.": {
       "localizations": {
         "tr": {
@@ -11836,6 +12547,16 @@
         }
       }
     },
+    "On a FaceTime or Zoom call, cards show only the app name. Sharing your screen without the camera isn't covered.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaceTime veya Zoom aramasında kartlar yalnızca uygulama adını gösterir. Kamera olmadan ekran paylaşımı kapsanmaz."
+          }
+        }
+      }
+    },
     "On battery": {
       "localizations": {
         "tr": {
@@ -11866,6 +12587,16 @@
         }
       }
     },
+    "On, needs %@ access": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık, %@ erişimi gerekiyor"
+          }
+        }
+      }
+    },
     "On-device · Copies to clipboard": {
       "localizations": {
         "tr": {
@@ -11886,12 +12617,22 @@
         }
       }
     },
-    "One \"While you were away\" card sums up what arrived while the Mac was asleep or locked. Tap it to open the Notifications history.": {
+    "One \"While you were away\" card sums up what arrived. Click it to open the history.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mac uykudayken veya kilitliyken gelenleri tek bir “Sen yokken” kartı özetler. Bildirimler geçmişini açmak için karta tıkla."
+            "value": "Tek bir \"Sen yokken\" kartı gelenleri özetler. Geçmişi açmak için tıkla."
+          }
+        }
+      }
+    },
+    "One card for what arrived while you were away": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sen yokken gelenler için tek kart"
           }
         }
       }
@@ -11936,6 +12677,16 @@
         }
       }
     },
+    "Only %@ free on %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ üzerinde yalnızca %1$@ boş"
+          }
+        }
+      }
+    },
     "Only features that are turned on appear here.": {
       "localizations": {
         "tr": {
@@ -11962,6 +12713,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yalnızca %@ içinde"
+          }
+        }
+      }
+    },
+    "Only the app name during calls": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aramalar sırasında yalnızca uygulama adı"
           }
         }
       }
@@ -12006,16 +12767,6 @@
         }
       }
     },
-    "Open Accessibility Settings": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erişilebilirlik Ayarlarını Aç"
-          }
-        }
-      }
-    },
     "Open Apple Music or Spotify": {
       "localizations": {
         "tr": {
@@ -12036,16 +12787,6 @@
         }
       }
     },
-    "Open Contacts privacy settings": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kişiler gizlilik ayarlarını aç"
-          }
-        }
-      }
-    },
     "Open Dashboard": {
       "localizations": {
         "tr": {
@@ -12056,12 +12797,12 @@
         }
       }
     },
-    "Open Full Disk Access": {
+    "Open Desktop & Dock": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tam Disk Erişimi'ni aç"
+            "value": "Masaüstü ve Dock'u aç"
           }
         }
       }
@@ -12126,6 +12867,26 @@
         }
       }
     },
+    "Open Storage": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage'ı aç"
+          }
+        }
+      }
+    },
+    "Open Storage to measure the disk.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diski ölçmek için Storage'ı aç."
+          }
+        }
+      }
+    },
     "Open System Settings": {
       "localizations": {
         "tr": {
@@ -12162,6 +12923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Özel bir kamera önizlemesi aç."
+          }
+        }
+      }
+    },
+    "Open an issue on GitHub with the project, what it would do, and how it could look in Nano.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub'da projeyi, ne yapacağını ve Nano'da nasıl görünebileceğini anlatan bir issue aç."
           }
         }
       }
@@ -12232,16 +13003,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ayarları aç"
-          }
-        }
-      }
-    },
-    "Open the conversation in Messages behind your windows once a reply sends, so the unread badge clears. Messages may show its window.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yanıt gidince konuşma Mesajlar'da pencerelerin arkasında açılır, böylece okunmamış rozeti temizlenir. Mesajlar penceresi öne gelebilir."
           }
         }
       }
@@ -12386,22 +13147,22 @@
         }
       }
     },
-    "Opens a GitHub issue in your browser with your Nano and macOS versions filled in": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nano ve macOS sürümleri doldurulmuş bir GitHub issue'sunu tarayıcıda açar"
-          }
-        }
-      }
-    },
     "Opens a GitHub issue in your browser, with your Nano and macOS versions filled in.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Nano ve macOS sürümleri doldurulmuş bir GitHub issue'sunu tarayıcıda açar."
+          }
+        }
+      }
+    },
+    "Opens at login": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girişte açılır"
           }
         }
       }
@@ -12422,6 +13183,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "İzinleri herkese açar"
+          }
+        }
+      }
+    },
+    "Opens the conversation in Messages behind your windows so the unread badge clears. Messages may show its window.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Okunmamış rozeti temizlensin diye sohbeti pencerelerinin arkasında Mesajlar'da açar. Mesajlar penceresini gösterebilir."
+          }
+        }
+      }
+    },
+    "Opens when you launch it": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlattığında açılır"
           }
         }
       }
@@ -12452,6 +13233,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "İsteğe bağlı"
+          }
+        }
+      }
+    },
+    "Optional features. Each stays off, and downloads nothing, until you turn it on.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İsteğe bağlı özellikler. Sen açana kadar her biri kapalı kalır ve hiçbir şey indirmez."
           }
         }
       }
@@ -12496,16 +13287,6 @@
         }
       }
     },
-    "Other projects": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diğer projeler"
-          }
-        }
-      }
-    },
     "Other ways to help": {
       "localizations": {
         "tr": {
@@ -12532,6 +13313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Çıkış ses düzeyi"
+          }
+        }
+      }
+    },
+    "Output: %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çıkış: %@"
           }
         }
       }
@@ -12632,6 +13423,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parçalı Bulutlu"
+          }
+        }
+      }
+    },
+    "Passed to %@ as %@ <model>.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ komutuna %2$@ <model> olarak iletilir."
           }
         }
       }
@@ -12762,16 +13563,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duraklatıldı"
-          }
-        }
-      }
-    },
-    "Per-app volume stays active while Nano runs.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uygulama bazlı ses düzeyi, Nano açık olduğu sürece etkin kalır."
           }
         }
       }
@@ -12976,6 +13767,16 @@
         }
       }
     },
+    "Play something and each app gets its own bar here.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir şey çal, her uygulama burada kendi çubuğunu alsın."
+          }
+        }
+      }
+    },
     "Play something and it shows up here.": {
       "localizations": {
         "tr": {
@@ -13062,16 +13863,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Portekizce"
-          }
-        }
-      }
-    },
-    "Preferred music player": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tercih edilen müzik oynatıcı"
           }
         }
       }
@@ -13272,16 +14063,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gizlilik"
-          }
-        }
-      }
-    },
-    "Privacy & About": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gizlilik ve Hakkında"
           }
         }
       }
@@ -13566,12 +14347,12 @@
         }
       }
     },
-    "Quill for Windows and the rest of my public repos": {
+    "Quill for Windows and Screenie": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Windows için Quill ve herkese açık diğer depolarım"
+            "value": "Windows için Quill ve Screenie"
           }
         }
       }
@@ -14186,16 +14967,6 @@
         }
       }
     },
-    "Reminders sync": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anımsatıcılar eşzamanlaması"
-          }
-        }
-      }
-    },
     "Remove": {
       "localizations": {
         "tr": {
@@ -14426,16 +15197,6 @@
         }
       }
     },
-    "Replay": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tekrarla"
-          }
-        }
-      }
-    },
     "Replay setup": {
       "localizations": {
         "tr": {
@@ -14496,16 +15257,6 @@
         }
       }
     },
-    "Report a Bug": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hata Bildir"
-          }
-        }
-      }
-    },
     "Report a Bug…": {
       "localizations": {
         "tr": {
@@ -14526,22 +15277,22 @@
         }
       }
     },
-    "Report a bug or share an idea": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hata bildir ya da bir fikir paylaş"
-          }
-        }
-      }
-    },
     "Report…": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bildir…"
+          }
+        }
+      }
+    },
+    "Request a Bit": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bit iste"
           }
         }
       }
@@ -14582,6 +15333,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yalnızca tıklayınca aç"
+          }
+        }
+      }
+    },
+    "Rescan": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeniden tara"
           }
         }
       }
@@ -14726,16 +15487,6 @@
         }
       }
     },
-    "Restore Default": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Varsayılana Döndür"
-          }
-        }
-      }
-    },
     "Restore default": {
       "localizations": {
         "tr": {
@@ -14802,6 +15553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Return"
+          }
+        }
+      }
+    },
+    "Reveal": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Göster"
           }
         }
       }
@@ -14912,6 +15673,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Komut çalıştırılıyor"
+          }
+        }
+      }
+    },
+    "Runs Storage Rescue when you choose Clean up.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizle'yi seçtiğinde Storage Rescue'yu çalıştırır."
           }
         }
       }
@@ -15236,16 +16007,6 @@
         }
       }
     },
-    "See my other projects": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diğer projelerime göz at"
-          }
-        }
-      }
-    },
     "See supported connected Bluetooth devices.": {
       "localizations": {
         "tr": {
@@ -15282,6 +16043,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Çalanı gör. Oynat, duraklat, atla."
+          }
+        }
+      }
+    },
+    "See which caches fill your disk, and let an agent clean up, asking first.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diskini hangi önbelleklerin doldurduğunu gör, önce sormak kaydıyla bir agent temizlesin."
           }
         }
       }
@@ -15516,6 +16287,16 @@
         }
       }
     },
+    "Set each app's volume from the island.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her uygulamanın ses düzeyini island'dan ayarla."
+          }
+        }
+      }
+    },
     "Set the volume of each app on its own.": {
       "localizations": {
         "tr": {
@@ -15676,6 +16457,16 @@
         }
       }
     },
+    "Shortcut %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kısayol %@"
+          }
+        }
+      }
+    },
     "Shortcuts": {
       "localizations": {
         "tr": {
@@ -15692,6 +16483,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Göster"
+          }
+        }
+      }
+    },
+    "Show %@ in Finder": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ öğesini Finder'da göster"
           }
         }
       }
@@ -15886,12 +16687,32 @@
         }
       }
     },
+    "Show the island when the brightness keys change.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parlaklık tuşlarına basıldığında island'ı göster."
+          }
+        }
+      }
+    },
     "Show the island when the volume keys change the output level.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Ses tuşları çıkış düzeyini değiştirdiğinde island'ı göster."
+          }
+        }
+      }
+    },
+    "Show the island when the volume keys change.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses tuşlarına basıldığında island'ı göster."
           }
         }
       }
@@ -15966,12 +16787,12 @@
         }
       }
     },
-    "Shown in the island": {
+    "Shown in the island: %lld of %lld on": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Island'da gösterilenler"
+            "value": "Island'da gösterilen: %lld/%lld açık"
           }
         }
       }
@@ -16216,6 +17037,16 @@
         }
       }
     },
+    "Skill": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill"
+          }
+        }
+      }
+    },
     "Skip Sketch": {
       "localizations": {
         "tr": {
@@ -16246,6 +17077,16 @@
         }
       }
     },
+    "Slots": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yuvalar"
+          }
+        }
+      }
+    },
     "Small download": {
       "localizations": {
         "tr": {
@@ -16262,6 +17103,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Küçük indirme. Net konuşma için iyi."
+          }
+        }
+      }
+    },
+    "Snap": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snap"
+          }
+        }
+      }
+    },
+    "Snap needs Accessibility": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snap için Erişilebilirlik izni gerekiyor"
           }
         }
       }
@@ -16696,6 +17557,16 @@
         }
       }
     },
+    "Startup disk": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlangıç diski"
+          }
+        }
+      }
+    },
     "Stash": {
       "localizations": {
         "tr": {
@@ -16722,6 +17593,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Durum şeridi"
+          }
+        }
+      }
+    },
+    "Stays on one display": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tek ekranda kalır"
           }
         }
       }
@@ -16826,6 +17707,36 @@
         }
       }
     },
+    "Storage": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage"
+          }
+        }
+      }
+    },
+    "Storage Rescue by Da7-Tech (MIT) runs the cleanup. It asks before every move or deletion, and its questions arrive as agent cards.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizliği Da7-Tech'in Storage Rescue (MIT) aracı yapar. Her taşıma veya silmeden önce sorar, soruları agent kartları olarak gelir."
+          }
+        }
+      }
+    },
+    "Storage can show what's safe to clear. Nothing is removed without asking.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage neyin silinmesinin güvenli olduğunu gösterebilir. Sormadan hiçbir şey silinmez."
+          }
+        }
+      }
+    },
     "Style": {
       "localizations": {
         "tr": {
@@ -16896,6 +17807,46 @@
         }
       }
     },
+    "Suggest a cleanup when free space runs low": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boş alan azalınca temizlik öner"
+          }
+        }
+      }
+    },
+    "Suggest an open-source project": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık kaynak proje öner"
+          }
+        }
+      }
+    },
+    "Suggested: %@ that rebuilds or downloads again": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önerilen: yeniden oluşan veya yeniden inen %@"
+          }
+        }
+      }
+    },
+    "Suggests a cleanup once a day while free space is under this.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boş alan bunun altındayken günde bir kez temizlik önerir."
+          }
+        }
+      }
+    },
     "Summary": {
       "localizations": {
         "tr": {
@@ -16906,12 +17857,12 @@
         }
       }
     },
-    "Support Nano": {
+    "Support & projects": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nano'yu destekle"
+            "value": "Destek ve projeler"
           }
         }
       }
@@ -17002,6 +17953,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Eşzamanlama durumu kaydedilemedi: %@"
+          }
+        }
+      }
+    },
+    "Sync off": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eşzamanlama kapalı"
+          }
+        }
+      }
+    },
+    "Sync on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eşzamanlama açık"
           }
         }
       }
@@ -17236,6 +18207,16 @@
         }
       }
     },
+    "The body of each macOS notification": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her macOS bildiriminin gövdesi"
+          }
+        }
+      }
+    },
     "The camera stopped unexpectedly.": {
       "localizations": {
         "tr": {
@@ -17252,6 +18233,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kamera yalnızca ona bakarken açılır. Hiçbir şey kaydedilmez."
+          }
+        }
+      }
+    },
+    "The changelog for every release": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her sürümün değişiklik günlüğü"
           }
         }
       }
@@ -17906,12 +18897,12 @@
         }
       }
     },
-    "Tip: in System Settings → Notifications, set an app's alert style to None but keep Allow Notifications on. macOS still records it, so it reaches the island without a second banner.": {
+    "Tip: in System Settings, set an app's alert style to None but keep Allow Notifications on. It still reaches the island, without a second banner.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İpucu: Sistem Ayarları → Bildirimler'de bir uygulamanın uyarı stilini Yok olarak ayarla ama Bildirimlere İzin Ver'i açık bırak. macOS bildirimi yine kaydeder; böylece ikinci bir banner olmadan island'a ulaşır."
+            "value": "İpucu: Sistem Ayarları'nda bir uygulamanın uyarı stilini Yok yap ama Bildirimlere İzin Ver'i açık tut. Bildirim yine island'a ulaşır, ikinci bir banner çıkmaz."
           }
         }
       }
@@ -18246,6 +19237,26 @@
         }
       }
     },
+    "Turn %@ off": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ özelliğini kapat"
+          }
+        }
+      }
+    },
+    "Turn %@ on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ özelliğini aç"
+          }
+        }
+      }
+    },
     "Turn Claude usage off before changing the folder.": {
       "localizations": {
         "tr": {
@@ -18276,12 +19287,12 @@
         }
       }
     },
-    "Turn on Notifications above to start.": {
+    "Turn on macOS notifications above to start.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Başlamak için yukarıdan Bildirimler'i aç."
+            "value": "Başlamak için yukarıdan macOS bildirimlerini aç."
           }
         }
       }
@@ -18476,16 +19487,6 @@
         }
       }
     },
-    "Unmute": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sesi aç"
-          }
-        }
-      }
-    },
     "Unmute %@": {
       "localizations": {
         "tr": {
@@ -18582,6 +19583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sıradaki"
+          }
+        }
+      }
+    },
+    "Up to %lld fit under the island. A feature that's off can't be added until you turn it on. With a row selected, ⌥↑ and ⌥↓ move it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Island'ın altına en fazla %lld tane sığar. Kapalı bir özellik, açana kadar eklenemez. Bir satır seçiliyken ⌥↑ ve ⌥↓ onu taşır."
           }
         }
       }
@@ -18702,16 +19713,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kullanım uyarıları"
-          }
-        }
-      }
-    },
-    "Usage checks go straight to each agent's provider": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kullanım sorguları doğrudan her agent'ın sağlayıcısına gider"
           }
         }
       }
@@ -18946,18 +19947,12 @@
         }
       }
     },
-    "Version %@ (%@)": {
+    "Version %@ (%@). ": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Version %1$@ (%2$@)"
-          }
-        },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sürüm %@ (%@)"
+            "value": "Sürüm %@ (%@). "
           }
         }
       }
@@ -19112,6 +20107,16 @@
         }
       }
     },
+    "Volume and brightness share these. Nano can take the keys so only its HUD appears.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses ve parlaklık bunları paylaşır. Nano tuşları devralabilir, böylece yalnızca kendi HUD'ı görünür."
+          }
+        }
+      }
+    },
     "Volume cards": {
       "localizations": {
         "tr": {
@@ -19212,22 +20217,22 @@
         }
       }
     },
-    "Walk through features and add-ons again": {
+    "Walk through features and Bits again": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Özellik ve eklenti adımlarını baştan geç"
+            "value": "Özellikleri ve Bits'i yeniden gez"
           }
         }
       }
     },
-    "Walk through features and add-ons again. Your settings stay.": {
+    "Walk through features and Bits again. Your settings stay.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Özellik ve eklenti adımlarını baştan geç. Ayarların korunur."
+            "value": "Özellikleri ve Bits'i yeniden gez. Ayarların korunur."
           }
         }
       }
@@ -19412,16 +20417,6 @@
         }
       }
     },
-    "Weather sends only your saved location": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hava Durumu yalnızca kayıtlı konumunu gönderir"
-          }
-        }
-      }
-    },
     "Week": {
       "localizations": {
         "tr": {
@@ -19472,12 +20467,12 @@
         }
       }
     },
-    "What Nano stores, and what it never sends.": {
+    "What Nano stores, and what it never sends": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nano'nun neleri sakladığı ve neleri asla göndermediği."
+            "value": "Nano'nun neyi sakladığı ve neyi asla göndermediği"
           }
         }
       }
@@ -19522,6 +20517,16 @@
         }
       }
     },
+    "What the open island shows. Drag features into slots, or click a slot to choose.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık island'ın neler gösterdiği. Özellikleri yuvalara sürükle ya da bir yuvaya tıklayıp seç."
+          }
+        }
+      }
+    },
     "What you said just before it is dropped when you restate it": {
       "localizations": {
         "tr": {
@@ -19532,12 +20537,12 @@
         }
       }
     },
-    "What you save": {
+    "What's new": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kaydedilenler"
+            "value": "Yenilikler"
           }
         }
       }
@@ -19692,22 +20697,22 @@
         }
       }
     },
+    "Which app the island's music controls follow.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Island'ın müzik kontrollerinin hangi uygulamayı izleyeceği."
+          }
+        }
+      }
+    },
     "Which coding agents Nano watches, and how usage reads.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Nano'nun hangi kodlama agent'larını izlediği ve kullanımın nasıl gösterildiği."
-          }
-        }
-      }
-    },
-    "While any app is using the camera, as on a FaceTime or Zoom call, cards show only the app name. Sharing your screen without the camera is not covered.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bir uygulama kamerayı kullanırken (ör. FaceTime veya Zoom görüşmesinde) kartlarda yalnızca uygulama adı görünür. Kamerasız ekran paylaşımı bunun dışındadır."
           }
         }
       }
@@ -19752,6 +20757,16 @@
         }
       }
     },
+    "Who's calling": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kim arıyor"
+          }
+        }
+      }
+    },
     "Wide": {
       "localizations": {
         "tr": {
@@ -19782,12 +20797,32 @@
         }
       }
     },
+    "With the sound off, approval and question cards still open on the island.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses kapalıyken de onay ve soru kartları island'da açılır."
+          }
+        }
+      }
+    },
     "Without hooks, Nano sees sessions but can't show approvals or questions.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Hook'lar olmadan Nano oturumları görür ama onayları veya soruları gösteremez."
+          }
+        }
+      }
+    },
+    "Without it, dragging a window doesn't open the layouts.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin olmadan bir pencereyi sürüklemek düzenleri açmaz."
           }
         }
       }
@@ -20192,12 +21227,12 @@
         }
       }
     },
-    "Your current layout is replaced.": {
+    "Your current layout is replaced. Buttons under the island stay as they are.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mevcut düzenin yerine varsayılan gelir."
+            "value": "Mevcut düzenin değiştirilir. Island'ın altındaki düğmeler olduğu gibi kalır."
           }
         }
       }
@@ -20272,16 +21307,6 @@
         }
       }
     },
-    "accessory alerts": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "aksesuar uyarıları"
-          }
-        }
-      }
-    },
     "an action": {
       "localizations": {
         "tr": {
@@ -20302,6 +21327,26 @@
         }
       }
     },
+    "app playing": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uygulama çalıyor"
+          }
+        }
+      }
+    },
+    "apps playing": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "uygulama çalıyor"
+          }
+        }
+      }
+    },
     "around the camera": {
       "localizations": {
         "tr": {
@@ -20318,16 +21363,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "çentiğin çevresinde"
-          }
-        }
-      }
-    },
-    "auto-paste": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "otomatik yapıştırma"
           }
         }
       }
@@ -20388,16 +21423,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld görev devredildi"
-          }
-        }
-      }
-    },
-    "dictation": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "dikte"
           }
         }
       }
@@ -20492,6 +21517,16 @@
         }
       }
     },
+    "free of %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "boş, toplam %@"
+          }
+        }
+      }
+    },
     "ggml Q5_0 via whisper.cpp (Metal)": {
       "localizations": {
         "tr": {
@@ -20518,6 +21553,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "iMessage"
+          }
+        }
+      }
+    },
+    "iMessage, calls, Mail and every other app, shown on the island as they arrive.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iMessage, aramalar, Mail ve diğer tüm uygulamalar, geldikçe island'da gösterilir."
           }
         }
       }
@@ -20592,12 +21637,12 @@
         }
       }
     },
-    "ko-fi.com/valenxi": {
+    "layouts": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ko-fi.com/valenxi"
+            "value": "düzen"
           }
         }
       }
@@ -20652,6 +21697,16 @@
         }
       }
     },
+    "macOS fills the screen at the top edge": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS üst kenarda ekranı doldurur"
+          }
+        }
+      }
+    },
     "macOS never showed the location prompt. Enable Nano under Privacy & Security → Location Services, or set a location manually.": {
       "localizations": {
         "tr": {
@@ -20692,12 +21747,22 @@
         }
       }
     },
-    "macOS only offers a group-wide dismissal. Set up for me turns off this app’s Desktop banners while keeping Allow Notifications and Notification Center on. You can restore Desktop banners in macOS settings.": {
+    "macOS only offers a group-wide dismissal. Set up for me turns off this app's Desktop banners and keeps Notification Center on.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS yalnızca grup genelinde kapatma sunar. Benim için ayarla, Bildirimlere İzin Ver ve Bildirim Merkezi'ni açık tutarak bu uygulamanın Masaüstü banner'larını kapatır. Masaüstü banner'larını macOS ayarlarından geri açabilirsin."
+            "value": "macOS yalnızca grup genelinde kapatma sunar. Benim için ayarla, bu uygulamanın Masaüstü bannerlarını kapatır ve Bildirim Merkezi'ni açık tutar."
+          }
+        }
+      }
+    },
+    "macOS tiling": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS döşeme"
           }
         }
       }
@@ -20708,16 +21773,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS, Nano'nun sistem sesine erişmesi için izin isteyecek. Ses bellekte canlı olarak ayarlanır; asla kaydedilmez veya gönderilmez."
-          }
-        }
-      }
-    },
-    "music controls": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "müzik denetimleri"
           }
         }
       }
@@ -20782,12 +21837,62 @@
         }
       }
     },
+    "on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "açık"
+          }
+        }
+      }
+    },
     "one app": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "tek uygulama"
+          }
+        }
+      }
+    },
+    "open": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "açık"
+          }
+        }
+      }
+    },
+    "open in %lld places": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld yerde açık"
+          }
+        }
+      }
+    },
+    "open in 1 place": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 yerde açık"
+          }
+        }
+      }
+    },
+    "quick capture": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hızlı yakalama"
           }
         }
       }
@@ -20862,16 +21967,6 @@
         }
       }
     },
-    "sender photos": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "gönderen fotoğrafları"
-          }
-        }
-      }
-    },
     "stopped %@ ago": {
       "localizations": {
         "tr": {
@@ -20902,16 +21997,6 @@
         }
       }
     },
-    "the camera preview": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "kamera önizlemesi"
-          }
-        }
-      }
-    },
     "then %@": {
       "localizations": {
         "tr": {
@@ -20932,6 +22017,16 @@
         }
       }
     },
+    "tracked": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "izleniyor"
+          }
+        }
+      }
+    },
     "under the menu bar": {
       "localizations": {
         "tr": {
@@ -20948,16 +22043,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "yanıtını bekliyor"
-          }
-        }
-      }
-    },
-    "weather": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "hava durumu"
           }
         }
       }

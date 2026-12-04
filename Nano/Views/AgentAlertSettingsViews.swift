@@ -7,7 +7,7 @@ struct AgentAlertSettingsSections: View {
     @AppStorage(AgentDecisionLog.defaultsKey) private var logsDecisions = true
 
     var body: some View {
-        SettingsSection("Alerts", footer: "Cards show either way.") {
+        SettingsSection("Alerts", footer: "With the sound off, approval and question cards still open on the island.") {
             SettingsToggleRow(
                 "Sound when an agent needs you",
                 subtitle: "When an agent asks for approval or asks a question.",

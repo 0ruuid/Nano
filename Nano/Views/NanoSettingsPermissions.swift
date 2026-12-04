@@ -415,8 +415,8 @@ struct PermissionsSettingsPane: View {
                     .accessibilityLabel("\(row.kind.title), \(label(row.state).lowercased())")
                 }
             }),
-            facts: [SettingsStageFact(label: monitor.summary)]
-                + (missing.isEmpty ? [] : [SettingsStageFact(label: monitor.blockedSummary, isWarning: true)])
+            facts: [SettingsStageFact(verbatim: monitor.summary)]
+                + (missing.isEmpty ? [] : [SettingsStageFact(verbatim: monitor.blockedSummary, isWarning: true)])
         ) {
             SettingsSection {
                 ForEach(monitor.rows, id: \.kind) { row in

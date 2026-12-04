@@ -35,6 +35,7 @@ struct IslandNotificationView: View {
                     .animation(notificationRevealAnimation, value: revealed)
             } else if case let .quillSuggestion(correction) = notification.payload {
                 QuillSuggestionCard(correction: correction, viewModel: viewModel)
+                    .padding(.top, notification.dropsBelowNotch ? viewModel.notchContentClearance : 0)
                     .opacity(revealed ? 1 : 0)
                     .animation(notificationRevealAnimation, value: revealed)
             } else if case let .lowStorage(disk) = notification.payload {
