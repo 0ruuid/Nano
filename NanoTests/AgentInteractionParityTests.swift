@@ -1085,3 +1085,68 @@ final class NanoRestingWorkSizeTests: XCTestCase {
                        CGSize(width: 211, height: 35))
     }
 }
+
+final class AgentStopReasonTests: XCTestCase {
+    @MainActor
+    private func send(_ bridge: AgentHookBridge, _ event: [String: Any]) async throws {
+        var event = event
+        event["session_id"] = "stop-session"
+        event["cwd"] = "/tmp"
+        let payload: [String: Any] = ["source": "claude", "event": event]
+        _ = await bridge.handle(try JSONSerialization.data(withJSONObject: payload))
+    }
+
+    @MainActor
+    func testStopFailureKeepsItsErrorUntilTheNextTurn() async throws {
+        let bridge = AgentHookBridge()
+        try await send(bridge, ["hook_event_name": "UserPromptSubmit", "prompt": "go"])
+        try await send(bridge, ["hook_event_name": "StopFailure", "error": "rate_limit"])
+        XCTAssertEqual(bridge.sessionStates["stop-session"]?.stopError, "rate_limit")
+
+        try await send(bridge, ["hook_event_name": "UserPromptSubmit", "prompt": "again"])
+        XCTAssertNil(bridge.sessionStates["stop-session"]?.stopError, "a new turn clears it")
+        try await send(bridge, ["hook_event_name": "Stop"])
+        XCTAssertNil(bridge.sessionStates["stop-session"]?.stopError, "a normal stop has no error")
+    }
+
+    func testStopErrorFallsBackToUnknown() {
+        XCTAssertEqual(AgentHookBridge.stopError(from: ["error_type": "server_error"]), "server_error")
+        XCTAssertEqual(AgentHookBridge.stopError(from: [:]), "unknown")
+    }
+
+    func testClaudeInstallsTheStopFailureHook() {
+        let claude = AgentProviderRegistry.adapters.first { $0.provider == .claude }
+        XCTAssertTrue(claude?.hooks.contains { $0.event == "StopFailure" } == true)
+    }
+
+    func testRateLimitDetailNamesTheResetTime() {
+        let now = Date()
+        let reset = now.addingTimeInterval(30 * 60)
+        let detail = AgentStopReason.detail(error: "rate_limit", limitResetsAt: reset, now: now)
+        XCTAssertTrue(detail.contains(reset.formatted(.dateTime.hour().minute())) || !Calendar.current.isDate(reset, inSameDayAs: now), detail)
+        XCTAssertEqual(AgentStopReason.detail(error: "rate_limit", limitResetsAt: nil, now: now), "Usage limit reached.")
+        XCTAssertEqual(AgentStopReason.detail(error: "rate_limit", limitResetsAt: now.addingTimeInterval(-60), now: now),
+                       "Usage limit reached.", "a reset in the past says nothing about when")
+    }
+
+    func testEachErrorGetsItsOwnExplanation() {
+        let details = ["authentication_failed", "billing_error", "server_error", "overloaded", "max_output_tokens", "weird"]
+            .map { AgentStopReason.detail(error: $0, limitResetsAt: nil) }
+        XCTAssertEqual(details[2], details[3], "overloaded reads like a server error")
+        XCTAssertTrue(details[5].contains("weird"))
+        XCTAssertEqual(Set(details).count, 5)
+    }
+
+    func testLimitResetWaitsForEveryUsedUpWindow() {
+        let now = Date()
+        let fiveHour = NanoUsageWindow(id: "claude.5h", label: "5h", usedPercent: 100,
+                                       resetsAt: now.addingTimeInterval(3_600), resetAfterSeconds: nil)
+        let weekly = NanoUsageWindow(id: "claude.7d", label: "7d", usedPercent: 100,
+                                     resetsAt: now.addingTimeInterval(86_400 * 2), resetAfterSeconds: nil)
+        let roomy = NanoUsageWindow(id: "claude.opus", label: "Opus", usedPercent: 40,
+                                    resetsAt: now.addingTimeInterval(60), resetAfterSeconds: nil)
+        XCTAssertEqual(AgentStopReason.limitReset(in: [fiveHour, roomy], now: now), fiveHour.resetsAt)
+        XCTAssertEqual(AgentStopReason.limitReset(in: [fiveHour, weekly], now: now), weekly.resetsAt)
+        XCTAssertNil(AgentStopReason.limitReset(in: [roomy], now: now))
+    }
+}
