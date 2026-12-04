@@ -752,6 +752,16 @@
         }
       }
     },
+    "%@ · %@ tokens": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ token"
+          }
+        }
+      }
+    },
     "%@ · %lld active sessions": {
       "localizations": {
         "tr": {
@@ -908,16 +918,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@. Kurulumdan sonra da devam eder."
-          }
-        }
-      }
-    },
-    "%@: %@": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
           }
         }
       }
@@ -2521,6 +2521,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "İzin vermek için iki kez etkinleştir"
+          }
+        }
+      }
+    },
+    "Active days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktif gün"
           }
         }
       }
@@ -4215,12 +4225,32 @@
         }
       }
     },
+    "Busiest day": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En yoğun gün"
+          }
+        }
+      }
+    },
     "Buttons under the island": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Island'ın altındaki düğmeler"
+          }
+        }
+      }
+    },
+    "Cache hits": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cache isabeti"
           }
         }
       }
@@ -6285,16 +6315,6 @@
         }
       }
     },
-    "Daily cost for the last 14 days": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Son 14 günün günlük maliyeti"
-          }
-        }
-      }
-    },
     "Dashboard": {
       "localizations": {
         "tr": {
@@ -6311,6 +6331,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dashboard yerleşimi"
+          }
+        }
+      }
+    },
+    "Day": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gün"
           }
         }
       }
@@ -9605,16 +9635,6 @@
         }
       }
     },
-    "Last 14 days": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Son 14 gün"
-          }
-        }
-      }
-    },
     "Last call: %@ · %@ · %@": {
       "localizations": {
         "en": {
@@ -9663,6 +9683,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Son metin"
+          }
+        }
+      }
+    },
+    "Last year": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son bir yıl"
           }
         }
       }
@@ -13407,6 +13437,16 @@
         }
       }
     },
+    "Other models": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer modeller"
+          }
+        }
+      }
+    },
     "Other ways to help": {
       "localizations": {
         "tr": {
@@ -16577,6 +16617,16 @@
         }
       }
     },
+    "Share of input read from cache, which costs a fraction of fresh input.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girdinin cache'ten okunan payı; cache okuması yeni girdinin çok altında fiyatlanır."
+          }
+        }
+      }
+    },
     "Shift ⇧": {
       "localizations": {
         "tr": {
@@ -17883,6 +17933,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Storage neyin silinmesinin güvenli olduğunu gösterebilir. Sormadan hiçbir şey silinmez."
+          }
+        }
+      }
+    },
+    "Streak": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seri"
           }
         }
       }
@@ -19273,6 +19333,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Token"
+          }
+        }
+      }
+    },
+    "Tokens": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token"
+          }
+        }
+      }
+    },
+    "Tokens by day": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlük token"
           }
         }
       }
