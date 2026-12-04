@@ -35,6 +35,24 @@ struct IslandNotificationView: View {
                     .animation(notificationRevealAnimation, value: revealed)
             } else if case let .quillSuggestion(correction) = notification.payload {
                 QuillSuggestionCard(correction: correction, viewModel: viewModel)
+                    .padding(.top, notification.dropsBelowNotch ? viewModel.notchContentClearance : 0)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(notificationRevealAnimation, value: revealed)
+            } else if case let .welcome(version) = notification.payload {
+                WelcomeCard(version: version, viewModel: viewModel)
+                    .padding(.top, notification.dropsBelowNotch ? viewModel.notchContentClearance : 0)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(notificationRevealAnimation, value: revealed)
+                    // Reaching for a link must not race the timer.
+                    .onHover { inside in
+                        if inside {
+                            viewModel.notificationCenter.holdCurrent()
+                        } else {
+                            viewModel.notificationCenter.releaseCurrent()
+                        }
+                    }
+            } else if case let .lowStorage(disk) = notification.payload {
+                LowStorageCard(disk: disk, viewModel: viewModel)
                     .opacity(revealed ? 1 : 0)
                     .animation(notificationRevealAnimation, value: revealed)
             } else if case let .agent(attention) = notification.payload {
@@ -200,7 +218,7 @@ struct IslandNotificationView: View {
         case let .bluetooth(category, _):
             Image(systemName: category.symbol)
                 .font(.system(size: 12, weight: .semibold))
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage:
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         }
     }
@@ -227,7 +245,7 @@ struct IslandNotificationView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(connected ? Color.green : Color.white.opacity(0.5))
             }
-        case .timer, .system, .agent, .agentSetup, .update, .quillSuggestion, .usage:
+        case .timer, .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         }
     }
@@ -284,7 +302,7 @@ struct IslandNotificationView: View {
                     Text(notification.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                 }
             }
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage:
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         }
     }
@@ -295,7 +313,7 @@ struct IslandNotificationView: View {
         case let .level(value, muted):
             HStack(spacing: 8) {
                 ThinMeter(value: muted ? 0 : value, width: 80)
-                Text(muted ? "Off" : "\(Int((value * 100).rounded()))")
+                Text(muted ? String(localized: "Off") : "\(Int((value * 100).rounded()))")
                     .font(.system(size: 13, weight: .medium))
                     .monospacedDigit()
                     .contentTransition(.numericText())
@@ -314,7 +332,7 @@ struct IslandNotificationView: View {
                     .symbolRenderingMode(.hierarchical)
             }
             .foregroundStyle(notification.tint)
-        case .agent, .system, .agentSetup, .update, .quillSuggestion, .usage:
+        case .agent, .system, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         default:
             if let subtitle = notification.subtitle, !subtitle.isEmpty {
@@ -741,7 +759,7 @@ private struct AgentNotificationCard: View {
                     .modifier(AgentNotificationRevealStage(revealed: revealed, delay: 0.06, reduceMotion: reduceMotion))
                 if attention.takesWrittenReply {
                     writtenField(
-                        "Tell \(attention.providerName) what to change",
+                        String(localized: "Tell \(attention.providerName) what to change"),
                         height: 28
                     )
                     .padding(.bottom, IslandAgentAttention.writtenReplyRowHeight - 28)
@@ -809,7 +827,7 @@ private struct AgentNotificationCard: View {
                 }
             }
             Spacer(minLength: 12)
-            actionButton("Review", symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
+            actionButton(String(localized: "Review"), symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
         }
         .frame(maxHeight: .infinity)
     }
@@ -818,7 +836,7 @@ private struct AgentNotificationCard: View {
     /// otherwise finish with identical cards.
     private var completionSummary: String {
         let detail = attention.detail?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let title: String? = sessionName == attention.projectName || sessionName == "Agent session"
+        let title: String? = sessionName == attention.projectName || sessionName == String(localized: "Agent session")
             ? nil : sessionName
         return [title, attention.projectName, detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -997,7 +1015,7 @@ private struct AgentNotificationCard: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(selected ? providerTint : .white.opacity(0.32))
                         .contentTransition(.symbolEffect(.replace))
-                    writtenInput("Type your own answer")
+                    writtenInput(String(localized: "Type your own answer"))
                 }
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .leading)
@@ -1079,7 +1097,7 @@ private struct AgentNotificationCard: View {
     private var footer: some View {
         HStack(spacing: 7) {
             if attention.kind == .permission && attention.respondsThroughBridge {
-                actionButton("Open session", symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
+                actionButton(String(localized: "Open session"), symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
             }
             waitingCount
 
@@ -1095,16 +1113,30 @@ private struct AgentNotificationCard: View {
                             viewModel.hookBridge.respond(to: attention.requestID, choice: deny.id)
                         }
                     }
+                    if let always = attention.options.first(where: { $0.id == AgentHookBridge.alwaysChoice }) {
+                        actionButton(always.label) {
+                            viewModel.hookBridge.respond(to: attention.requestID, choice: always.id)
+                        }
+                        .help(always.detail ?? always.label)
+                    }
                     if let allow = attention.options.first(where: { $0.id == 1 })
                         ?? attention.options.last {
-                        actionButton(allow.label, prominent: true) {
-                            viewModel.hookBridge.respond(to: attention.requestID, choice: allow.id)
+                        if attention.needsHeldAllow {
+                            HoldToConfirmButton(title: String(localized: "Hold to allow")) {
+                                viewModel.hookBridge.respond(to: attention.requestID, choice: allow.id, held: true)
+                            }
+                            .id(attention.requestID)
+                            .help(String(localized: "This command can destroy work. Hold to allow it."))
+                        } else {
+                            actionButton(allow.label, prominent: true) {
+                                viewModel.hookBridge.respond(to: attention.requestID, choice: allow.id)
+                            }
                         }
                     }
                 }
 
             case .question where attention.respondsThroughBridge:
-                actionButton("Send", prominent: true, symbol: "arrow.right") {
+                actionButton(String(localized: "Send"), prominent: true, symbol: "arrow.right") {
                     guard let selectedOptionID else { return }
                     if selectedOptionID == AgentHookBridge.writtenChoice {
                         sendWritten()
@@ -1121,20 +1153,20 @@ private struct AgentNotificationCard: View {
 
             case .permission, .question:
                 actionButton(
-                    "Open \(attention.providerName)",
+                    String(localized: "Open \(attention.providerName)"),
                     symbol: "arrow.up.right"
                 ) {
                     viewModel.openAgentSession(attention)
                 }
 
             case .completion:
-                actionButton(attention.isFailure ? "View output" : "Review", symbol: "arrow.up.right") {
+                actionButton(attention.isFailure ? String(localized: "View output") : String(localized: "Review"), symbol: "arrow.up.right") {
                     viewModel.openAgentSession(attention)
                 }
 
             case .notification:
                 if attention.isFailure {
-                    actionButton("View output", symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
+                    actionButton(String(localized: "View output"), symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
                 }
             }
         }
@@ -1187,7 +1219,7 @@ private struct AgentNotificationCard: View {
     private var sessionName: String {
         guard let sessionID = attention.sessionID,
               let session = viewModel.sessionStore.sessions.first(where: { $0.id == sessionID })
-        else { return attention.projectName ?? "Agent session" }
+        else { return attention.projectName ?? String(localized: "Agent session") }
         return session.displayName
     }
 
@@ -1224,7 +1256,7 @@ private struct AgentNotificationCard: View {
                 }
                 if plan.steps.count > AgentPlanSummary.visibleSteps {
                     let more = plan.steps.count - AgentPlanSummary.visibleSteps
-                    Text("+\(more) more step\(more == 1 ? "" : "s")")
+                    Text(more == 1 ? String(localized: "+1 more step") : String(localized: "+\(more) more steps"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.45))
                 }
@@ -1237,7 +1269,7 @@ private struct AgentNotificationCard: View {
 
     private var planFooter: some View {
         HStack(spacing: 7) {
-            actionButton("Open", symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
+            actionButton(String(localized: "Open"), symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
             waitingCount
             Spacer(minLength: 8)
             if let outcome, attention.respondsThroughBridge {
@@ -1246,17 +1278,17 @@ private struct AgentNotificationCard: View {
             } else if attention.respondsThroughBridge {
                 if let deny = attention.options.first(where: { $0.id == 0 }) {
                     if hasWrittenText {
-                        actionButton("Send feedback", symbol: "arrow.up") { sendWritten() }
-                            .help("Send the plan back to \(attention.providerName) with your note")
+                        actionButton(String(localized: "Send feedback"), symbol: "arrow.up") { sendWritten() }
+                            .help(String(localized: "Send the plan back to \(attention.providerName) with your note"))
                     } else {
-                        actionButton("Keep planning") {
+                        actionButton(String(localized: "Keep planning")) {
                             viewModel.hookBridge.respond(to: attention.requestID, choice: deny.id)
                         }
-                        .help("Send the plan back to \(attention.providerName)")
+                        .help(String(localized: "Send the plan back to \(attention.providerName)"))
                     }
                 }
                 if let allow = attention.options.first(where: { $0.id == 1 }) ?? attention.options.last {
-                    actionButton("Approve plan", prominent: true) {
+                    actionButton(String(localized: "Approve plan"), prominent: true) {
                         viewModel.hookBridge.respond(to: attention.requestID, choice: allow.id)
                     }
                     // Return in the note field sends the note; it must never
@@ -1273,7 +1305,7 @@ private struct AgentNotificationCard: View {
     }
 
     private func openButton() -> some View {
-        actionButton("Open", symbol: "arrow.up.right") {
+        actionButton(String(localized: "Open"), symbol: "arrow.up.right") {
             viewModel.openAgentSession(attention)
         }
     }
@@ -1289,54 +1321,11 @@ private struct AgentNotificationCard: View {
                 Text(title)
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: 8.5, weight: .bold))
+                        .font(.system(size: 9.5, weight: .bold))
                 }
             }
-            .font(.system(size: 10.5, weight: .semibold))
-            .lineLimit(1)
-            .frame(minWidth: 40, minHeight: 30)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(
-            AgentNotificationActionStyle(
-                prominent: prominent,
-                tint: providerTint
-            )
-        )
-    }
-}
-
-private struct AgentNotificationActionStyle: ButtonStyle {
-    let prominent: Bool
-    let tint: Color
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(prominent ? Color.black.opacity(0.9) : Color.white.opacity(0.9))
-            .padding(.horizontal, 10)
-            .background(
-                prominent
-                    ? Color(red: 0.94, green: 0.93, blue: 0.9).opacity(isEnabled ? 1 : 0.35)
-                    : Color.white.opacity(0.065),
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(
-                        prominent
-                            ? Color.white.opacity(isEnabled ? 0.65 : 0.14)
-                            : .white.opacity(0.24),
-                        lineWidth: 1
-                    )
-            }
-            // Keep a 40pt desktop hit target while the visible control stays
-            // compact at 30pt.
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.88 : 1)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: NanoMotion.control), value: configuration.isPressed)
+        .islandButton(prominent ? .primary : .secondary)
     }
 }
 
@@ -1466,7 +1455,7 @@ struct NotificationHistoryView: View {
     }
 }
 
-private struct NotificationHistoryIcon: View {
+struct NotificationHistoryIcon: View {
     let notification: IslandNotification
 
     var body: some View {
@@ -1676,7 +1665,7 @@ private struct UpdateNoticeCard: View {
         VStack(alignment: .leading, spacing: UpdateCardLayout.spacing) {
             header
             if sections.isEmpty {
-                Text(update.summary ?? "Your settings and permissions carry over.")
+                Text(update.summary ?? String(localized: "Your settings and permissions carry over."))
                     .font(.system(size: 12))
                     .foregroundStyle(.white.opacity(0.7))
                     .lineLimit(2)
@@ -1790,7 +1779,9 @@ private struct UpdateNoticeCard: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(.white.opacity(0.05), in: shape)
+        // Solid enough to read on the hybrid appearance, whose glass shows
+        // the desktop through the lower half of a tall card.
+        .background(Color(white: 0.09).opacity(0.94), in: shape)
         .overlay { shape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
     }
 
@@ -1827,6 +1818,86 @@ private struct UpdateNoticeCard: View {
     }
 }
 
+/// Shown once after an update: what this release brings, and where to
+/// star, follow or support Nano.
+private struct WelcomeCard: View {
+    let version: String
+    @ObservedObject var viewModel: IslandViewModel
+
+    /// Rewrite for each release: the one thing to try first.
+    private let headline: LocalizedStringKey = "Bits are here. Turn on the ones you want in Settings › Bits."
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                AppIconTile()
+                    .frame(width: 38, height: 38)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("You're on Nano \(version)")
+                        .font(.system(size: 15, weight: .semibold))
+                        .tracking(-0.2)
+                    Text(headline)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 24)
+            }
+            HStack(spacing: 6) {
+                link("Star", symbol: "star.fill", tint: .yellow, url: NanoLinks.sourceCode, help: "Star Nano on GitHub")
+                link("Follow", symbol: nil, tint: .white, url: NanoLinks.followOnX, help: "Follow @valenxi on X")
+                link("Support", symbol: "cup.and.saucer.fill", tint: Color(red: 1, green: 0.62, blue: 0.4), url: NanoLinks.tip, help: "Support Nano on Ko-fi")
+                Spacer(minLength: 0)
+                Button { viewModel.openFromWelcome(NanoLinks.changelog) } label: {
+                    HStack(spacing: 4) {
+                        Text("What's new")
+                        Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold))
+                    }
+                }
+                .buttonStyle(.nano(.ghost))
+            }
+            .frame(height: 28)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 16)
+        .overlay(alignment: .topTrailing) {
+            Button { viewModel.dismissWelcome() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.nanoPress)
+            .keyboardShortcut(.cancelAction)
+            .help("Close")
+            .accessibilityLabel("Close")
+            .padding(10)
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func link(_ title: LocalizedStringKey, symbol: String?, tint: Color, url: URL, help: LocalizedStringKey) -> some View {
+        Button { viewModel.openFromWelcome(url) } label: {
+            HStack(spacing: 5) {
+                // X's mark has no SF Symbol; the math letter stands in for it.
+                Group {
+                    if let symbol { Image(systemName: symbol) } else { Text(verbatim: "𝕏") }
+                }
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(tint)
+                Text(title)
+            }
+        }
+        .buttonStyle(.nano(.quiet))
+        .help(help)
+        .accessibilityLabel(help)
+    }
+}
+
 /// Nano's app icon without the transparent margin its artwork carries, so
 /// the frame is the tile's visible edge.
 private struct AppIconTile: View {
@@ -1852,14 +1923,21 @@ private struct QuillSuggestionCard: View {
     @ObservedObject var viewModel: IslandViewModel
 
     private var question: Text {
-        let times = correction.count == 2 ? "twice" : "\(correction.count) times"
+        let twice = correction.count == 2
+        let count = correction.count
         switch correction.kind {
         case .word:
-            return Text("You changed “\(correction.spoken)” to “\(correction.written)” \(times). Write it that way from now on?")
+            return twice
+                ? Text("You changed “\(correction.spoken)” to “\(correction.written)” twice. Write it that way from now on?")
+                : Text("You changed “\(correction.spoken)” to “\(correction.written)” \(count) times. Write it that way from now on?")
         case .leaveOut:
-            return Text("You deleted “\(correction.spoken)” \(times). Leave it out from now on?")
+            return twice
+                ? Text("You deleted “\(correction.spoken)” twice. Leave it out from now on?")
+                : Text("You deleted “\(correction.spoken)” \(count) times. Leave it out from now on?")
         case .changeOfMind:
-            return Text("You said “\(correction.spoken)” and deleted what came before it \(times). Treat it as changing your mind?")
+            return twice
+                ? Text("You said “\(correction.spoken)” and deleted what came before it twice. Treat it as changing your mind?")
+                : Text("You said “\(correction.spoken)” and deleted what came before it \(count) times. Treat it as changing your mind?")
         }
     }
 
@@ -1883,9 +1961,9 @@ private struct QuillSuggestionCard: View {
             }
             HStack(spacing: 8) {
                 Spacer()
-                cardButton("Ignore") { viewModel.ignoreQuillSuggestion(correction) }
-                cardButton("Not now") { viewModel.dismissQuillSuggestion() }
-                cardButton("Remember", prominent: true) { viewModel.rememberQuillSuggestion(correction) }
+                cardButton(String(localized: "Ignore")) { viewModel.ignoreQuillSuggestion(correction) }
+                cardButton(String(localized: "Not now")) { viewModel.dismissQuillSuggestion() }
+                cardButton(String(localized: "Remember"), prominent: true) { viewModel.rememberQuillSuggestion(correction) }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -1896,16 +1974,47 @@ private struct QuillSuggestionCard: View {
     }
 
     private func cardButton(_ title: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(prominent ? Color.black : Color.white)
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .background(prominent ? Color.white : Color.white.opacity(0.12), in: Capsule())
-                .contentShape(Capsule())
+        Button(title, action: action)
+            .islandButton(prominent ? .primary : .secondary)
+    }
+}
+
+/// The disk under the user's threshold, with Storage one press away.
+private struct LowStorageCard: View {
+    let disk: StorageDisk
+    @ObservedObject var viewModel: IslandViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "internaldrive")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 36, height: 36)
+                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Only \(StorageModuleView.bytes(disk.free)) free on \(disk.name)")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("Storage can show what's safe to clear. Nothing is removed without asking.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Not now") { viewModel.dismissLowStorageAlert() }
+                    .islandButton(.secondary)
+                Button("Open Storage") { viewModel.openStorageFromAlert() }
+                    .islandButton(.primary)
+                    .keyboardShortcut(.defaultAction)
+            }
         }
-        .buttonStyle(.nanoPress)
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .foregroundStyle(.white)
     }
 }
 
@@ -1920,12 +2029,12 @@ private struct AgentUsageAlertCard: View {
     private var headline: String {
         let window = "\(alert.provider.title) \(alert.window.label)"
         return settings.usageDisplayMode == .used
-            ? "\(window): \(Int(used.rounded()))% used"
-            : "\(window): \(Int(alert.window.remainingPercent.rounded()))% left"
+            ? String(localized: "\(window): \(Int(used.rounded()))% used")
+            : String(localized: "\(window): \(Int(alert.window.remainingPercent.rounded()))% left")
     }
 
     private var detail: String {
-        alert.window.resetCountdown.map { "Resets in \($0)" } ?? "Close to the limit"
+        alert.window.resetCountdown.map { String(localized: "Resets in \($0)") } ?? String(localized: "Close to the limit")
     }
 
     var body: some View {
@@ -1999,9 +2108,9 @@ private struct AgentSetupCard: View {
             }
             HStack(spacing: 8) {
                 Spacer()
-                setupButton("Not now") { viewModel.dismissAgentSetup(provider) }
-                setupButton("Review…") { viewModel.reviewAgentSetup(provider) }
-                setupButton("Connect", prominent: true) { viewModel.connectAgent(provider) }
+                setupButton(String(localized: "Not now")) { viewModel.dismissAgentSetup(provider) }
+                setupButton(String(localized: "Review…")) { viewModel.reviewAgentSetup(provider) }
+                setupButton(String(localized: "Connect"), prominent: true) { viewModel.connectAgent(provider) }
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -2012,16 +2121,8 @@ private struct AgentSetupCard: View {
     }
 
     private func setupButton(_ title: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(prominent ? Color.black : Color.white)
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .background(prominent ? Color.white : Color.white.opacity(0.12), in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.nanoPress)
+        Button(title, action: action)
+            .islandButton(prominent ? .primary : .secondary)
     }
 }
 
@@ -2069,5 +2170,64 @@ private struct ScrollForTheRestHint: ViewModifier {
             }
         }
         .animation(.easeOut(duration: 0.15), value: atEnd)
+    }
+}
+
+struct HoldToConfirmButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var progress: CGFloat = 0
+    @State private var done = false
+    @State private var armed = false
+    static let duration: Double = 1
+
+    var body: some View {
+        Text(title)
+            .font(.system(size: 10.5, weight: .semibold))
+            .lineLimit(1)
+            .foregroundStyle(Color.black.opacity(0.9))
+            .padding(.horizontal, 10)
+            .frame(minWidth: 40, minHeight: 30)
+            .background {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Color(red: 0.94, green: 0.93, blue: 0.9).opacity(0.55)
+                        Color(red: 0.94, green: 0.93, blue: 0.9)
+                            .frame(width: proxy.size.width * progress)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: Self.duration, maximumDistance: 30) {
+                guard !done else { return }
+                done = true
+                action()
+            } onPressingChanged: { pressing in
+                guard !done else { return }
+                if pressing {
+                    withAnimation(.linear(duration: Self.duration)) { progress = 1 }
+                } else {
+                    withAnimation(.easeOut(duration: 0.2)) { progress = 0 }
+                }
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(armed ? Text("Activate again to allow") : Text("Activate twice to allow"))
+            // VoiceOver can't hold, so it confirms with a second activation
+            // within a few seconds instead.
+            .accessibilityAction {
+                guard !done else { return }
+                if armed {
+                    done = true
+                    action()
+                } else {
+                    armed = true
+                    AccessibilityNotification.Announcement(String(localized: "Activate again to allow")).post()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(4))
+                        armed = false
+                    }
+                }
+            }
     }
 }

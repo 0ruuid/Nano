@@ -107,6 +107,14 @@ final class IslandViewModel: ObservableObject {
         }
         return store
     }()
+    lazy var windowSnap: WindowSnapController = {
+        let snap = WindowSnapController()
+        snap.onDragEnded = { [weak self] in self?.endWindowDrag() }
+        return snap
+    }()
+    lazy var storageStore = StorageStore()
+    @Published private(set) var storageSkillInstalling = false
+    @Published private(set) var storageSkillError: String?
     lazy var mixerStore: MixerStore = {
         let store = MixerStore(defaults: settings.defaults)
         store.objectWillChange.sink { [weak self] _ in
@@ -428,6 +436,10 @@ final class IslandViewModel: ObservableObject {
                 systemStatusService.deactivate()
             }
         ),
+        .storage: NanoModuleRuntime(
+            activate: { [weak self] in self?.storageStore.refreshIfStale() },
+            deactivate: { [weak self] in self?.storageStore.stop() }
+        ),
         .agents: NanoModuleRuntime(
             activate: { [weak self] in
                 guard let self else { return }
@@ -476,6 +488,14 @@ final class IslandViewModel: ObservableObject {
 
         guard phase.isExpanded else {
             if isTucked { return tuckedSize }
+            if restsAtNotch, phase == .idleCompact {
+                return Self.notchRestingSize(
+                    notchWidth: notchWidth,
+                    notchHeight: notchHeight,
+                    attached: settings.placement == .attached,
+                    working: restingWorkProvider != nil
+                )
+            }
             return compactSize
         }
         let baseSize: CGSize
@@ -524,6 +544,10 @@ final class IslandViewModel: ObservableObject {
             }
         case .voiceDictation:
             baseSize = CGSize(width: 700, height: 300)
+        case .snap:
+            baseSize = SnapModuleView.size
+        case .storage:
+            baseSize = StorageModuleView.size
         case .battery, .bluetooth, .volume, .brightness,
              .notificationLabs:
             baseSize = CGSize(width: 580, height: 240)
@@ -708,7 +732,7 @@ final class IslandViewModel: ObservableObject {
     /// Where the pointer counts as on the closed island. Tucked, that stays
     /// the compact island's footprint, so the reveal spot doesn't shrink.
     var hoverSize: CGSize {
-        isTucked ? compactSize : preferredSize
+        isTucked || restsAtNotch ? compactSize : preferredSize
     }
 
     /// Auto-hide would hide the closed island when the pointer isn't on it.
@@ -722,25 +746,69 @@ final class IslandViewModel: ObservableObject {
         isTucked = tucked
     }
 
-    /// Whether the closed island shows something live: a dictation, a timer,
-    /// working agents, an agent waiting for an answer, or music. Auto-hide
-    /// keeps the island up while this is true. Mirrors `CompactIslandView`.
-    var compactShowsActivity: Bool {
+    var restsAtNotch: Bool {
+        phase == .idleCompact
+            && notchWidth > 0
+            && onboardingIsland == nil
+            && mediaPeek == nil
+            && !closedIslandNeedsSides
+            && !showsRestingCounts
+    }
+
+    private struct NotchRest: Equatable {
+        var rests = false
+        var provider: AgentProviderID?
+    }
+
+    /// Republished when resting or the working provider changes, since
+    /// music and provider status don't reach this model on their own.
+    @Published private var notchRest = NotchRest()
+
+    private var closedIslandNeedsSides: Bool {
         if settings.isEnabled(.voiceDictation), voiceDictation.phase != .idle { return true }
         if timerStore.state != .idle { return true }
-        if settings.isEnabled(.agents), !hookBridge.pending.isEmpty { return true }
-        if CompactAgentActivitySummary.singleActiveSnapshot(
-            snapshots: agentService.snapshots,
-            sessions: sessionStore.sessions,
-            enabledProviders: settings.enabledAgentProviders
-        ) != nil { return true }
-        if let activity = CompactAgentActivitySummary.make(
-            snapshots: agentService.snapshots,
-            sessions: sessionStore.sessions,
-            enabledProviders: settings.enabledAgentProviders
-        ), activity.totalSessions > 1 { return true }
+        if settings.isEnabled(.agents) {
+            if !hookBridge.pending.isEmpty { return true }
+            if sessionStore.sessions.contains(where: {
+                $0.needsAttention && $0.isActive && settings.enabledAgentProviders.contains($0.provider)
+            }) { return true }
+        }
         guard settings.isEnabled(.music), let track = mediaController.nowPlaying else { return false }
         return track.isPlaying || holdsPausedMusic || mediaPeek != nil
+    }
+
+    private var showsRestingCounts: Bool {
+        let tray = settings.isEnabled(.tray) && settings.trayShowsCompactCount && !trayStore.items.isEmpty
+        let cue = settings.isEnabled(.cue) && settings.cueShowsCompactCount
+            && cueStore.openCount(in: cueStore.scope) > 0
+        return tray || cue
+    }
+
+    var restingWorkProvider: AgentProviderID? {
+        guard restsAtNotch, settings.isEnabled(.agents) else { return nil }
+        return activeAgentSnapshot?.id
+    }
+
+    private var activeAgentSnapshot: AgentProviderSnapshot? {
+        CompactAgentActivitySummary.singleActiveSnapshot(
+            snapshots: agentService.snapshots,
+            sessions: sessionStore.sessions,
+            enabledProviders: settings.enabledAgentProviders
+        )
+    }
+
+    static func notchRestingSize(notchWidth: CGFloat, notchHeight: CGFloat, attached: Bool, working: Bool = false) -> CGSize {
+        let margin = working ? workingMargin : 0
+        return CGSize(
+            width: notchWidth + margin * 2 + (attached ? 2 * IslandHitGeometry.notchFlare(expanded: false) : 0),
+            height: notchHeight + margin
+        )
+    }
+
+    static let workingMargin: CGFloat = 3
+
+    var compactShowsActivity: Bool {
+        closedIslandNeedsSides || activeAgentSnapshot != nil
     }
 
     /// Mini applies to the closed island and to the small HUDs (volume,
@@ -808,6 +876,18 @@ final class IslandViewModel: ObservableObject {
                 Task { @MainActor in self?.objectWillChange.send() }
             }
             .store(in: &cancellables)
+        Publishers.Merge3(
+            mediaController.objectWillChange,
+            agentService.objectWillChange,
+            objectWillChange
+        )
+        .receive(on: RunLoop.main)
+        .sink { [weak self] _ in
+            guard let self else { return }
+            let now = NotchRest(rests: restsAtNotch, provider: restingWorkProvider)
+            if now != notchRest { notchRest = now }
+        }
+        .store(in: &cancellables)
         agentOptionHotkeys.onChoose = { [weak self] requestID, index in
             self?.answerQuestion(requestID, optionAt: index)
         }
@@ -828,10 +908,12 @@ final class IslandViewModel: ObservableObject {
             }
             .store(in: &cancellables)
         checkForNewAgents()
+        alertIfStorageLow()
         let agentCheck = Timer(timeInterval: 30 * 60, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.checkForNewAgents()
                 self?.offerQuillSuggestionIfDue()
+                self?.alertIfStorageLow()
             }
         }
         RunLoop.main.add(agentCheck, forMode: .common)
@@ -937,6 +1019,29 @@ final class IslandViewModel: ObservableObject {
         routeNotification(.update(update))
     }
 
+    /// Says hello once on the first launch of a newer version. A fresh
+    /// install is still onboarding, so it only records the version.
+    func welcomeIfUpdated(current: String = NanoAppInfo.version) {
+        // The highest version seen: going back and forward again to the same
+        // version says nothing new.
+        let previous = settings.lastLaunchedVersion
+        if let previous, !NanoUpdateChecker.isVersion(current, newerThan: previous) { return }
+        settings.lastLaunchedVersion = current
+        // Nothing recorded the version before 0.3.0, so a finished onboarding
+        // with no record is an update from an older Nano.
+        guard settings.onboardingCompleted else { return }
+        routeNotification(.welcome(version: current))
+    }
+
+    func openFromWelcome(_ url: URL) {
+        NSWorkspace.shared.open(url)
+        notificationCenter.dismiss(coalesceKey: IslandNotification.welcomeCoalesceKey)
+    }
+
+    func dismissWelcome() {
+        notificationCenter.dismiss(coalesceKey: IslandNotification.welcomeCoalesceKey)
+    }
+
     func downloadUpdate() {
         updateChecker.download()
         dismissUpdateNotice()
@@ -978,6 +1083,30 @@ final class IslandViewModel: ObservableObject {
 
     func dismissQuillSuggestion() {
         notificationCenter.dismiss(coalesceKey: IslandNotification.quillSuggestionCoalesceKey)
+    }
+
+    // MARK: Low space
+
+    /// Says the disk is nearly full, at most once a day, while Storage is on.
+    func alertIfStorageLow(now: Date = Date(), disk: StorageDisk? = StorageStore.startupDisk()) {
+        guard settings.onboardingCompleted,
+              settings.isEnabled(.storage),
+              settings.storageLowSpaceGB > 0,
+              let disk,
+              disk.free < Int64(settings.storageLowSpaceGB) * 1_000_000_000
+        else { return }
+        if let alerted = settings.storageLowSpaceAlertedAt, now.timeIntervalSince(alerted) < 24 * 60 * 60 { return }
+        settings.storageLowSpaceAlertedAt = now
+        routeNotification(.lowStorage(disk))
+    }
+
+    func openStorageFromAlert() {
+        dismissLowStorageAlert()
+        openModule(.storage)
+    }
+
+    func dismissLowStorageAlert() {
+        notificationCenter.dismiss(coalesceKey: IslandNotification.lowStorageCoalesceKey)
     }
 
     func dismissUpdateNotice() {
@@ -1112,7 +1241,7 @@ final class IslandViewModel: ObservableObject {
             }
             guard !Task.isCancelled, let self else { return }
             if phase == .dragTarget {
-                endFileDrag()
+                activeModule == .snap ? endWindowDrag() : endFileDrag()
                 return
             }
             deactivateDashboardServices()
@@ -1161,7 +1290,10 @@ final class IslandViewModel: ObservableObject {
                 activateDashboardServices()
             }
             phase = .pinnedDashboard
-        } else if activeModule == nil {
+        } else {
+            // Back to hover, module and all: the island closes once the
+            // pointer leaves. Hovering while an agent works opens Agents, so
+            // a module is often open here.
             phase = .hoverDashboard
         }
     }
@@ -1195,8 +1327,96 @@ final class IslandViewModel: ObservableObject {
             phase = isPinned ? .pinnedDashboard : .hoverDashboard
             return
         }
-        if start.phase == .pinnedDashboard {
-            activeModule = start.module.flatMap { settings.isEnabled($0) ? $0 : nil }
+        restore(afterDragFrom: start.phase, module: start.module)
+    }
+
+    // MARK: Storage
+
+    /// The agent Clean up starts: the one picked in Settings, else the one
+    /// used last, else the first on this Mac.
+    var storageCleanupAgent: StorageCleanupAgent? {
+        let installed = StorageCleanupAgent.installed()
+        if let chosen = settings.storageCleanupAgent, installed.contains(chosen) { return chosen }
+        let recent = sessionStore.sessions.lazy
+            .compactMap { StorageCleanupAgent(provider: $0.provider) }
+            .first { installed.contains($0) }
+        return recent ?? installed.first
+    }
+
+    /// Storage Rescue lives in the cleanup agent's skills folder while the
+    /// Bit is on, and nowhere else.
+    func syncStorageSkill() {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        let agent = settings.isEnabled(.storage) ? storageCleanupAgent : nil
+        for other in StorageCleanupAgent.allCases where other != agent {
+            StorageRescueSkill.remove(for: other)
+        }
+        guard let agent, !StorageRescueSkill.isInstalled(for: agent) else { return }
+        Task { await installStorageSkill(for: agent) }
+    }
+
+    @discardableResult
+    private func installStorageSkill(for agent: StorageCleanupAgent) async -> Bool {
+        storageSkillInstalling = true
+        storageSkillError = nil
+        defer { storageSkillInstalling = false }
+        do {
+            try await StorageRescueSkill.install(for: agent)
+            return true
+        } catch let error as StorageRescueSkill.FolderInUse {
+            let path = (error.folder.path as NSString).abbreviatingWithTildeInPath
+            storageSkillError = String(localized: "\(path) already exists and isn't Storage Rescue. Move it, then try again.")
+            return false
+        } catch {
+            storageSkillError = String(localized: "Couldn't download Storage Rescue. Check the connection and try again.")
+            return false
+        }
+    }
+
+    func startStorageCleanup() {
+        guard let agent = storageCleanupAgent else { return }
+        Task {
+            if !StorageRescueSkill.isInstalled(for: agent) {
+                guard await installStorageSkill(for: agent) else { return }
+            }
+            try? agent.startCleanup(model: settings.storageCleanupModel(for: agent))
+        }
+    }
+
+    /// The home, settings and pin pills under the island. Snap hides them:
+    /// they would sit on top of the outline showing where the window lands.
+    var showsChrome: Bool {
+        phase.showsChrome && activeModule != .snap
+    }
+
+    /// What a window drag interrupted.
+    private var windowDragStart: (phase: IslandPhase, module: NanoModuleID?)?
+
+    /// A window dragged toward the island opens Snap's layouts, the way a
+    /// file opens the tray.
+    func beginWindowDrag() {
+        guard settings.isEnabled(.snap), phase != .dragTarget else { return }
+        cancelPendingTransitions()
+        windowDragStart = (phase, activeModule)
+        deactivateModule(activeModule)
+        deactivateDashboardServices()
+        activeModule = .snap
+        phase = .dragTarget
+    }
+
+    /// The window was dropped, the drag was cancelled, or the pointer left.
+    func endWindowDrag() {
+        guard phase == .dragTarget, activeModule == .snap, let start = windowDragStart else { return }
+        windowDragStart = nil
+        windowSnap.hover(nil, on: nil)
+        restore(afterDragFrom: start.phase, module: start.module)
+    }
+
+    /// A pinned island goes back to what it was pinned to; anything else
+    /// collapses and lets a waiting HUD return.
+    private func restore(afterDragFrom startPhase: IslandPhase, module: NanoModuleID?) {
+        if startPhase == .pinnedDashboard {
+            activeModule = module.flatMap { settings.isEnabled($0) ? $0 : nil }
             if let module = activeModule, module != .tray {
                 activateModule(module)
             } else if activeModule == nil {
@@ -1234,17 +1454,28 @@ final class IslandViewModel: ObservableObject {
         let provider = session?.provider
             ?? liveState.flatMap { AgentProviderID.fromHook(source: $0.source, providerID: $0.providerID) }
             ?? .claude
-        let request = AgentHookBridge.PendingRequest(
+        let stopError = liveState?.stopError
+        var request = AgentHookBridge.PendingRequest(
             id: "completion:\(sessionID ?? UUID().uuidString):\(Date().timeIntervalSince1970)",
             source: provider.rawValue,
             kind: .completion,
-            title: session?.displayName ?? "\(provider.title) session",
-            detail: "Ready for review",
+            title: stopError == nil
+                ? session?.displayName ?? String(localized: "\(provider.title) session")
+                : AgentStopReason.headline(provider: provider.title),
+            detail: stopError.map { error in
+                AgentStopReason.detail(
+                    error: error,
+                    limitResetsAt: AgentStopReason.limitReset(
+                        in: agentService.snapshots.first { $0.id == provider }?.usage ?? []
+                    )
+                )
+            } ?? String(localized: "Ready for review"),
             options: [],
             sessionID: sessionID,
             receivedAt: Date(),
             projectName: session?.projectName
         )
+        request.stopError = stopError
         routeNotification(.agent(IslandAgentAttention(request)))
     }
 
@@ -1595,7 +1826,7 @@ final class IslandViewModel: ObservableObject {
             appName: banner.kind.appName,
             title: banner.caller,
             subtitle: nil,
-            body: "Incoming \(banner.kind.label)",
+            body: String(localized: "Incoming \(banner.kind.label)"),
             deliveredAt: Date()
         )
         routeNotification(.system(content, coalesceKey: Self.callCoalesceKey(banner)))
@@ -1630,7 +1861,7 @@ final class IslandViewModel: ObservableObject {
                 return (bundleID, name)
             }
         }
-        return ("ax.unknown", texts.first ?? "Notification")
+        return ("ax.unknown", texts.first ?? String(localized: "Notification"))
     }
 
     /// Incoming macOS notification. Applies the quiet rules that need live
@@ -1774,10 +2005,13 @@ final class IslandViewModel: ObservableObject {
         latest.summary = SystemNotificationSummary(kind: .catchUp, count: items.count)
         latest.actions = []
         latest.tint = nil
-        let plural = items.count == 1 ? "notification" : "notifications"
-        let title = apps > 1
-            ? "\(items.count) \(plural) from \(apps) apps"
-            : "\(items.count) \(plural) from \(latest.appName)"
+        let title: String
+        switch (items.count == 1, apps > 1) {
+        case (true, true): title = String(localized: "1 notification from \(apps) apps")
+        case (true, false): title = String(localized: "1 notification from \(latest.appName)")
+        case (false, true): title = String(localized: "\(items.count) notifications from \(apps) apps")
+        case (false, false): title = String(localized: "\(items.count) notifications from \(latest.appName)")
+        }
         // Everything becomes history so the Notifications module lists it all.
         for item in items where item.uuid != latest.uuid {
             notificationCenter.rememberQuietly(.system(item))
@@ -1791,11 +2025,11 @@ final class IslandViewModel: ObservableObject {
             recordID: latest.recordID,
             uuid: "summary:\(latest.uuid)",
             bundleID: latest.summary?.kind == .catchUp ? "com.nanoapp.Nano.catchup" : latest.bundleID,
-            appName: latest.summary?.kind == .catchUp ? "While you were away" : latest.appName,
+            appName: latest.summary?.kind == .catchUp ? String(localized: "While you were away") : latest.appName,
             title: title,
             subtitle: nil,
             body: latest.summary?.kind == .catchUp
-                ? "Latest: \(latest.appName) · \(latest.headline)"
+                ? String(localized: "Latest: \(latest.appName) · \(latest.headline)")
                 : latest.detail ?? latest.headline,
             deliveredAt: latest.deliveredAt
         )
@@ -1893,7 +2127,7 @@ final class IslandViewModel: ObservableObject {
                 if let failure = error as? MessagesReplySender.Failure, case let .scriptError(message) = failure {
                     self.systemReplyError = message
                 } else {
-                    self.systemReplyError = "Reply could not be sent."
+                    self.systemReplyError = String(localized: "Reply could not be sent.")
                 }
             }
         }
@@ -2114,9 +2348,9 @@ final class IslandViewModel: ObservableObject {
     nonisolated static func jumpNotice(for result: AgentSessionJump.OpenResult, hostTitle: String) -> String? {
         switch result {
         case .opened: nil
-        case .hostActivated: "Opened \(hostTitle). Couldn't find this session there, so pick it from the list."
-        case .accessibilityRequired: "Nano needs Accessibility access to open the session in \(hostTitle)."
-        case .unavailable: "Couldn't open \(hostTitle)."
+        case .hostActivated: String(localized: "Opened \(hostTitle). Couldn't find this session there, so pick it from the list.")
+        case .accessibilityRequired: String(localized: "Nano needs Accessibility access to open the session in \(hostTitle).")
+        case .unavailable: String(localized: "Couldn't open \(hostTitle).")
         }
     }
 
@@ -2141,6 +2375,7 @@ final class IslandViewModel: ObservableObject {
 
     func shutdown() {
         mixerStore.stop()
+        windowSnap.setEnabled(false)
         ambientMonitoringStarted = false
         enabledModuleSnapshot = []
         stopVisibilityTracking()
@@ -2182,6 +2417,10 @@ final class IslandViewModel: ObservableObject {
         syncAgents(wasEnabled: previous.contains(.agents), isEnabled: current.contains(.agents))
         syncCue(isEnabled: current.contains(.cue))
         syncMixerHotkey(isEnabled: current.contains(.mixer))
+        windowSnap.setEnabled(current.contains(.snap))
+        if current.contains(.storage) != previous.contains(.storage) {
+            syncStorageSkill()
+        }
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             mixerStore.setEnabled(current.contains(.mixer))
         }

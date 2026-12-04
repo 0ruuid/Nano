@@ -31,10 +31,10 @@ enum VoiceDictationSketchDrawKey: String, CaseIterable, Identifiable, Codable, S
 
     var title: String {
         switch self {
-        case .shift: "Shift ⇧"
-        case .option: "Option ⌥"
-        case .control: "Control ⌃"
-        case .command: "Command ⌘"
+        case .shift: String(localized: "Shift ⇧")
+        case .option: String(localized: "Option ⌥")
+        case .control: String(localized: "Control ⌃")
+        case .command: String(localized: "Command ⌘")
         case .function: "fn"
         }
     }
@@ -485,13 +485,23 @@ final class VoiceDictationSketchSession {
         zip(points, points.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
     }
 
-    /// The display without any of Nano's windows: no island, no ink, no pill.
+    /// The display without Nano's overlays (island, ink, pill), but with its
+    /// ordinary windows such as Settings, which are part of what's sketched.
+    nonisolated static func filter(_ content: SCShareableContent, display: SCDisplay) -> SCContentFilter {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let nano = content.applications.filter { $0.processID == pid }
+        let normalWindows = content.windows.filter {
+            $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.isOnScreen
+        }
+        return SCContentFilter(display: display, excludingApplications: nano, exceptingWindows: normalWindows)
+    }
+
+    /// The display without Nano's overlays: no island, no ink, no pill.
     nonisolated static func screenshot(displayID: CGDirectDisplayID, pixelSize: CGSize) async -> CGImage? {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let display = content.displays.first(where: { $0.displayID == displayID })
         else { return nil }
-        let nano = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        let filter = SCContentFilter(display: display, excludingApplications: nano, exceptingWindows: [])
+        let filter = VoiceDictationSketchSession.filter(content, display: display)
         let configuration = SCStreamConfiguration()
         configuration.width = Int(pixelSize.width)
         configuration.height = Int(pixelSize.height)
@@ -810,7 +820,7 @@ struct VoiceDictationSketchPillView: View {
                     .background(state.isPenOn ? Color.red : Color.white.opacity(0.1), in: Capsule())
             }
             .buttonStyle(.plain)
-            .help(state.isPenOn ? "Drag to draw. Click to go back to using the screen." : "Turn on to draw by dragging")
+            .help(state.isPenOn ? String(localized: "Drag to draw. Click to go back to using the screen.") : String(localized: "Turn on to draw by dragging"))
 
             Text(hint)
                 .font(.system(size: 12))
@@ -843,7 +853,7 @@ struct VoiceDictationSketchPillView: View {
                     .background(Color.accentColor, in: Capsule())
             }
             .buttonStyle(.plain)
-            .help(state.finishShortcut.isEmpty ? "Finish" : "Finish (\(state.finishShortcut))")
+            .help(state.finishShortcut.isEmpty ? String(localized: "Finish") : String(localized: "Finish (\(state.finishShortcut))"))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 11)
@@ -854,9 +864,13 @@ struct VoiceDictationSketchPillView: View {
     }
 
     private var hint: String {
-        if state.isPenOn { return "Drag to draw" }
-        let marks = state.marks == 0 ? "" : " · \(state.marks) mark\(state.marks == 1 ? "" : "s")"
-        return "Hold \(state.drawKey.symbol) and move to draw\(marks)"
+        if state.isPenOn { return String(localized: "Drag to draw") }
+        let key = state.drawKey.symbol
+        switch state.marks {
+        case 0: return String(localized: "Hold \(key) and move to draw")
+        case 1: return String(localized: "Hold \(key) and move to draw · 1 mark")
+        default: return String(localized: "Hold \(key) and move to draw · \(state.marks) marks")
+        }
     }
 }
 

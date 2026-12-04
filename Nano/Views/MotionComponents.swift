@@ -132,7 +132,7 @@ enum NanoCrestWave {
     }
 
     static let textOpacity: [NSNumber] = crest.map {
-        NSNumber(value: 0.5 + 0.5 * $0)
+        NSNumber(value: 0.72 + 0.28 * $0)
     }
 }
 
@@ -248,7 +248,7 @@ extension EnvironmentValues {
 
 struct NanoLoadingRing: View {
     var size: CGFloat = 16
-    var label = "Loading"
+    var label = String(localized: "Loading")
     var isActive = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -919,7 +919,7 @@ private final class NanoActivityChipView: NSView {
                 width: advance,
                 height: 12
             )
-            glyph.opacity = 0.5
+            glyph.opacity = 0.72
             layer?.addSublayer(glyph)
             glyphLayers.append(glyph)
         }
@@ -935,7 +935,7 @@ private final class NanoActivityChipView: NSView {
 
         guard isAnimating, window != nil else {
             rimLayer.transform = CATransform3DIdentity
-            for glyph in glyphLayers { glyph.opacity = 0.5 }
+            for glyph in glyphLayers { glyph.opacity = 0.72 }
             return
         }
 
@@ -1463,6 +1463,14 @@ struct NanoButtonStyle: ButtonStyle {
 
 extension ButtonStyle where Self == NanoButtonStyle {
     static func nano(_ role: NanoButtonStyle.Role) -> NanoButtonStyle { NanoButtonStyle(role: role) }
+}
+
+extension View {
+    /// A Nano pill on the island, which is always dark whatever the system
+    /// appearance.
+    func islandButton(_ role: NanoButtonStyle.Role) -> some View {
+        buttonStyle(.nano(role)).environment(\.colorScheme, .dark)
+    }
 }
 
 /// Press feedback for a tappable surface that is not a Button, such as a

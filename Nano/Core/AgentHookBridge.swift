@@ -27,6 +27,7 @@ final class AgentHookBridge: ObservableObject {
     struct Option: Identifiable, Equatable, Sendable {
         let id: Int
         let label: String
+        var detail: String? = nil
     }
 
     struct PendingRequest: Identifiable, Equatable, Sendable {
@@ -35,7 +36,7 @@ final class AgentHookBridge: ObservableObject {
         let kind: RequestKind
         let title: String
         let detail: String?
-        let options: [Option]
+        var options: [Option]
         let sessionID: String?
         let receivedAt: Date
         /// True only when this card owns a blocked hook continuation that Nano
@@ -50,6 +51,16 @@ final class AgentHookBridge: ObservableObject {
         /// The card can send written text instead of one of its options: an
         /// answer of the user's own to a question, or what to change in a plan.
         var takesWrittenReply = false
+        var stopError: String?
+        /// The shell command a permission asks to run. Only shell tools set
+        /// it; a URL or a glob in the preview is not a command.
+        var shellCommand: String?
+
+        var needsHeldAllow: Bool {
+            guard kind == .permission, respondsThroughBridge, let shellCommand else { return false }
+            return AgentCommandRisk.isDestructive(shellCommand)
+        }
+
         /// Set once the card has been answered. The card stays up briefly
         /// to say so; a card that vanishes on the tap looks like it did
         /// nothing, and the host's own prompt may still be on screen.
@@ -212,6 +223,7 @@ final class AgentHookBridge: ObservableObject {
         var turnStartedAt: Date? = nil
         /// When a turn-end hook last arrived. Cleared as soon as work resumes.
         var finishedAt: Date? = nil
+        var stopError: String? = nil
         /// The session that delegated this one, when it is a subagent run as
         /// a session of its own. Its row folds into the parent's.
         var parentSessionID: String? = nil
@@ -271,6 +283,7 @@ final class AgentHookBridge: ObservableObject {
     private var waiters: [String: CheckedContinuation<Int?, Never>] = [:]
     /// Text sent with `reply(to:text:)`, read once the request's waiter resumes.
     private var writtenReplies: [String: String] = [:]
+    private var permissionSuggestions: [String: [[String: Any]]] = [:]
     private var waiterExpiryTasks: [String: Task<Void, Never>] = [:]
     /// Requests whose hook died unanswered, so `decision(for:)` can tell a
     /// retraction from a dismissal.
@@ -564,7 +577,7 @@ final class AgentHookBridge: ObservableObject {
 
         switch name {
         case "PermissionRequest":
-            let tool = event["tool_name"] as? String ?? "an action"
+            let tool = event["tool_name"] as? String ?? String(localized: "an action")
             let input = event["tool_input"] as? [String: Any] ?? [:]
             let target = (input["file_path"] as? String)
                 ?? (input["path"] as? String)
@@ -590,10 +603,10 @@ final class AgentHookBridge: ObservableObject {
                 kind: .permission,
                 title: answerable
                     ? tool
-                    : "\(AgentProviderID(rawValue: source.lowercased())?.title ?? "The agent") needs approval for \(tool)",
+                    : String(localized: "\(AgentProviderID(rawValue: source.lowercased())?.title ?? String(localized: "The agent")) needs approval for \(tool)"),
                 detail: target,
                 options: answerable
-                    ? [Option(id: 0, label: "Deny"), Option(id: 1, label: "Allow once")]
+                    ? [Option(id: 0, label: String(localized: "Deny")), Option(id: 1, label: String(localized: "Allow once"))]
                     : [],
                 sessionID: sessionID,
                 receivedAt: Date(),
@@ -604,6 +617,17 @@ final class AgentHookBridge: ObservableObject {
                         ?? (event["workspaceRoot"] as? String)
                 )
             )
+
+            request.shellCommand = Self.shellCommand(tool: tool, input: input)
+
+            let offered = event["permission_suggestions"]
+            let suggestions = AgentPermissionScope.usable(offered)
+            if answerable, adapter?.decisionEncoding == .hookSpecificOutput,
+               !suggestions.isEmpty, tool != "ExitPlanMode", !request.needsHeldAllow,
+               let scope = AgentPermissionScope.describe(suggestions) {
+                request.options.append(Option(id: Self.alwaysChoice, label: scope.label, detail: scope.detail))
+                permissionSuggestions[request.id] = suggestions
+            }
 
             // Claude hands a denied plan's message to the model, so it can
             // keep planning with what the user wants changed.
@@ -622,13 +646,23 @@ final class AgentHookBridge: ObservableObject {
                 return nil
             }
 
-            guard let choice = await decision(for: request, hookPIDs: hookPIDs) else { return nil }
+            let choice = await decision(for: request, hookPIDs: hookPIDs)
+            let suggested = permissionSuggestions.removeValue(forKey: request.id)
+            guard let choice else { return nil }
             let note = writtenReplies.removeValue(forKey: request.id)
+            let allowed = choice == 1 || choice == Self.alwaysChoice
+            AgentDecisionLog.record(
+                provider: source, tool: tool,
+                target: request.shellCommand.map(AgentDecisionLog.summary(ofCommand:)) ?? request.detail ?? "",
+                decision: allowed ? "allow" : "deny",
+                scope: choice == Self.alwaysChoice ? AgentPermissionScope.logScope(suggested ?? []) : nil
+            )
             guard let response = adapter?.permissionResponse(
-                allowed: choice == 1,
-                message: choice == 1 ? nil : note,
+                allowed: allowed,
+                message: allowed ? nil : note,
                 // Claude's plan approval needs the plan handed back with it.
-                updatedInput: tool == "ExitPlanMode" ? input : nil
+                updatedInput: tool == "ExitPlanMode" ? input : nil,
+                updatedPermissions: choice == Self.alwaysChoice ? suggested : nil
             ) else {
                 return nil
             }
@@ -729,10 +763,10 @@ final class AgentHookBridge: ObservableObject {
     ) -> PendingRequest {
         let questions = input["questions"] as? [[String: Any]] ?? []
         let first = questions.first?["question"] as? String
-        let agent = AgentProviderID(rawValue: source.lowercased())?.title ?? "The agent"
+        let agent = AgentProviderID(rawValue: source.lowercased())?.title ?? String(localized: "The agent")
         let title = questions.count > 1
-            ? "\(agent) has \(questions.count) questions for you"
-            : (first ?? "\(agent) has a question for you")
+            ? String(localized: "\(agent) has \(questions.count) questions for you")
+            : (first ?? String(localized: "\(agent) has a question for you"))
         return PendingRequest(
             id: "question:\(sessionID ?? "unknown")",
             source: source,
@@ -783,10 +817,10 @@ final class AgentHookBridge: ObservableObject {
         default: .notification
         }
         let fallback = switch kind {
-        case .permission: "Agent needs approval"
-        case .question: "Agent is waiting for you"
-        case .completion: "Agent finished"
-        case .notification: "Agent update"
+        case .permission: String(localized: "Agent needs approval")
+        case .question: String(localized: "Agent is waiting for you")
+        case .completion: String(localized: "Agent finished")
+        case .notification: String(localized: "Agent update")
         }
         return PendingRequest(
             id: "notification:\(sessionID ?? "unknown"):\(type)",
@@ -927,6 +961,8 @@ final class AgentHookBridge: ObservableObject {
             let wasWorking = state.isWorking
             state.isWorking = false
             state.finishedAt = now
+            // Closing the session after a failed turn doesn't make it done.
+            if name != "SessionEnd" { state.stopError = name == "StopFailure" ? Self.stopError(from: event) : nil }
             finishedTurn = wasWorking
         case "AfterAgentResponse":
             // Cursor emits one of these per assistant message, including the
@@ -961,7 +997,10 @@ final class AgentHookBridge: ObservableObject {
             break
         }
 
-        if state.isWorking { state.finishedAt = nil }
+        if state.isWorking {
+            state.finishedAt = nil
+            state.stopError = nil
+        }
         sessionStates[sessionID] = state
 
         // A machine left running for days would otherwise accumulate these.
@@ -1000,6 +1039,14 @@ final class AgentHookBridge: ObservableObject {
             didSignalActivity?(.turnEnded)
             if announce { didFinishTurn?(sessionID) }
         }
+    }
+
+    /// `StopFailure` names its cause in `error`; older builds used
+    /// `error_type`. Anything unnamed still counts as a failure.
+    nonisolated static func stopError(from event: [String: Any]) -> String {
+        let raw = (event["error"] as? String) ?? (event["error_type"] as? String) ?? ""
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "unknown" : trimmed
     }
 
     // MARK: - Subagent sessions
@@ -1270,6 +1317,10 @@ final class AgentHookBridge: ObservableObject {
     /// Edits carry `old_string`/`new_string`, which is a diff in all but name.
     /// Rendering it here is the difference between approving a description and
     /// approving the actual change.
+    static func shellCommand(tool: String, input: [String: Any]) -> String? {
+        ["Bash", "shell", "exec"].contains(tool) ? input["command"] as? String : nil
+    }
+
     static func preview(tool: String, input: [String: Any]) -> Preview {
         // Devin names the same tools in lowercase and may say `path`.
         let fullPath = (input["file_path"] as? String) ?? (input["path"] as? String)
@@ -1370,7 +1421,7 @@ final class AgentHookBridge: ObservableObject {
         let retracted = retractedByAgent.remove(request.id) != nil
         let outcome: Outcome?
         switch (request.kind, choice) {
-        case (.permission, 1): outcome = .allowed
+        case (.permission, 1), (.permission, Self.alwaysChoice): outcome = .allowed
         case (.permission, 0): outcome = .denied
         case (.permission, nil) where retracted: outcome = .answeredElsewhere
         default: outcome = nil
@@ -1397,7 +1448,11 @@ final class AgentHookBridge: ObservableObject {
         pid > 0 && (kill(pid, 0) == 0 || errno == EPERM)
     }
 
-    func respond(to id: String, choice: Int?) {
+    func respond(to id: String, choice: Int?, held: Bool = false) {
+        if choice == 1 || choice == Self.alwaysChoice,
+           !held, pending.first(where: { $0.id == id })?.needsHeldAllow == true {
+            return
+        }
         waiterExpiryTasks.removeValue(forKey: id)?.cancel()
         guard let continuation = waiters.removeValue(forKey: id) else {
             lingerTasks.removeValue(forKey: id)?.cancel()
@@ -1424,6 +1479,7 @@ final class AgentHookBridge: ObservableObject {
 
     /// The choice a written answer resumes a question with; no option has it.
     nonisolated static let writtenChoice = -1
+    nonisolated static let alwaysChoice = 2
 
     // MARK: - Waits only the agent's window can answer
 
@@ -2439,46 +2495,75 @@ final class AgentHookBridge: ObservableObject {
 enum AgentApprovalCopy {
     /// "Claude wants to run a command", "… edit main.swift", "… use Slackbot: post message".
     static func headline(provider: String, tool: String, preview: AgentHookBridge.Preview) -> String {
-        "\(provider) \(action(tool: tool, preview: preview))"
+        switch action(tool: tool, preview: preview) {
+        case .runCommand: String(localized: "\(provider) wants to run a command")
+        case let .write(path): String(localized: "\(provider) wants to write \(path)")
+        case let .edit(path): String(localized: "\(provider) wants to edit \(path)")
+        case .approvePlan: String(localized: "\(provider) wants you to approve a plan")
+        case .changeFiles: String(localized: "\(provider) wants to change files")
+        case .readFile: String(localized: "\(provider) wants to read a file")
+        case .searchFiles: String(localized: "\(provider) wants to search files")
+        case .openWebPage: String(localized: "\(provider) wants to open a web page")
+        case .searchWeb: String(localized: "\(provider) wants to search the web")
+        case .startSubagent: String(localized: "\(provider) wants to start a subagent")
+        case let .use(name): String(localized: "\(provider) wants to use \(name)")
+        }
     }
 
     /// The headline without the provider: "Wants to run a command".
     static func shortHeadline(tool: String, preview: AgentHookBridge.Preview) -> String {
-        let text = action(tool: tool, preview: preview)
-        return text.prefix(1).uppercased() + text.dropFirst()
+        switch action(tool: tool, preview: preview) {
+        case .runCommand: String(localized: "Wants to run a command")
+        case let .write(path): String(localized: "Wants to write \(path)")
+        case let .edit(path): String(localized: "Wants to edit \(path)")
+        case .approvePlan: String(localized: "Wants you to approve a plan")
+        case .changeFiles: String(localized: "Wants to change files")
+        case .readFile: String(localized: "Wants to read a file")
+        case .searchFiles: String(localized: "Wants to search files")
+        case .openWebPage: String(localized: "Wants to open a web page")
+        case .searchWeb: String(localized: "Wants to search the web")
+        case .startSubagent: String(localized: "Wants to start a subagent")
+        case let .use(name): String(localized: "Wants to use \(name)")
+        }
     }
 
-    private static func action(tool: String, preview: AgentHookBridge.Preview) -> String {
+    private enum Action {
+        case runCommand, approvePlan, changeFiles, readFile, searchFiles
+        case openWebPage, searchWeb, startSubagent
+        case write(String), edit(String), use(String)
+    }
+
+    private static func action(tool: String, preview: AgentHookBridge.Preview) -> Action {
         switch preview {
         case .command where isShell(tool):
-            return "wants to run a command"
+            return .runCommand
         case let .diff(path, removed, _, _):
             let writes = ["write", "create"].contains(tool.lowercased()) && removed.isEmpty
-            return "wants to \(writes ? "write" : "edit") \(path)"
+            return writes ? .write(path) : .edit(path)
         case .plan:
-            return "wants you to approve a plan"
+            return .approvePlan
         default:
             break
         }
         switch tool.lowercased() {
         case "bash", "shell", "terminal", "exec", "exec_command", "shell_command":
-            return "wants to run a command"
+            return .runCommand
         case "edit", "multiedit", "write", "apply_patch", "notebookedit":
-            return "wants to change files"
+            return .changeFiles
         case "read", "view":
-            return "wants to read a file"
+            return .readFile
         case "glob", "grep", "ls", "search":
-            return "wants to search files"
+            return .searchFiles
         case "webfetch", "web_fetch":
-            return "wants to open a web page"
+            return .openWebPage
         case "websearch", "web_search":
-            return "wants to search the web"
+            return .searchWeb
         case "task", "agent":
-            return "wants to start a subagent"
+            return .startSubagent
         case "exitplanmode":
-            return "wants you to approve a plan"
+            return .approvePlan
         default:
-            return "wants to use \(toolName(tool))"
+            return .use(toolName(tool))
         }
     }
 
@@ -2508,20 +2593,22 @@ enum AgentApprovalCopy {
     static func optionLabel(_ option: AgentHookBridge.Option, preview: AgentHookBridge.Preview) -> String {
         guard case .plan = preview else { return option.label }
         switch option.id {
-        case 1: return "Approve plan"
-        case 0: return "Keep planning"
+        case 1: return String(localized: "Approve plan")
+        case 0: return String(localized: "Keep planning")
         default: return option.label
         }
     }
 
     /// "2 lines added, 1 removed": what the edit tries to change.
     static func diffSummary(removed: Int, added: Int) -> String? {
-        func lines(_ count: Int) -> String { count == 1 ? "1 line" : "\(count) lines" }
         switch (added, removed) {
         case (0, 0): return nil
-        case (_, 0): return "\(lines(added)) added"
-        case (0, _): return "\(lines(removed)) removed"
-        default: return "\(lines(added)) added, \(removed) removed"
+        case (_, 0): return added == 1 ? String(localized: "1 line added") : String(localized: "\(added) lines added")
+        case (0, _): return removed == 1 ? String(localized: "1 line removed") : String(localized: "\(removed) lines removed")
+        default:
+            return added == 1
+                ? String(localized: "1 line added, \(removed) removed")
+                : String(localized: "\(added) lines added, \(removed) removed")
         }
     }
 
@@ -2943,3 +3030,4 @@ private final class HookSocketServer: @unchecked Sendable {
 private final class ResponseBox: @unchecked Sendable {
     var value: Data?
 }
+

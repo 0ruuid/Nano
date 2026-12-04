@@ -19,6 +19,7 @@ struct VoiceDictationSettingsPane: View {
     @State private var isAddingEntry = false
     @State private var isImportingList = false
     @AppStorage("voiceDictation.historyExpanded") private var isHistoryExpanded = false
+    @AppStorage(VoiceDictationSketchStorage.keepDaysKey) private var sketchKeepDays = 1.0
     /// Nil until toggled: open while the chosen engine still needs downloading.
     @State private var engineExpandedChoice: Bool?
     @State private var tab: VoiceDictationTab?
@@ -40,8 +41,15 @@ struct VoiceDictationSettingsPane: View {
         SettingsPage(
             title: "Quill",
             subtitle: "Hold a shortcut, speak, and it pastes. Everything runs on this Mac.",
-            link: ("Looking for a Windows version?", URL(string: "https://github.com/valenxi0/Quill")!),
-            trailing: AnyView(masterToggle)
+            link: ("Also on Windows: Quill for Windows", URL(string: "https://github.com/valenxi0/Quill")!),
+            trailing: AnyView(masterToggle),
+            glow: SettingsStageGlow.bit(.voiceDictation),
+            art: AnyView(QuillStageArt(settings: settings, history: controller.history)),
+            facts: [
+                SettingsStageFact(value: settings.voiceDictationEngine.title, verbatim: ""),
+                SettingsStageFact(verbatim: settings.voiceDictationEngine.choiceTitle),
+                SettingsStageFact(label: "Audio never leaves this Mac"),
+            ]
         ) {
             if isEnabled {
                 readinessBanner
@@ -164,11 +172,11 @@ struct VoiceDictationSettingsPane: View {
 
     private var readinessTitle: String {
         switch controller.readiness {
-        case .ready: "Ready · \(settings.voiceDictationHotkey.displayString)"
-        case .missingModels: "\(settings.voiceDictationEngine.title) is not downloaded"
-        case .microphoneUndetermined: "Microphone access has not been requested"
-        case .microphoneDenied: "Microphone access is off for Nano"
-        case .disabled: "Off"
+        case .ready: String(localized: "Ready · \(settings.voiceDictationHotkey.displayString)")
+        case .missingModels: String(localized: "\(settings.voiceDictationEngine.title) is not downloaded")
+        case .microphoneUndetermined: String(localized: "Microphone access has not been requested")
+        case .microphoneDenied: String(localized: "Microphone access is off for Nano")
+        case .disabled: String(localized: "Off")
         }
     }
 
@@ -221,9 +229,9 @@ struct VoiceDictationSettingsPane: View {
 
     private var automaticLanguageTitle: String {
         let engine = settings.voiceDictationEngine
-        if engine.detectsLanguage { return "Automatic" }
+        if engine.detectsLanguage { return String(localized: "Automatic") }
         let code = engine.recognitionLanguage(for: VoiceDictationLanguage.automatic) ?? "en"
-        return "Automatic (\(VoiceDictationLanguage.name(for: code)))"
+        return String(localized: "Automatic (\(VoiceDictationLanguage.name(for: code)))")
     }
 
     private func engineRow(_ engine: VoiceDictationEngine) -> some View {
@@ -267,7 +275,7 @@ struct VoiceDictationSettingsPane: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if !isDownloading {
-                        Button(engineDetails.contains(engine) ? "Hide details" : "Details") {
+                        Button(engineDetails.contains(engine) ? String(localized: "Hide details") : String(localized: "Details")) {
                             withAnimation(.easeOut(duration: 0.15)) {
                                 if engineDetails.contains(engine) { engineDetails.remove(engine) } else { engineDetails.insert(engine) }
                             }
@@ -290,7 +298,7 @@ struct VoiceDictationSettingsPane: View {
                     .disabled(controller.phase.isBusy)
                 } else {
                     HStack(spacing: 6) {
-                        Button(hasUpdate ? "Update" : "Download") {
+                        Button(hasUpdate ? String(localized: "Update") : String(localized: "Download")) {
                             controller.downloadModels(for: engine)
                         }
                         if hasLocalData {
@@ -425,12 +433,12 @@ struct VoiceDictationSettingsPane: View {
 
     private func modelStateText(_ state: VoiceDictationModelState, descriptor: VoiceDictationModelDescriptor) -> String {
         switch state {
-        case .notDownloaded: "Not downloaded · \(descriptor.license) · \(descriptor.runtime)"
-        case .updateAvailable: "Update available · \(descriptor.license) · \(descriptor.runtime)"
+        case .notDownloaded: String(localized: "Not downloaded · \(descriptor.license) · \(descriptor.runtime)")
+        case .updateAvailable: String(localized: "Update available · \(descriptor.license) · \(descriptor.runtime)")
         case .downloading(let fraction, let received):
-            "Downloading \(Self.bytes(received)) of \(Self.bytes(descriptor.totalBytes)) (\(Int(fraction * 100))%)"
-        case .verifying: "Verifying checksums…"
-        case .downloaded: "Ready · \(descriptor.license) · \(descriptor.runtime)"
+            String(localized: "Downloading \(Self.bytes(received)) of \(Self.bytes(descriptor.totalBytes)) (\(Int(fraction * 100))%)")
+        case .verifying: String(localized: "Verifying checksums…")
+        case .downloaded: String(localized: "Ready · \(descriptor.license) · \(descriptor.runtime)")
         case .failed(let message): message
         }
     }
@@ -452,11 +460,11 @@ struct VoiceDictationSettingsPane: View {
     ]
 
     private func redo(_ entry: VoiceDictationHistoryEntry, as level: VoiceDictationCleanupLevel) {
-        redoStatus = (entry.id, "Redoing in \(level.title)…")
+        redoStatus = (entry.id, String(localized: "Redoing in \(level.title)…"))
         Task {
             do {
                 let text = try await controller.redo(entry, as: level)
-                redoStatus = (entry.id, "Copied in \(level.title): \(text)")
+                redoStatus = (entry.id, String(localized: "Copied in \(level.title): \(text)"))
             } catch let error as VoiceDictationError {
                 redoStatus = (entry.id, error.detail)
             } catch {
@@ -476,7 +484,7 @@ struct VoiceDictationSettingsPane: View {
         case .missingModels where currentTab == .setup:
             EmptyView()
         case .missingModels:
-            SettingsBanner(title: readinessTitle, detail: "Download it in Setup, or pick another engine", action: "Open Setup") {
+            SettingsBanner(title: "\(readinessTitle)", detail: "Download it in Setup, or pick another engine", action: "Open Setup") {
                 tab = .setup
                 engineExpandedChoice = true
             }
@@ -485,14 +493,14 @@ struct VoiceDictationSettingsPane: View {
                 controller.requestMicrophoneAccess()
             }
         case .microphoneDenied:
-            SettingsBanner(title: readinessTitle, detail: "Turn on Nano in Privacy & Security, Microphone", action: "Open Settings") {
+            SettingsBanner(title: "\(readinessTitle)", detail: "Turn on Nano in Privacy & Security, Microphone", action: "Open Settings") {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
                     NSWorkspace.shared.open(url)
                 }
             }
         case .ready, .disabled:
             if let problem = controller.hotkeyProblem {
-                SettingsBanner(title: "The shortcut isn't working", detail: problem, action: "Open Setup") { tab = .setup }
+                SettingsBanner(title: "The shortcut isn't working", detail: "\(problem)", action: "Open Setup") { tab = .setup }
             } else if !controller.canPasteAutomatically {
                 SettingsBanner(
                     title: "Quill copies but can't paste",
@@ -515,10 +523,10 @@ struct VoiceDictationSettingsPane: View {
         return SettingsSection(
             "Style",
             footer: available
-                ? "S1-mini cleans English. If cleanup would drop a “not” or invent a number, Quill keeps your words."
-                : "\(settings.voiceDictationEngine.title) writes text as heard. Styles need Parakeet + S1-mini."
+                ? LocalizedStringResource("S1-mini cleans English. If cleanup would drop a “not” or invent a number, Quill keeps your words.")
+                : LocalizedStringResource("\(settings.voiceDictationEngine.title) writes text as heard. Styles need Parakeet + S1-mini.")
         ) {
-            SettingsRow("Cleanup", symbol: "wand.and.stars", subtitle: settings.voiceDictationCleanupLevel.shortDetail) {
+            SettingsRow("Cleanup", symbol: "wand.and.stars", subtitle: "\(settings.voiceDictationCleanupLevel.shortDetail)") {
                 Picker("Cleanup", selection: $settings.voiceDictationCleanupLevel) {
                     ForEach(VoiceDictationCleanupLevel.allCases) { level in
                         Text(level.title).tag(level)
@@ -535,7 +543,7 @@ struct VoiceDictationSettingsPane: View {
             )
             .disabled(settings.voiceDictationCleanupLevel != .full)
             ForEach(settings.voiceDictationAppStyles) { style in
-                appRow(style.bundleID, title: style.appName, subtitle: "Uses its own style") {
+                appRow(style.bundleID, title: style.appName, subtitle: String(localized: "Uses its own style")) {
                     Picker("Style in \(style.appName)", selection: Binding(
                         get: { style.level },
                         set: { level in
@@ -550,7 +558,7 @@ struct VoiceDictationSettingsPane: View {
                     }
                     .labelsHidden()
                     .frame(width: 128)
-                    removeButton("Use the default style in \(style.appName)") {
+                    removeButton(String(localized: "Use the default style in \(style.appName)")) {
                         settings.voiceDictationAppStyles.removeAll { $0.bundleID == style.bundleID }
                     }
                 }
@@ -612,9 +620,9 @@ struct VoiceDictationSettingsPane: View {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .all: "All entries"
-            case .vocabulary: "Vocabulary"
-            case .snippets: "Snippets"
+            case .all: String(localized: "All entries")
+            case .vocabulary: String(localized: "Vocabulary")
+            case .snippets: String(localized: "Snippets")
             }
         }
     }
@@ -780,9 +788,9 @@ struct VoiceDictationSettingsPane: View {
 
     private func vocabularyDetail(_ entry: VoiceDictationVocabularyEntry) -> String {
         var parts = [entry.kind.title]
-        if entry.bundleID != nil { parts.append("Only in \(entry.appName ?? "one app")") }
+        if entry.bundleID != nil { parts.append(String(localized: "Only in \(entry.appName ?? String(localized: "one app"))")) }
         let hits = controller.stats.hits(for: entry.id)
-        if hits > 0 { parts.append("Used \(hits)×") }
+        if hits > 0 { parts.append(String(localized: "Used \(hits)×")) }
         return parts.joined(separator: ", ")
     }
 
@@ -797,8 +805,8 @@ struct VoiceDictationSettingsPane: View {
                 "Vocabulary booster",
                 symbol: "ear.badge.waveform",
                 subtitle: state.isDownloading
-                    ? "Downloading…"
-                    : "Helps Parakeet hear these words, \(Self.bytes(VoiceDictationModelManifest.descriptor(for: booster).totalBytes))"
+                    ? LocalizedStringResource("Downloading…")
+                    : LocalizedStringResource("Helps Parakeet hear these words, \(Self.bytes(VoiceDictationModelManifest.descriptor(for: booster).totalBytes))")
             ) {
                 if state.isDownloading {
                     ProgressView().controlSize(.small)
@@ -819,8 +827,8 @@ struct VoiceDictationSettingsPane: View {
                 "Learn from my fixes",
                 symbol: "pencil.and.list.clipboard",
                 subtitle: settings.voiceDictationLearnsCorrections && !controller.canPasteAutomatically
-                    ? "Needs Accessibility, like automatic paste"
-                    : "Fix or delete the same words twice and Quill learns from it",
+                    ? LocalizedStringResource("Needs Accessibility, like automatic paste")
+                    : LocalizedStringResource("Fix or delete the same words twice and Quill learns from it"),
                 subtitleIsWarning: settings.voiceDictationLearnsCorrections && !controller.canPasteAutomatically,
                 isOn: $settings.voiceDictationLearnsCorrections
             )
@@ -828,8 +836,8 @@ struct VoiceDictationSettingsPane: View {
                 "Apply what Quill learns automatically",
                 symbol: "wand.and.stars",
                 subtitle: settings.voiceDictationAppliesLearnedAutomatically
-                    ? "Added without asking. Remove anything below."
-                    : "Nano asks on the island, at most once a day",
+                    ? LocalizedStringResource("Added without asking. Remove anything below.")
+                    : LocalizedStringResource("Nano asks on the island, at most once a day"),
                 isOn: Binding(
                     get: { settings.voiceDictationAppliesLearnedAutomatically },
                     set: { on in
@@ -862,7 +870,7 @@ struct VoiceDictationSettingsPane: View {
                             }
                         }
                         .font(.system(size: 13))
-                        Text((correction.kind == .word ? "Fixed" : "Deleted") + " \(correction.count)×" + (correction.appName.map { " in \($0)" } ?? ""))
+                        Text(Self.correctionDetail(correction))
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
                     }
@@ -904,7 +912,7 @@ struct VoiceDictationSettingsPane: View {
                 }
             }
             if seen > 0 {
-                SettingsRow("\(seen) correction\(seen == 1 ? "" : "s") seen") {
+                SettingsRow(seen == 1 ? LocalizedStringResource("1 correction seen") : LocalizedStringResource("\(seen) corrections seen")) {
                     Button("Forget all", role: .destructive) { controller.corrections.clear() }
                         .controlSize(.small)
                 }
@@ -964,7 +972,7 @@ struct VoiceDictationSettingsPane: View {
                         } else {
                             SettingsRow("Showing \(visible.count) of \(matching.count) kept") {
                                 if matching.count > 3 {
-                                    Button(isHistoryExpanded ? "Show less" : matching.count > expandedLimit ? "Show more" : "Show all") {
+                                    Button(isHistoryExpanded ? String(localized: "Show less") : matching.count > expandedLimit ? String(localized: "Show more") : String(localized: "Show all")) {
                                         withAnimation(.easeOut(duration: 0.18)) { isHistoryExpanded.toggle() }
                                     }
                                     .controlSize(.small)
@@ -1037,7 +1045,7 @@ struct VoiceDictationSettingsPane: View {
 
     private var sketchTab: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SettingsSection(footer: "Sketch records your whole display while it runs, including anything private on it. The video and screenshots are deleted after 24 hours. Inspired by Scrawl by Kit Langton.") {
+            SettingsSection(footer: "Sketch records your whole display while it runs, including anything private on it. The video and screenshots are deleted after the time you pick below. Inspired by Scrawl by Kit Langton.") {
                 SettingsToggleRow(
                     "Sketch",
                     symbol: "scribble.variable",
@@ -1058,7 +1066,7 @@ struct VoiceDictationSettingsPane: View {
                     SettingsRow(
                         "Start and finish",
                         symbol: "record.circle",
-                        subtitle: sketchHotkeyCapture.isCapturing ? "Press the new shortcut, or Esc to cancel" : controller.sketchHotkeyProblem,
+                        subtitle: sketchHotkeyCapture.isCapturing ? LocalizedStringResource("Press the new shortcut, or Esc to cancel") : controller.sketchHotkeyProblem.map { "\($0)" },
                         subtitleIsWarning: controller.sketchHotkeyProblem != nil
                     ) {
                         shortcutButton(sketchHotkeyCapture, value: settings.voiceDictationSketchHotkey, defaultValue: .sketchDefault) {
@@ -1075,14 +1083,14 @@ struct VoiceDictationSettingsPane: View {
                         .frame(width: 128)
                     }
                     SettingsRow("Undo the last mark", symbol: "arrow.uturn.backward") { keycap("⌘Z") }
-                    SettingsRow("Cancel", symbol: "xmark.circle") { keycap("Esc twice") }
+                    SettingsRow("Cancel", symbol: "xmark.circle") { keycap(String(localized: "Esc twice")) }
                 }
 
                 SettingsSection("Permission") {
                     SettingsRow(
                         "Screen Recording",
                         symbol: "rectangle.dashed.badge.record",
-                        subtitle: screenRecordingAllowed ? "Allowed. Nano's own windows are left out" : "Needed to record the screen",
+                        subtitle: screenRecordingAllowed ? LocalizedStringResource("Allowed. Nano's own windows are left out") : LocalizedStringResource("Needed to record the screen"),
                         subtitleIsWarning: !screenRecordingAllowed
                     ) {
                         if screenRecordingAllowed {
@@ -1100,7 +1108,22 @@ struct VoiceDictationSettingsPane: View {
                     screenRecordingAllowed = VoiceDictationSketchSession.hasScreenRecordingAccess
                 }
 
-                SettingsSection("What gets pasted", footer: "One image with every screenshot, then this text. The video and full-size screenshots are kept for 24 hours.") {
+                SettingsSection("Saved sketches", footer: "The video and full-size screenshots stay in ~/Library/Caches/Nano/Sketches, then go when this time is up.") {
+                    SettingsRow("Keep sketches for", symbol: "clock.arrow.circlepath") {
+                        Picker("Keep sketches for", selection: $sketchKeepDays) {
+                            ForEach(VoiceDictationSketchStorage.keepDayChoices, id: \.self) { days in
+                                Text(Self.keepTitle(days)).tag(days)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 128)
+                        .onChange(of: sketchKeepDays) {
+                            Task.detached(priority: .utility) { VoiceDictationSketchStorage.purgeExpired() }
+                        }
+                    }
+                }
+
+                SettingsSection("What gets pasted", footer: "One image with every screenshot, then this text.") {
                     Text("""
                     [Sketch 0:42 · video and screenshots in ~/Library/Caches/Nano/Sketches/…]
                     - #1 (0:03) “This button is misaligned.”
@@ -1115,6 +1138,15 @@ struct VoiceDictationSettingsPane: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+    }
+
+    static func keepTitle(_ days: Double) -> String {
+        switch days {
+        case 1: String(localized: "1 day")
+        case 7: String(localized: "1 week")
+        case 14: String(localized: "2 weeks")
+        default: String(localized: "\(Int(days)) days")
         }
     }
 
@@ -1154,7 +1186,7 @@ struct VoiceDictationSettingsPane: View {
                 }
             }
         } label: {
-            Text(capture.isCapturing ? "Recording…" : value.displayString)
+            Text(capture.isCapturing ? String(localized: "Recording…") : value.displayString)
                 .font(.system(size: 12, weight: .medium, design: .rounded))
                 .frame(minWidth: 64)
         }
@@ -1167,17 +1199,17 @@ struct VoiceDictationSettingsPane: View {
                 "Dictate",
                 symbol: "mic",
                 subtitle: hotkeyCapture.isCapturing
-                    ? "Press the new shortcut. It needs ⌃, ⌥ or ⌘"
+                    ? LocalizedStringResource("Press the new shortcut. It needs ⌃, ⌥ or ⌘")
                     : VoiceDictationHotkey.isCommonSystemShortcut(settings.voiceDictationHotkey)
-                        ? "Replaces \(settings.voiceDictationHotkey.displayString) in every app while Quill is on"
-                        : "Works in every app",
+                        ? LocalizedStringResource("Replaces \(settings.voiceDictationHotkey.displayString) in every app while Quill is on")
+                        : LocalizedStringResource("Works in every app"),
                 subtitleIsWarning: VoiceDictationHotkey.isCommonSystemShortcut(settings.voiceDictationHotkey)
             ) {
                 shortcutButton(hotkeyCapture, value: settings.voiceDictationHotkey, defaultValue: .default) {
                     settings.voiceDictationHotkey = $0
                 }
             }
-            SettingsRow("Mode", symbol: "hand.tap", subtitle: settings.voiceDictationActivationMode.detail) {
+            SettingsRow("Mode", symbol: "hand.tap", subtitle: "\(settings.voiceDictationActivationMode.detail)") {
                 Picker("Mode", selection: $settings.voiceDictationActivationMode) {
                     ForEach(VoiceDictationActivationMode.allCases) { mode in
                         Text(mode.title).tag(mode)
@@ -1197,7 +1229,7 @@ struct VoiceDictationSettingsPane: View {
 
     private var engineSection: some View {
         SettingsSection("Engine", footer: "Nothing downloads until you ask. Every file is checked against a pinned checksum.") {
-            SettingsRow(settings.voiceDictationEngine.title, symbol: "waveform", subtitle: engineStatus) {
+            SettingsRow(verbatim: settings.voiceDictationEngine.title, symbol: "waveform", subtitle: engineStatus) {
                 if controller.readiness == .ready, controller.loadedEngine != settings.voiceDictationEngine, !controller.isLoadingEngine {
                     Button("Load now") { controller.warmEngineIfNeeded() }
                         .controlSize(.small)
@@ -1206,13 +1238,13 @@ struct VoiceDictationSettingsPane: View {
                 if controller.isLoadingEngine {
                     ProgressView().controlSize(.small)
                 }
-                Button(isEngineExpanded ? "Done" : "Change…") {
+                Button(isEngineExpanded ? String(localized: "Done") : String(localized: "Change…")) {
                     withAnimation(.easeOut(duration: 0.18)) { engineExpandedChoice = !isEngineExpanded }
                 }
                 .controlSize(.small)
             }
             if let error = controller.modelManagementError {
-                SettingsRow(error, symbol: "exclamationmark.triangle", subtitleIsWarning: true)
+                SettingsRow(verbatim: error, symbol: "exclamationmark.triangle", subtitleIsWarning: true)
             }
             if isEngineExpanded {
                 VStack(alignment: .leading, spacing: 0) {
@@ -1226,11 +1258,11 @@ struct VoiceDictationSettingsPane: View {
 
     private var engineStatus: String {
         let engine = settings.voiceDictationEngine
-        if engine.requiredModels.contains(where: { controller.modelStore.state(of: $0).isDownloading }) { return "Downloading" }
-        guard controller.modelStore.isReady(engine) else { return "Not downloaded" }
-        if controller.modelStore.hasUpdate(for: engine) { return "Update available" }
-        if controller.isLoadingEngine { return "Loading. The first load can take a while" }
-        return controller.loadedEngine == engine ? "Ready and loaded" : "Ready"
+        if engine.requiredModels.contains(where: { controller.modelStore.state(of: $0).isDownloading }) { return String(localized: "Downloading") }
+        guard controller.modelStore.isReady(engine) else { return String(localized: "Not downloaded") }
+        if controller.modelStore.hasUpdate(for: engine) { return String(localized: "Update available") }
+        if controller.isLoadingEngine { return String(localized: "Loading. The first load can take a while") }
+        return controller.loadedEngine == engine ? String(localized: "Ready and loaded") : String(localized: "Ready")
     }
 
     private var typingSection: some View {
@@ -1240,7 +1272,7 @@ struct VoiceDictationSettingsPane: View {
                 symbol: "macwindow",
                 subtitle: "Agent prompts cleaned, shell commands as typed, no full stop in chat, mail greetings on their own line"
             ) {
-                Button(showsDeveloperExamples ? "Hide examples" : "Examples") {
+                Button(showsDeveloperExamples ? String(localized: "Hide examples") : String(localized: "Examples")) {
                     withAnimation(.easeOut(duration: 0.18)) { showsDeveloperExamples.toggle() }
                 }
                 .controlSize(.small)
@@ -1308,9 +1340,9 @@ struct VoiceDictationSettingsPane: View {
             SettingsRow("Audio stays in memory", symbol: "waveform.slash", subtitle: "Discarded as soon as the text is ready")
             SettingsRow("Nothing leaves this Mac", symbol: "lock.shield", subtitle: "Recognition and cleanup run locally")
             SettingsRow(
-                controller.canPasteAutomatically ? "Pastes into the focused field" : "Copies only",
+                controller.canPasteAutomatically ? LocalizedStringResource("Pastes into the focused field") : LocalizedStringResource("Copies only"),
                 symbol: "doc.on.clipboard",
-                subtitle: controller.canPasteAutomatically ? "Uses Accessibility" : "Allow Accessibility in General to paste too",
+                subtitle: controller.canPasteAutomatically ? LocalizedStringResource("Uses Accessibility") : LocalizedStringResource("Allow Accessibility in General to paste too"),
                 subtitleIsWarning: !controller.canPasteAutomatically
             )
         }
@@ -1319,10 +1351,26 @@ struct VoiceDictationSettingsPane: View {
     private static func historyDetail(_ entry: VoiceDictationHistoryEntry) -> String {
         var parts = [entry.createdAt.formatted(date: .omitted, time: .shortened)]
         if let app = entry.appName { parts.append(app) }
-        if let seconds = entry.audioSeconds { parts.append(String(format: "%.0f s spoken", seconds.rounded(.up))) }
-        if let latency = entry.latency { parts.append(String(format: "ready in %.2f s", latency)) }
+        if let seconds = entry.audioSeconds {
+            let spoken = String(format: "%.0f", seconds.rounded(.up))
+            parts.append(String(localized: "\(spoken) s spoken"))
+        }
+        if let latency = entry.latency {
+            let ready = String(format: "%.2f", latency)
+            parts.append(String(localized: "ready in \(ready) s"))
+        }
         parts.append(entry.engine.title)
         return parts.joined(separator: " · ")
+    }
+
+    private static func correctionDetail(_ correction: VoiceDictationCorrection) -> String {
+        let count = correction.count
+        switch (correction.kind == .word, correction.appName) {
+        case (true, let app?): return String(localized: "Fixed \(count)× in \(app)")
+        case (true, nil): return String(localized: "Fixed \(count)×")
+        case (false, let app?): return String(localized: "Deleted \(count)× in \(app)")
+        case (false, nil): return String(localized: "Deleted \(count)×")
+        }
     }
 
     private static func bytes(_ count: Int64) -> String {
@@ -1361,7 +1409,7 @@ private struct VoiceDictationEntryEditor: View {
         // "also heard as" field starts empty.
         _phrase = State(initialValue: entry.map { $0.kind == .vocabulary && $0.phrase == $0.replacement ? "" : $0.phrase } ?? "")
         _replacement = State(initialValue: entry?.replacement ?? "")
-        _sample = State(initialValue: entry.map { "So I said \($0.phrase) yesterday." } ?? "")
+        _sample = State(initialValue: entry.map { String(localized: "So I said \($0.phrase) yesterday.") } ?? "")
     }
 
     private var draft: VoiceDictationVocabularyEntry {
@@ -1380,7 +1428,7 @@ private struct VoiceDictationEntryEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(original == nil ? "New entry" : "Edit entry")
+            Text(original == nil ? String(localized: "New entry") : String(localized: "Edit entry"))
                 .font(.system(size: 17, weight: .semibold))
 
             Picker("Kind", selection: $kind) {
@@ -1392,8 +1440,8 @@ private struct VoiceDictationEntryEditor: View {
             .labelsHidden()
 
             Text(kind == .vocabulary
-                ? "A name or word Quill should hear and spell your way. Add what it mishears it as, if you know."
-                : "When you say the trigger phrase, Quill types the snippet text instead.")
+                ? String(localized: "A name or word Quill should hear and spell your way. Add what it mishears it as, if you know.")
+                : String(localized: "When you say the trigger phrase, Quill types the snippet text instead."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -1438,7 +1486,7 @@ private struct VoiceDictationEntryEditor: View {
                 Text("Applies in")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                VoiceDictationAppPickerButton(candidates: apps, allAppsTitle: "All apps") { picked in
+                VoiceDictationAppPickerButton(candidates: apps, allAppsTitle: String(localized: "All apps")) { picked in
                     app = picked
                 } label: {
                     HStack(spacing: 5) {
@@ -1446,7 +1494,7 @@ private struct VoiceDictationEntryEditor: View {
                             VoiceDictationAppIconView(bundleID: app.bundleID)
                                 .frame(width: 13, height: 13)
                         }
-                        Text(app?.name ?? "All apps")
+                        Text(app?.name ?? String(localized: "All apps"))
                         Image(systemName: "chevron.down")
                             .font(.system(size: 8, weight: .semibold))
                     }
@@ -1490,10 +1538,10 @@ private struct VoiceDictationEntryEditor: View {
     }
 
     private var testOutput: String {
-        guard draft.isValid else { return "Fill in both fields to test." }
-        guard !sample.isEmpty else { return "Type a test sentence above." }
+        guard draft.isValid else { return String(localized: "Fill in both fields to test.") }
+        guard !sample.isEmpty else { return String(localized: "Type a test sentence above.") }
         let result = VoiceDictationController.preview(entry: draft, sample: sample)
-        return result == sample ? "No match in that sentence." : result
+        return result == sample ? String(localized: "No match in that sentence.") : result
     }
 
     private var testMatched: Bool {
@@ -1542,7 +1590,7 @@ private struct VoiceDictationListImporter: View {
                 Spacer()
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(entries.isEmpty ? "Add" : "Add \(entries.count)") {
+                Button(entries.isEmpty ? String(localized: "Add") : String(localized: "Add \(entries.count)")) {
                     onImport(entries)
                     dismiss()
                 }
@@ -1568,11 +1616,11 @@ enum VoiceDictationTab: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .setup: "Setup"
-        case .writing: "Writing"
-        case .vocabulary: "Vocabulary"
-        case .sketch: "Sketch"
-        case .insights: "Insights"
+        case .setup: String(localized: "Setup")
+        case .writing: String(localized: "Writing")
+        case .vocabulary: String(localized: "Vocabulary")
+        case .sketch: String(localized: "Sketch")
+        case .insights: String(localized: "Insights")
         }
     }
 }
@@ -1614,11 +1662,7 @@ private struct VoiceStatCard<Extra: View>: View {
         .background {
             if isHero {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(LinearGradient(
-                        colors: [SettingsChrome.accent.opacity(0.22), SettingsChrome.accent.opacity(0.05)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ))
+                    .fill(SettingsChrome.accent.opacity(0.1))
             }
         }
         .settingsGroupBackground()
@@ -1635,8 +1679,8 @@ extension VoiceStatCard where Extra == EmptyView {
 private enum VoiceFormat {
     static func duration(_ seconds: TimeInterval) -> String {
         let minutes = Int(seconds / 60)
-        if minutes < 60 { return "\(minutes)m" }
-        return "\(minutes / 60)h \(minutes % 60)m"
+        if minutes < 60 { return String(localized: "\(minutes)m") }
+        return String(localized: "\(minutes / 60)h \(minutes % 60)m")
     }
 
     static func compact(_ value: Int) -> String {
@@ -1671,14 +1715,14 @@ struct VoiceDictationInsightsTab: View {
                 HStack(alignment: .top, spacing: 8) {
                     speedCard
                     VoiceStatCard(
-                        label: "Time saved",
+                        label: String(localized: "Time saved"),
                         value: VoiceFormat.duration(stats.timeSaved(from: VoiceFormat.startOfMonth)),
-                        detail: "This month, against \(Int(VoiceDictationStatsStore.typingWordsPerMinute)) wpm typing"
+                        detail: String(localized: "This month, against \(Int(VoiceDictationStatsStore.typingWordsPerMinute)) wpm typing")
                     )
                     VoiceStatCard(
-                        label: "Words dictated",
+                        label: String(localized: "Words dictated"),
                         value: stats.totalWords.formatted(),
-                        detail: stats.stats.since.map { "Since \($0.formatted(.dateTime.month(.wide).day()))" } ?? ""
+                        detail: stats.stats.since.map { String(localized: "Since \($0.formatted(.dateTime.month(.wide).day()))") } ?? ""
                     )
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -1720,11 +1764,9 @@ struct VoiceDictationInsightsTab: View {
     private var weekLine: some View {
         let words = stats.words(from: VoiceFormat.lastSevenDays)
         if words > 0 {
-            (Text("In the last 7 days you spoke ")
-                + Text("\(words.formatted()) words").foregroundColor(SettingsChrome.accent)
-                + Text(" and saved ")
-                + Text(VoiceFormat.duration(stats.timeSaved(from: VoiceFormat.lastSevenDays))).foregroundColor(SettingsChrome.accent)
-                + Text(" of typing."))
+            let spoken = Text("\(words.formatted()) words").foregroundColor(SettingsChrome.accent)
+            let saved = Text(VoiceFormat.duration(stats.timeSaved(from: VoiceFormat.lastSevenDays))).foregroundColor(SettingsChrome.accent)
+            Text("In the last 7 days you spoke \(spoken) and saved \(saved) of typing.")
                 .font(.system(size: 15, weight: .semibold))
         } else {
             Text("Nothing dictated in the last 7 days.")
@@ -1737,12 +1779,13 @@ struct VoiceDictationInsightsTab: View {
     private var speedCard: some View {
         let speed = stats.speed()
         VoiceStatCard(
-            label: "Speaking speed",
+            label: String(localized: "Speaking speed"),
             value: speed.map { "\(Int($0.rounded()))" } ?? "--",
-            unit: "wpm",
+            unit: String(localized: "wpm"),
             detail: speed.map {
-                String(format: "%.1fx your typing speed", $0 / VoiceDictationStatsStore.typingWordsPerMinute)
-            } ?? "Needs a few more dictations",
+                let ratio = String(format: "%.1f", $0 / VoiceDictationStatsStore.typingWordsPerMinute)
+                return String(localized: "\(ratio)x your typing speed")
+            } ?? String(localized: "Needs a few more dictations"),
             isHero: true
         ) {
             let points = stats.dailySpeeds()
@@ -1804,7 +1847,7 @@ struct VoiceDictationInsightsTab: View {
         let peak = max(weeks.flatMap { $0 }.compactMap { $0?.words }.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(stats.currentStreak == 1 ? "1 day streak" : "\(stats.currentStreak) day streak")
+                Text(stats.currentStreak == 1 ? String(localized: "1 day streak") : String(localized: "\(stats.currentStreak) day streak"))
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Text("Longest \(stats.longestStreak)")
@@ -1923,5 +1966,62 @@ private struct AppIcon: View {
             Image(systemName: "app")
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// The shortcut as keys, a waveform, then the last words Quill typed.
+struct QuillStageArt: View {
+    @ObservedObject var settings: NanoSettings
+    @ObservedObject var history: VoiceDictationHistoryStore
+
+    private static let bars: [CGFloat] = [6, 12, 20, 9, 16, 22, 13, 18, 8, 14, 10]
+
+    var body: some View {
+        SettingsStageWell {
+            HStack(spacing: 12) {
+                HStack(spacing: 5) {
+                    ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+                        Text(key)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .frame(minWidth: 22, minHeight: 22)
+                            .padding(.horizontal, key.count > 1 ? 5 : 0)
+                            .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    }
+                }
+                .accessibilityElement()
+                .accessibilityLabel("Shortcut \(settings.voiceDictationHotkey.displayString)")
+                HStack(spacing: 2) {
+                    ForEach(Array(Self.bars.enumerated()), id: \.offset) { _, height in
+                        Capsule().fill(Color.primary.opacity(0.7)).frame(width: 2, height: height)
+                    }
+                }
+                .accessibilityHidden(true)
+                // History is opt-in, so dictated words show only while it's on.
+                let last = settings.voiceDictationHistoryEnabled ? history.entries.first?.text : nil
+                Text(last ?? (settings.voiceDictationHistoryEnabled
+                    ? "Hold the shortcut and speak. Your last words show here."
+                    : "Hold the shortcut and speak."))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(last == nil ? .secondary : .primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// Modifier glyphs one per key, the rest as one key: "⌃⌥M", "⌥Space".
+    private var keys: [String] {
+        var keys: [String] = []
+        var rest = ""
+        for character in settings.voiceDictationHotkey.displayString {
+            if "⌃⌥⇧⌘🌐".contains(character), rest.isEmpty {
+                keys.append(String(character))
+            } else {
+                rest.append(character)
+            }
+        }
+        if !rest.isEmpty { keys.append(rest) }
+        return keys
     }
 }

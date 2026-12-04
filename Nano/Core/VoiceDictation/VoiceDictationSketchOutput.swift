@@ -507,7 +507,20 @@ enum VoiceDictationSketchRenderer {
 /// Saved screenshots live under Caches, whose path has no spaces, so a
 /// terminal agent can take a pasted path as an image attachment.
 enum VoiceDictationSketchStorage {
-    nonisolated static let keepDays = 1.0
+    nonisolated static let keepDaysKey = "sketch.keepDays"
+    nonisolated static let keepDayChoices: [Double] = [1, 2, 7, 14, 30]
+
+    /// Settings › Quill › Sketch picks it; one day until someone does.
+    nonisolated static var keepDays: Double {
+        let saved = (UserDefaults.standard.object(forKey: keepDaysKey) as? NSNumber)?.doubleValue ?? 1
+        return keepDayChoices.contains(saved) ? saved : 1
+    }
+
+    /// Deletes what's past its time. Saving a sketch runs it, and so does
+    /// launch, so sketches don't wait for the next one to go.
+    nonisolated static func purgeExpired(now: Date = Date()) {
+        purge(olderThan: now.addingTimeInterval(-keepDays * 86_400))
+    }
 
     nonisolated static var directory: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -535,7 +548,7 @@ enum VoiceDictationSketchStorage {
         formatter.dateFormat = "yyyyMMdd-HHmmss"
         let folder = directory.appendingPathComponent("sketch-\(formatter.string(from: date))", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        purge(olderThan: date.addingTimeInterval(-keepDays * 86_400))
+        purgeExpired(now: date)
         let sheetURL = folder.appendingPathComponent("sheet.png")
         try sheet.write(to: sheetURL, options: .atomic)
         let imageURLs = try images.map { image in
@@ -551,14 +564,37 @@ enum VoiceDictationSketchStorage {
         return Saved(folder: folder, sheet: sheetURL, images: imageURLs, video: videoURL)
     }
 
+    /// Only what Nano wrote: `sketch-20261204-100631` folders, and
+    /// `recording-<UUID>.mp4` files a sketch left behind.
+    /// `\A`, `\z` and `[0-9]`: `$` would allow a trailing newline and
+    /// `\d` any script's digits.
+    private nonisolated static let ownFolder = #"\Asketch-[0-9]{8}-[0-9]{6}\z"#
+    private nonisolated static let ownRecording = #"\Arecording-[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\.mp4\z"#
+
+    nonisolated static func isOwn(_ name: String, folder: Bool) -> Bool {
+        name.range(of: folder ? ownFolder : ownRecording, options: .regularExpression) != nil
+    }
+
+    /// Nano's own folder, with no part of its path a link elsewhere.
+    private nonisolated static var directoryIsOwn: Bool {
+        directory.resolvingSymlinksInPath().path == directory.standardizedFileURL.path
+    }
+
     nonisolated static func purge(olderThan cutoff: Date) {
         let manager = FileManager.default
-        guard let folders = try? manager.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: [.creationDateKey], options: .skipsHiddenFiles
-        ) else { return }
-        for folder in folders where folder.hasDirectoryPath || folder.pathExtension == "mp4" {
-            let created = (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantFuture
-            if created < cutoff { try? manager.removeItem(at: folder) }
+        let keys: Set<URLResourceKey> = [.creationDateKey, .isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey]
+        guard directoryIsOwn,
+              let entries = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
+        else { return }
+        for entry in entries {
+            guard let values = try? entry.resourceValues(forKeys: keys), values.isSymbolicLink != true,
+                  let created = values.creationDate, created < cutoff
+            else { continue }
+            let ours = values.isDirectory == true ? isOwn(entry.lastPathComponent, folder: true)
+                : values.isRegularFile == true && isOwn(entry.lastPathComponent, folder: false)
+            // Checked again right before each removal, in case the folder
+            // was swapped for a link while this ran.
+            if ours, directoryIsOwn { try? manager.removeItem(at: entry) }
         }
     }
 }

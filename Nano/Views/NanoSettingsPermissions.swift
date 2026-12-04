@@ -25,33 +25,33 @@ enum NanoPermissionKind: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .accessibility: "Accessibility"
-        case .calendar: "Calendar"
-        case .camera: "Camera"
-        case .microphone: "Microphone"
-        case .location: "Location"
-        case .bluetooth: "Bluetooth"
-        case .automation: "Automation"
-        case .fullDisk: "Full Disk Access"
-        case .contacts: "Contacts"
-        case .screenRecording: "Screen Recording"
-        case .reminders: "Reminders"
+        case .accessibility: String(localized: "Accessibility")
+        case .calendar: String(localized: "Calendar")
+        case .camera: String(localized: "Camera")
+        case .microphone: String(localized: "Microphone")
+        case .location: String(localized: "Location")
+        case .bluetooth: String(localized: "Bluetooth")
+        case .automation: String(localized: "Automation")
+        case .fullDisk: String(localized: "Full Disk Access")
+        case .contacts: String(localized: "Contacts")
+        case .screenRecording: String(localized: "Screen Recording")
+        case .reminders: String(localized: "Reminders")
         }
     }
 
     var detail: String {
         switch self {
-        case .accessibility: "Paste dictation, jump to an agent session, and hide macOS banners the island already shows."
-        case .calendar: "Upcoming events from Apple Calendar in the island."
-        case .camera: "A private live preview. Nano never records it."
-        case .microphone: "Voice dictation while the shortcut is held. Audio stays on this Mac."
-        case .location: "Local weather in the island."
-        case .bluetooth: "AirPods and accessory connect alerts."
-        case .automation: "Music, Spotify, iMessage replies, and jumping into Cursor or T3 Code."
-        case .fullDisk: "macOS notifications in the island, from iMessage, calls, Mail, and every app."
-        case .contacts: "Sender photos on iMessage cards."
-        case .screenRecording: "Sketch captures what you mark on the screen."
-        case .reminders: "Cue syncs with the Reminders lists you link."
+        case .accessibility: String(localized: "Paste dictation, jump to an agent session, and hide macOS banners the island already shows.")
+        case .calendar: String(localized: "Upcoming events from Apple Calendar in the island.")
+        case .camera: String(localized: "A private live preview. Nano never records it.")
+        case .microphone: String(localized: "Voice dictation while the shortcut is held. Audio stays on this Mac.")
+        case .location: String(localized: "Local weather in the island.")
+        case .bluetooth: String(localized: "AirPods and accessory connect alerts.")
+        case .automation: String(localized: "Music, Spotify, iMessage replies, and jumping into Cursor or T3 Code.")
+        case .fullDisk: String(localized: "macOS notifications in the island, from iMessage, calls, Mail, and every app.")
+        case .contacts: String(localized: "Sender photos on iMessage cards.")
+        case .screenRecording: String(localized: "Sketch captures what you mark on the screen.")
+        case .reminders: String(localized: "Cue syncs with the Reminders lists you link.")
         }
     }
 
@@ -129,6 +129,42 @@ final class NanoPermissionMonitor: ObservableObject {
         rows.filter { $0.state == .needsGrant && isNeeded($0.kind) }.map(\.kind)
     }
 
+    /// Names what the missing permissions switch off, most noticeable first.
+    var blockedSummary: String {
+        let order: [NanoPermissionKind] = [
+            .calendar, .location, .microphone, .fullDisk, .camera,
+            .accessibility, .automation, .bluetooth, .contacts, .screenRecording, .reminders,
+        ]
+        let blocked = order.filter(missing.contains).map { kind in
+            switch kind {
+            case .calendar: "Calendar"
+            case .location: "weather"
+            case .microphone: "dictation"
+            case .camera: "the camera preview"
+            case .fullDisk: "macOS notifications"
+            case .accessibility: "auto-paste"
+            case .automation: "music controls"
+            case .bluetooth: "accessory alerts"
+            case .contacts: "sender photos"
+            case .screenRecording: "Sketch"
+            case .reminders: "Reminders sync"
+            }
+        }
+        guard !blocked.isEmpty else { return "" }
+        let named = Array(blocked.prefix(3))
+        let rest = blocked.count - named.count
+        var list: String
+        if rest > 0 {
+            list = named.joined(separator: ", ") + " and \(rest) more"
+        } else if named.count == 1 {
+            list = named[0]
+        } else {
+            list = named.dropLast().joined(separator: ", ") + " and " + named[named.count - 1]
+        }
+        list = list.prefix(1).uppercased() + list.dropFirst()
+        return list + (blocked.count == 1 ? " is" : " are") + " off until you grant access."
+    }
+
     /// "8 of 8 granted, 1 unavailable". Rows this Mac cannot grant, and rows
     /// macOS cannot answer for yet, are named instead of counted as refused.
     var summary: String {
@@ -136,9 +172,9 @@ final class NanoPermissionMonitor: ObservableObject {
         let unavailable = states.filter { $0 == .unavailable }.count
         let unchecked = states.filter { $0 == .unknown }.count
         let granted = states.filter { $0 == .granted }.count
-        var text = "\(granted) of \(states.count - unavailable - unchecked) granted"
-        if unavailable > 0 { text += ", \(unavailable) unavailable" }
-        if unchecked > 0 { text += ", \(unchecked) not checked yet" }
+        var text = String(localized: "\(granted) of \(states.count - unavailable - unchecked) granted")
+        if unavailable > 0 { text += String(localized: ", \(unavailable) unavailable") }
+        if unchecked > 0 { text += String(localized: ", \(unchecked) not checked yet") }
         return text
     }
 
@@ -349,16 +385,42 @@ struct NanoPermissionRefresh: ViewModifier {
 /// Settings → Permissions.
 struct PermissionsSettingsPane: View {
     @ObservedObject var monitor: NanoPermissionMonitor
+    /// Asked this visit, so a denied permission doesn't keep Grant on itself.
+    @State private var asked: Set<NanoPermissionKind> = []
 
     var body: some View {
+        let missing = monitor.missing
+        let next = missing.first { !asked.contains($0) } ?? missing.first
         SettingsPage(
             title: "Permissions",
-            symbol: "hand.raised",
-            subtitle: "What Nano can reach on this Mac. Nothing it reads leaves it."
-        ) {
-            SettingsSection(trailing: monitor.summary) {
+            subtitle: "What Nano can reach on this Mac. Nothing it reads leaves it.",
+            trailing: next.map { next in AnyView(
+                Button("Grant \(missing.count)") {
+                    asked.insert(next)
+                    monitor.handle(next)
+                }
+                .buttonStyle(.nano(.primary))
+                .help("Asks for \(next.title) next. Press again for the rest, one at a time.")
+            ) },
+            glow: SettingsStageGlow.permissions,
+            art: AnyView(HStack(spacing: 6) {
                 ForEach(monitor.rows, id: \.kind) { row in
-                    SettingsRow(row.kind.title, symbol: row.kind.symbol, subtitle: row.kind.detail) {
+                    SettingsStageChip(
+                        symbol: row.kind.symbol,
+                        isOn: row.state == .granted,
+                        needsAttention: missing.contains(row.kind),
+                        help: "\(row.kind.title): \(label(row.state).lowercased())"
+                    ) { monitor.handle(row.kind) }
+                    .disabled(row.state == .unavailable)
+                    .accessibilityLabel("\(row.kind.title), \(label(row.state).lowercased())")
+                }
+            }),
+            facts: [SettingsStageFact(verbatim: monitor.summary)]
+                + (missing.isEmpty ? [] : [SettingsStageFact(verbatim: monitor.blockedSummary, isWarning: true)])
+        ) {
+            SettingsSection {
+                ForEach(monitor.rows, id: \.kind) { row in
+                    SettingsRow(verbatim: row.kind.title, symbol: row.kind.symbol, subtitle: row.kind.detail) {
                         status(row.kind, row.state)
                     }
                     .opacity(row.state == .unavailable ? 0.5 : 1)
@@ -374,7 +436,7 @@ struct PermissionsSettingsPane: View {
 
     /// Automation is granted per app, and macOS only answers for an app that
     /// is running.
-    private static let automationUnchecked = "Checked when the app is open"
+    private static let automationUnchecked = String(localized: "Checked when the app is open")
 
     @ViewBuilder
     private func status(_ kind: NanoPermissionKind, _ state: NanoPermissionState) -> some View {
@@ -388,7 +450,7 @@ struct PermissionsSettingsPane: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help("Open \(kind.title) in System Settings")
+            .help(String(localized: "Open \(kind.title) in System Settings"))
         case .needsGrant:
             Button("Grant") { monitor.handle(kind) }
                 .buttonStyle(.borderedProminent)
@@ -404,7 +466,7 @@ struct PermissionsSettingsPane: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .help("Open \(kind.title) in System Settings")
+            .help(String(localized: "Open \(kind.title) in System Settings"))
         case .partial, .unknown:
             Button(label(state)) { monitor.handle(kind) }
                 .controlSize(.small)
@@ -413,11 +475,11 @@ struct PermissionsSettingsPane: View {
 
     private func label(_ state: NanoPermissionState) -> String {
         switch state {
-        case .granted: "Granted"
-        case .needsGrant: "Not granted"
-        case .unavailable: "Unavailable"
-        case .partial: "Some granted"
-        case .unknown: "Check"
+        case .granted: String(localized: "Granted")
+        case .needsGrant: String(localized: "Not granted")
+        case .unavailable: String(localized: "Unavailable")
+        case .partial: String(localized: "Some granted")
+        case .unknown: String(localized: "Check")
         }
     }
 }
@@ -760,7 +822,7 @@ private struct NanoDraggableAppIcon: NSViewRepresentable {
             self.app = app
             icon = NSWorkspace.shared.icon(forFile: app.path)
             super.init(frame: .zero)
-            toolTip = "Drag into the Full Disk Access list"
+            toolTip = String(localized: "Drag into the Full Disk Access list")
         }
 
         required init?(coder: NSCoder) { nil }

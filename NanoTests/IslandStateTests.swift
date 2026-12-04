@@ -1688,6 +1688,210 @@ final class IslandStateTests: XCTestCase {
     }
 
     @MainActor
+    func testUpdateCheckerFallsBackToWebReleaseWhenGitHubAPIRateLimits() async throws {
+        let suiteName = "NanoTests.updatesRateLimit.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer {
+            StubUpdateFeedProtocol.handler = nil
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let settings = NanoSettings(defaults: defaults)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubUpdateFeedProtocol.self]
+        let checker = NanoUpdateChecker(settings: settings, defaults: defaults, session: URLSession(configuration: configuration))
+
+        func check(
+            _ handler: @escaping @Sendable (URLRequest) -> StubUpdateFeedProtocol.StubResponse
+        ) async -> NanoUpdateChecker.Status {
+            StubUpdateFeedProtocol.handler = handler
+            checker.checkNow()
+            for _ in 0..<200 where checker.status == .checking {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return checker.status
+        }
+
+        let availableWithDMG = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"):
+                return .init(status: 200)
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/download/v99.0.0/Nano-99.0.0.dmg"):
+                return .init(status: 302, headers: ["Location": "https://release-assets.githubusercontent.com/signed-temp-url"])
+            case ("HEAD", "https://release-assets.githubusercontent.com/signed-temp-url"):
+                return .init(status: 200, headers: ["Content-Length": "38507144"])
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .available(update) = availableWithDMG else {
+            return XCTFail("expected an update, got \(availableWithDMG)")
+        }
+        XCTAssertEqual(update.version, "99.0.0")
+        XCTAssertEqual(
+            update.downloadURL.absoluteString,
+            "https://github.com/valenxi0/Nano/releases/download/v99.0.0/Nano-99.0.0.dmg"
+        )
+        XCTAssertEqual(update.pageURL.absoluteString, "https://github.com/valenxi0/Nano/releases/tag/v99.0.0")
+        XCTAssertEqual(update.downloadSize, 38_507_144)
+        XCTAssertNil(update.notes)
+        XCTAssertNotNil(checker.lastCheckedAt)
+
+        let pageOnly = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 429)
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v99.1.0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v99.1.0"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .available(pageUpdate) = pageOnly else {
+            return XCTFail("expected an update, got \(pageOnly)")
+        }
+        XCTAssertEqual(pageUpdate.version, "99.1.0")
+        XCTAssertEqual(pageUpdate.downloadURL, pageUpdate.pageURL)
+        XCTAssertNil(pageUpdate.downloadSize)
+
+        let noReleases = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .noReleases = noReleases else {
+            return XCTFail("expected noReleases, got \(noReleases)")
+        }
+
+        let offHost = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://evil.example/valenxi0/Nano/releases/tag/v99.0.0"])
+            case ("HEAD", "https://evil.example/valenxi0/Nano/releases/tag/v99.0.0"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .failed = offHost else {
+            return XCTFail("expected off-host redirect to fail, got \(offHost)")
+        }
+
+        for spoof in [
+            "http://github.com/valenxi0/Nano/releases/tag/v99.0.0",
+            "https://github.com/someone/Nano/releases/tag/v99.0.0",
+            "https://github.com/valenxi0/Other/releases/tag/v99.0.0",
+            "https://github.com/valenxi0/Nano/releases/tag/v99.0.0/extra",
+            "https://github.com/valenxi0/Nano/releases/latest",
+        ] {
+            let spoofed = await check { request in
+                switch (request.httpMethod, request.url?.absoluteString) {
+                case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                    return .init(status: 403)
+                case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest") where !spoof.hasSuffix("/latest"):
+                    return .init(status: 302, headers: ["Location": spoof])
+                case ("HEAD", spoof):
+                    return .init(status: 200)
+                default:
+                    return .init(status: 404)
+                }
+            }
+            guard case .failed = spoofed else {
+                return XCTFail("expected \(spoof) to be refused, got \(spoofed)")
+            }
+        }
+
+        let missingPage = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .failed = missingPage else {
+            return XCTFail("expected a 404 page to fail, got \(missingPage)")
+        }
+
+        let webUnavailable = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 503)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .failed(rateLimitMessage) = webUnavailable else {
+            return XCTFail("expected failure, got \(webUnavailable)")
+        }
+        XCTAssertEqual(rateLimitMessage, "GitHub rate-limited update checks")
+
+        let current = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403)
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v0.0.1"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v0.0.1"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .current = current else {
+            return XCTFail("expected up to date, got \(current)")
+        }
+
+        let apiBody = """
+        {"tag_name": "v99.0.0", "html_url": "https://github.com/valenxi0/Nano/releases/tag/v99.0.0",
+         "body": "Faster tray\\n", "draft": false, "prerelease": false,
+         "assets": [
+           {"name": "Nano-99.0.0.dmg", "size": 12400000, "browser_download_url": "https://github.com/valenxi0/Nano/releases/download/v99.0.0/Nano-99.0.0.dmg"}
+         ]}
+        """
+        let seeded = await check { _ in .init(status: 200, body: Data(apiBody.utf8)) }
+        guard case .available = seeded else {
+            return XCTFail("expected initial update, got \(seeded)")
+        }
+
+        let rechecked = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .available(preserved) = rechecked else {
+            return XCTFail("expected preserved update, got \(rechecked)")
+        }
+        XCTAssertEqual(preserved.version, "99.0.0")
+        XCTAssertEqual(preserved.notes, "Faster tray")
+        XCTAssertEqual(preserved.downloadSize, 12_400_000)
+        XCTAssertEqual(preserved.downloadURL.lastPathComponent, "Nano-99.0.0.dmg")
+    }
+
+    @MainActor
     func testUpdateCardShowsOncePerReleaseEvenWithNotificationsOff() {
         let suiteName = "NanoTests.updateCard.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -1708,6 +1912,45 @@ final class IslandStateTests: XCTestCase {
         XCTAssertNil(model.notificationCenter.current)
         model.announceUpdateIfNew(.available(.preview))
         XCTAssertNil(model.notificationCenter.current, "the same release is announced once")
+    }
+
+    @MainActor
+    func testWelcomeShowsOnceAfterAnUpdateAndNeverOnAFreshInstall() {
+        let suiteName = "NanoTests.welcome.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        let model = IslandViewModel(settings: settings)
+
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertNil(model.notificationCenter.current, "a fresh install is still onboarding")
+        XCTAssertEqual(settings.lastLaunchedVersion, "0.3.0")
+
+        settings.completeOnboarding()
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertNil(model.notificationCenter.current, "the same version says hello once")
+
+        model.welcomeIfUpdated(current: "0.3.1")
+        XCTAssertEqual(model.notificationCenter.current?.coalesceKey, IslandNotification.welcomeCoalesceKey)
+        model.dismissWelcome()
+
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertNil(model.notificationCenter.current, "going back a version says nothing")
+        model.welcomeIfUpdated(current: "0.3.1")
+        XCTAssertNil(model.notificationCenter.current, "coming back to a version already greeted says nothing")
+    }
+
+    @MainActor
+    func testWelcomeGreetsSomeoneUpdatingFromBeforeVersionsWereRecorded() {
+        let suiteName = "NanoTests.welcomeLegacy.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        settings.completeOnboarding()
+        let model = IslandViewModel(settings: settings)
+
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertEqual(model.notificationCenter.current?.coalesceKey, IslandNotification.welcomeCoalesceKey)
     }
 
     @MainActor
@@ -1879,6 +2122,56 @@ final class IslandStateTests: XCTestCase {
     }
 
     @MainActor
+    func testWindowDragOpensSnapOnlyWhileItIsOn() {
+        let suiteName = "NanoTests.snapDrag.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        let viewModel = IslandViewModel(settings: settings, trayStorageURL: nil)
+
+        viewModel.beginWindowDrag()
+        XCTAssertEqual(viewModel.phase, .idleCompact, "Snap is a Bit, off until turned on")
+
+        settings.setEnabled(true, for: .snap)
+        viewModel.beginWindowDrag()
+        XCTAssertEqual(viewModel.phase, .dragTarget)
+        XCTAssertEqual(viewModel.activeModule, .snap)
+        viewModel.endWindowDrag()
+        XCTAssertEqual(viewModel.phase, .idleCompact)
+        XCTAssertNil(viewModel.activeModule)
+
+        viewModel.togglePinnedDashboard()
+        viewModel.beginWindowDrag()
+        viewModel.endWindowDrag()
+        XCTAssertEqual(viewModel.phase, .pinnedDashboard, "a pinned island goes back to what it was")
+    }
+
+    func testSnapZonesLandOnTheVisibleFrame() {
+        let visible = CGRect(x: 0, y: 40, width: 1000, height: 800)
+        let zones = Dictionary(SnapLayout.all.flatMap(\.zones).map { ($0.name, $0) }) { first, _ in first }
+        XCTAssertEqual(zones["Right half"]?.frame(in: visible), CGRect(x: 500, y: 40, width: 500, height: 800))
+        // Unit space starts at the top; AppKit's starts at the bottom.
+        XCTAssertEqual(zones["Top left"]?.frame(in: visible), CGRect(x: 0, y: 440, width: 500, height: 400))
+        XCTAssertEqual(zones["Fill the screen"]?.frame(in: visible), visible)
+        for layout in SnapLayout.all {
+            let area = layout.zones.reduce(0) { $0 + $1.rect.width * $1.rect.height }
+            XCTAssertEqual(area, 1, accuracy: 0.001, "\(layout.id) should cover the screen once")
+        }
+    }
+
+    @MainActor
+    func testSnapHitTestsZonesInsideATile() {
+        let snap = WindowSnapController()
+        snap.tileFrames = ["halves": CGRect(x: 100, y: 20, width: 66, height: 44),
+                           "quarters": CGRect(x: 200, y: 20, width: 66, height: 44)]
+        XCTAssertEqual(snap.target(at: CGPoint(x: 110, y: 40)), SnapTarget(layout: "halves", zone: 0))
+        XCTAssertEqual(snap.target(at: CGPoint(x: 160, y: 40)), SnapTarget(layout: "halves", zone: 1))
+        XCTAssertEqual(snap.target(at: CGPoint(x: 169, y: 40)), SnapTarget(layout: "halves", zone: 1), "the gap belongs to the nearest tile")
+        XCTAssertEqual(snap.target(at: CGPoint(x: 260, y: 60)), SnapTarget(layout: "quarters", zone: 3))
+        XCTAssertNil(snap.target(at: CGPoint(x: 100, y: 200)))
+    }
+
+    @MainActor
     func testTogglingDashboardDuringHUDOpensIt() {
         let suiteName = "NanoTests.hudToggle.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -2027,6 +2320,192 @@ final class IslandStateTests: XCTestCase {
 
         // The pin is the one thing that outranks hover, so it survives a module.
         XCTAssertEqual(viewModel.phase, .pinnedDashboard)
+    }
+
+    func testStorageSuggestsOnlyRuleFoldersOverTheMinimumBiggestFirst() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoStorage-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        func fill(_ path: String, bytes: Int) throws {
+            let url = home.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 1, count: bytes).write(to: url)
+        }
+        try fill("Library/Developer/Xcode/DerivedData/App/build.o", bytes: 400_000)
+        try fill("Library/Developer/Xcode/Products/App.app", bytes: 100_000)
+        try fill(".npm/_cacache/blob", bytes: 200_000)
+        try fill("go/pkg/mod/tiny", bytes: 1_000)
+        try fill("Documents/report.pdf", bytes: 900_000)
+
+        let found = StorageStore.measure(StorageRule.all, home: home, minimumBytes: 50_000)
+
+        XCTAssertEqual(found.map(\.name), ["Xcode build data", "npm cache"], "Documents isn't a rule; Go is under the minimum")
+        XCTAssertGreaterThanOrEqual(found[0].bytes, 500_000, "a rule adds up all of its folders")
+        XCTAssertEqual(found[0].urls.count, 2, "only folders that exist are revealed")
+    }
+
+    func testStorageRescueRemovesOnlyTheCopyNanoInstalled() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoSkill-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = StorageRescueSkill.folder(for: .claude, home: home)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("theirs".utf8).write(to: folder.appendingPathComponent("SKILL.md"))
+
+        StorageRescueSkill.remove(for: .claude, home: home)
+        XCTAssertTrue(StorageRescueSkill.isInstalled(for: .claude, home: home), "a copy the user installed stays")
+
+        try Data().write(to: folder.appendingPathComponent(".installed-by-nano"))
+        StorageRescueSkill.remove(for: .claude, home: home)
+        XCTAssertFalse(StorageRescueSkill.isInstalled(for: .claude, home: home))
+    }
+
+    func testStorageFindsOldNodeModulesAndIdleSimulators() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoFinds-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date()
+        let old = now.addingTimeInterval(-200 * 86_400)
+        func folder(_ path: String, modified: Date) throws -> URL {
+            let url = home.appendingPathComponent(path, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try Data(repeating: 1, count: 1_000).write(to: url.appendingPathComponent("blob"))
+            try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+            return url
+        }
+        _ = try folder("Projects/old-site/node_modules/dep/node_modules", modified: old)
+        let stale = try folder("Projects/old-site/node_modules", modified: old)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: stale.deletingLastPathComponent().path)
+        _ = try folder("Projects/app/node_modules", modified: now)
+
+        XCTAssertEqual(StorageStore.staleNodeModules(home: home, now: now).map(\.lastPathComponent), ["node_modules"])
+        XCTAssertEqual(StorageStore.staleNodeModules(home: home, now: now).first?.standardizedFileURL, stale.standardizedFileURL,
+                       "the fresh project and the nested copy are left out")
+
+        func device(lastUsed: Date?, state: Int) throws -> URL {
+            let url = try folder("Library/Developer/CoreSimulator/Devices/\(UUID().uuidString)", modified: now)
+            var plist: [String: Any] = ["state": state]
+            plist["lastUsedAt"] = lastUsed
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+                .write(to: url.appendingPathComponent("device.plist"))
+            return url
+        }
+        let idle = try device(lastUsed: old, state: 1)
+        let never = try device(lastUsed: nil, state: 1)
+        _ = try device(lastUsed: now, state: 1)
+        _ = try device(lastUsed: old, state: 3)
+
+        XCTAssertEqual(Set(StorageStore.unusedSimulators(home: home, now: now).map(\.lastPathComponent)),
+                       [idle.lastPathComponent], "recent, booted and never-recorded devices stay")
+        _ = never
+    }
+
+    func testStorageCleanupStartsEachAgentWithItsModelFlag() {
+        XCTAssertEqual(StorageCleanupAgent.allCases.map(\.provider).count, 9)
+        XCTAssertEqual(StorageCleanupAgent.claude.arguments(model: "sonnet"), ["--model", "sonnet", StorageCleanupAgent.prompt])
+        XCTAssertEqual(StorageCleanupAgent.gemini.arguments(model: "flash"), ["-m", "flash", "-i", StorageCleanupAgent.prompt])
+        XCTAssertEqual(StorageCleanupAgent.devin.arguments(model: nil), ["--", StorageCleanupAgent.prompt])
+        XCTAssertEqual(StorageCleanupAgent.kimi.arguments(model: "kimi-code/k3"), ["-m", "kimi-code/k3"], "Kimi gets the prompt by clipboard")
+
+        let script = StorageCleanupAgent.cursor.script(model: "it's")
+        XCTAssertTrue(script.contains("command -v cursor-agent >/dev/null && exec cursor-agent '--model' 'it'\\''s'"), script)
+        XCTAssertTrue(script.contains("command -v agent >/dev/null && exec agent"), "falls back to Cursor's new name")
+        XCTAssertTrue(StorageCleanupAgent.kimi.script(model: nil).contains("| pbcopy"))
+
+        for agent in StorageCleanupAgent.allCases {
+            XCTAssertFalse(["opus", "fable"].contains(agent.defaultModel ?? ""), "\(agent) defaults to a big model")
+            if let model = agent.defaultModel {
+                XCTAssertTrue(agent.models.contains { $0.id == model }, "\(agent)'s default is one of its presets")
+            }
+        }
+
+        let home = URL(fileURLWithPath: "/tmp/nano-home")
+        XCTAssertEqual(StorageCleanupAgent.pi.skillsFolder(home: home).path, "/tmp/nano-home/.pi/agent/skills")
+        XCTAssertEqual(StorageCleanupAgent.opencode.skillsFolder(home: home).path, "/tmp/nano-home/.config/opencode/skills")
+    }
+
+    @MainActor
+    func testStorageCleanupModelFollowsThePickPerAgent() {
+        let suiteName = "NanoTests.cleanupModel.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+
+        XCTAssertEqual(settings.storageCleanupModel(for: .claude), "sonnet")
+        settings.storageCleanupModels["claude"] = "haiku"
+        settings.storageCleanupModels["codex"] = ""
+        XCTAssertEqual(NanoSettings(defaults: defaults).storageCleanupModel(for: .claude), "haiku")
+        XCTAssertNil(NanoSettings(defaults: defaults).storageCleanupModel(for: .codex), "empty keeps the agent's default")
+        XCTAssertEqual(settings.storageCleanupModel(for: .gemini), "flash")
+    }
+
+    func testStorageReadsDockerSizesInPowersOfAThousand() {
+        XCTAssertEqual(StorageStore.dockerBytes("1.5GB"), 1_500_000_000)
+        XCTAssertEqual(StorageStore.dockerBytes("512kB"), 512_000)
+        XCTAssertEqual(StorageStore.dockerBytes("0B"), 0)
+        XCTAssertNil(StorageStore.dockerBytes("lots"))
+        XCTAssertEqual(StorageModuleView.shortBytes(136_800_000_000), "137 GB")
+        XCTAssertEqual(StorageModuleView.shortBytes(4_120_000_000), "4.1 GB")
+        XCTAssertEqual(StorageModuleView.shortBytes(512), "512 bytes")
+    }
+
+    @MainActor
+    func testLowSpaceAlertComesOnceADayUnderTheThreshold() {
+        let suiteName = "NanoTests.lowSpace.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        settings.completeOnboarding()
+        let model = IslandViewModel(settings: settings)
+        let roomy = StorageDisk(name: "Macintosh HD", free: 80_000_000_000, total: 500_000_000_000)
+        let full = StorageDisk(name: "Macintosh HD", free: 12_000_000_000, total: 500_000_000_000)
+        let now = Date()
+
+        model.alertIfStorageLow(now: now, disk: full)
+        XCTAssertNil(model.notificationCenter.current, "Storage is off")
+
+        settings.setEnabled(true, for: .storage)
+        model.alertIfStorageLow(now: now, disk: roomy)
+        XCTAssertNil(model.notificationCenter.current, "80 GB is over the 50 GB default")
+
+        model.alertIfStorageLow(now: now, disk: full)
+        XCTAssertEqual(model.notificationCenter.current?.coalesceKey, IslandNotification.lowStorageCoalesceKey)
+
+        model.dismissLowStorageAlert()
+        model.alertIfStorageLow(now: now.addingTimeInterval(3_600), disk: full)
+        XCTAssertNil(model.notificationCenter.current, "once a day")
+        model.alertIfStorageLow(now: now.addingTimeInterval(25 * 3_600), disk: full)
+        XCTAssertNotNil(model.notificationCenter.current)
+
+        model.dismissLowStorageAlert()
+        settings.storageLowSpaceGB = 0
+        model.alertIfStorageLow(now: now.addingTimeInterval(50 * 3_600), disk: full)
+        XCTAssertNil(model.notificationCenter.current, "Off turns it off")
+    }
+
+    @MainActor
+    func testChromePillGrowsForAFourthButton() {
+        XCTAssertEqual(IslandChromeMetrics.pillWidth(items: 2), 128)
+        XCTAssertEqual(IslandChromeMetrics.pillWidth(items: 3), 128)
+        XCTAssertEqual(IslandChromeMetrics.pillWidth(items: 4), 168)
+        let island = CGRect(x: 1000, y: 800, width: 600, height: 200)
+        let wide = IslandChromeMetrics.layout(belowIsland: island, pillItems: 4)
+        XCTAssertEqual(wide.pill.width, 168)
+        XCTAssertEqual(wide.cluster.midX, island.midX, accuracy: 1)
+    }
+
+    @MainActor
+    func testUnpinningWithAModuleOpenHandsTheIslandBackToHover() {
+        let suiteName = "NanoTests.unpinModule.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let viewModel = IslandViewModel(settings: NanoSettings(defaults: defaults))
+
+        viewModel.togglePin()
+        viewModel.openModule(.cue)
+        viewModel.togglePin()
+
+        // Hover closes it when the pointer leaves; pinnedDashboard would wait
+        // for a click outside.
+        XCTAssertFalse(viewModel.isPinned)
+        XCTAssertEqual(viewModel.phase, .hoverDashboard)
     }
 
     @MainActor
@@ -4885,6 +5364,9 @@ final class IslandStateTests: XCTestCase {
         session.isActive = false
         session.finishedAt = now.addingTimeInterval(-240)
         XCTAssertEqual(session.statusWord(now: now), "Done 4m ago")
+        session.stopError = "rate_limit"
+        XCTAssertEqual(session.statusWord(now: now), "Stopped 4m ago", "a turn that died is not done")
+        session.stopError = nil
         session.finishedAt = nil
         XCTAssertEqual(session.statusWord(now: now), "Idle")
 
@@ -5474,18 +5956,43 @@ private struct NanoLayoutProbe: Layout {
     }
 }
 
-/// Answers every request with `response`, standing in for the update feed.
 final class StubUpdateFeedProtocol: URLProtocol {
+    struct StubResponse: Sendable {
+        var status: Int
+        var body: Data = Data()
+        var headers: [String: String]? = nil
+    }
+
     nonisolated(unsafe) static var response: (Int, Data) = (404, Data())
+    nonisolated(unsafe) static var handler: (@Sendable (URLRequest) -> StubResponse)? = nil
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let (status, body) = Self.response
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let stub: StubResponse
+        if let handler = Self.handler {
+            stub = handler(request)
+        } else {
+            let (status, body) = Self.response
+            stub = StubResponse(status: status, body: body)
+        }
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: stub.status,
+            httpVersion: "HTTP/1.1",
+            headerFields: stub.headers
+        )!
+        if (300..<400).contains(stub.status),
+           let location = response.value(forHTTPHeaderField: "Location"),
+           let target = URL(string: location, relativeTo: request.url)?.absoluteURL {
+            var redirected = request
+            redirected.url = target
+            client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
+            return
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocol(self, didLoad: stub.body)
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -5524,5 +6031,108 @@ final class IslandChromeBarRoutingTests: XCTestCase {
         XCTAssertNil(IslandChromeBar.itemIndex(at: -1, count: 1, width: width))
         XCTAssertNil(IslandChromeBar.itemIndex(at: width + 1, count: 1, width: width))
         XCTAssertNil(IslandChromeBar.itemIndex(at: 10, count: 0, width: width))
+    }
+}
+
+@MainActor
+final class ChromeButtonSettingsTests: XCTestCase {
+    private func freshSettings() -> (NanoSettings, UserDefaults) {
+        let suite = "ChromeButtonSettingsTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return (NanoSettings(defaults: defaults), defaults)
+    }
+
+    func testDefaultsKeepTheOldBits() {
+        let (settings, _) = freshSettings()
+        XCTAssertEqual(settings.chromeButtons, [.cue, .mixer, .storage])
+    }
+
+    func testAddStopsAtFiveAndSkipsDuplicates() {
+        let (settings, _) = freshSettings()
+        settings.addChromeButton(.cue)
+        settings.addChromeButton(.music)
+        settings.addChromeButton(.agents)
+        settings.addChromeButton(.tray)
+        XCTAssertEqual(settings.chromeButtons, [.cue, .mixer, .storage, .music, .agents])
+        settings.addChromeButton(.volume)
+        XCTAssertEqual(settings.chromeButtons.count, 5)
+    }
+
+    func testMoveRemoveAndReload() {
+        let (settings, defaults) = freshSettings()
+        settings.moveChromeButton(.storage, to: 0)
+        settings.removeChromeButton(.mixer)
+        XCTAssertEqual(settings.chromeButtons, [.storage, .cue])
+        XCTAssertEqual(NanoSettings(defaults: defaults).chromeButtons, [.storage, .cue])
+    }
+
+    func testSavedJunkIsCleaned() {
+        let suite = "ChromeButtonSettingsTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.set(["music", "music", "battery", "nope", "cue", "mixer", "storage", "tray", "agents"], forKey: "chrome.buttons")
+        XCTAssertEqual(NanoSettings(defaults: defaults).chromeButtons, [.music, .cue, .mixer, .storage, .tray])
+    }
+
+    func testTurningABitOnAddsItsButtonWhenThereIsRoom() {
+        let (_, defaults) = freshSettings()
+        defaults.set(["cue", "mixer"], forKey: "chrome.buttons")
+        let reloaded = NanoSettings(defaults: defaults)
+        reloaded.setEnabled(true, for: .storage)
+        XCTAssertEqual(reloaded.chromeButtons.last, .storage)
+        XCTAssertTrue(reloaded.visibleChromeButtons.contains(.storage))
+    }
+
+    func testARemovedButtonStaysOffWhenItsBitTurnsBackOn() {
+        let (settings, _) = freshSettings()
+        settings.removeChromeButton(.mixer)
+        settings.setEnabled(false, for: .mixer)
+        settings.setEnabled(true, for: .mixer)
+        XCTAssertFalse(settings.chromeButtons.contains(.mixer))
+    }
+
+    func testHiddenWhileOff() {
+        let (settings, _) = freshSettings()
+        settings.setEnabled(false, for: .mixer)
+        XCTAssertFalse(settings.visibleChromeButtons.contains(.mixer))
+        XCTAssertTrue(settings.chromeButtons.contains(.mixer))
+    }
+}
+
+final class StorageTrashAllTests: XCTestCase {
+    func testTheTrashItselfIsNeverMovedToTheTrash() {
+        let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
+        let trash = StorageSuggestion(name: "Trash", detail: "", bytes: 1, urls: [home.appendingPathComponent(".Trash/")])
+        let cache = StorageSuggestion(name: "npm cache", detail: "", bytes: 1, urls: [home.appendingPathComponent(".npm/_cacache")])
+        let docker = StorageSuggestion(name: "Docker", detail: "", bytes: 1, urls: [])
+        XCTAssertEqual([trash, cache, docker].filter(\.canTrash).map(\.name), ["npm cache"])
+    }
+
+    func testACacheFolderLinkedElsewhereIsNeverOffered() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("nano-link-\(UUID().uuidString)")
+        let home = root.appendingPathComponent("home")
+        let workspace = root.appendingPathComponent("workspace/Chrome")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("Library/Caches"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: home.appendingPathComponent("Library/Caches/Google"),
+                                                   withDestinationURL: workspace.deletingLastPathComponent())
+        let plainFolder = home.appendingPathComponent("Library/Caches/npm")
+        try FileManager.default.createDirectory(at: plainFolder, withIntermediateDirectories: true)
+        XCTAssertFalse(StorageSuggestion.isPlain(home.appendingPathComponent("Library/Caches/Google/Chrome"), home: home))
+        XCTAssertTrue(StorageSuggestion.isPlain(plainFolder, home: home))
+        XCTAssertFalse(StorageSuggestion.isPlain(workspace, home: home), "outside home")
+    }
+}
+
+final class SketchPurgeNameTests: XCTestCase {
+    func testOnlyNamesNanoWritesArePurged() {
+        XCTAssertTrue(VoiceDictationSketchStorage.isOwn("sketch-20261204-100631", folder: true))
+        XCTAssertTrue(VoiceDictationSketchStorage.isOwn("recording-\(UUID().uuidString).mp4", folder: false))
+        for name in ["sketch-20261204-100631\n", "sketch-２０２６１２０４-100631", "sketch-notes", "vacation.mp4", "sketch-20261204-100631x"] {
+            XCTAssertFalse(VoiceDictationSketchStorage.isOwn(name, folder: true), name)
+        }
+        XCTAssertFalse(VoiceDictationSketchStorage.isOwn("recording-\(UUID().uuidString).mp4\n", folder: false))
+        XCTAssertFalse(VoiceDictationSketchStorage.isOwn("sketch-notes.txt", folder: false))
     }
 }
