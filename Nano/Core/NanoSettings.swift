@@ -100,7 +100,7 @@ enum IslandSize: String, CaseIterable, Identifiable, Codable, Sendable {
 struct IslandGeometry: Equatable, Sendable {
     static let regularSideZoneRange: ClosedRange<CGFloat> = 104...160
     static let miniSideZoneRange: ClosedRange<CGFloat> = 40...64
-    static let floatingTopOffsetRange: ClosedRange<CGFloat> = 4...14
+    static let floatingTopOffsetRange: ClosedRange<CGFloat> = 0...14
     /// Mini's height where no notch sets it.
     static let miniHeight: CGFloat = 30
 
