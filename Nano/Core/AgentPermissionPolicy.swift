@@ -37,9 +37,14 @@ enum AgentPermissionScope {
     static func gitIgnoresLocalSettings(in folder: String?) -> Bool {
         guard let folder, FileManager.default.fileExists(atPath: folder) else { return false }
         // Claude writes the file at the repository's root, so ask there.
-        guard let root = git(["-C", folder, "rev-parse", "--show-toplevel"])?
-            .trimmingCharacters(in: .whitespacesAndNewlines), !root.isEmpty
+        // A linked worktree's settings belong to another checkout: not
+        // verified here, so session only.
+        guard let lines = git(["-C", folder, "rev-parse", "--path-format=absolute",
+                               "--show-toplevel", "--git-dir", "--git-common-dir"])?
+                .split(separator: "\n", omittingEmptySubsequences: false).map(String.init),
+              lines.count >= 3, !lines[0].isEmpty, lines[1] == lines[2]
         else { return false }
+        let root = lines[0]
         // Exit 0 only: ignored and not tracked.
         return git(["-C", root, "check-ignore", "-q", ".claude/settings.local.json"]) != nil
     }
@@ -110,7 +115,9 @@ enum AgentPermissionScope {
               command.program == prefix.split(separator: " ").first.map(String.init),
               ruleablePrograms.contains(command.program),
               // Options that write a file or run another program.
-              !command.args.contains(where: { arg in ["--output", "--pre", "--ext-diff", "--textconv", "--exec", "--upload-pack"].contains { arg.hasPrefix($0) } })
+              !command.args.contains(where: { arg in
+                  ["--output", "--pre", "--ext-diff", "--textconv", "--exec", "--upload-pack"].contains { arg == $0 || arg.hasPrefix($0 + "=") }
+              })
         else { return false }
         var subcommand = command.args.first ?? ""
         if command.program == "git" {
@@ -574,7 +581,7 @@ enum AgentCommandRisk {
         func short(_ letter: Character) -> Bool {
             flags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
         }
-        if flags.contains(where: { $0.hasPrefix("--output") }) { return true }
+        if flags.contains(where: { $0 == "--output" || $0.hasPrefix("--output=") }) { return true }
         switch git.name {
         case "push":
             return short("f") || short("d")
@@ -586,8 +593,12 @@ enum AgentCommandRisk {
             return short("D") || short("f") || flags.contains("--force")
                 || (flags.contains { $0 == "-d" || $0 == "--delete" } && flags.contains("--force"))
         case "checkout":
-            return short("f") || short("B") || flags.contains("--force") || rest.contains(".") || rest.contains("--") || paths.count >= 2
-                || paths.contains { $0.contains(where: { "*?[".contains($0) }) }
+            // A name can be a branch or a path, and a path discards edits.
+            // Only creating a branch is known not to; `git switch` changes
+            // branches without the hold.
+            if short("f") || short("B") || flags.contains("--force") { return true }
+            if short("b") { return false }
+            return !paths.isEmpty || rest.contains("--")
         case "switch": return short("f") || flags.contains { $0 == "--force" || $0 == "--discard-changes" }
         case "restore": return true
         case "rm": return short("r") || short("f") || flags.contains { $0 == "--force" || $0 == "--recursive" }
@@ -667,8 +678,10 @@ enum AgentDecisionLog {
 
     private static let redactions: [NSRegularExpression] = [
         #"(://[^\s/:@"']*:)[^\s/@"']+(?=@)"#,
-        // A web address keeps its host: the path can be a reset link.
-        #"(?i)(https?://[^\s/"'?#]+)[/?#][^\s"']*"#,
+        // A web address keeps its host: the user part and the path can be
+        // a password or a reset link.
+        #"(?i)(https?://)[^\s/?#@]*@"#,
+        #"(?i)(https?://[^\s/"'?#]+)[/?#]\S*"#,
         #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|auth|cookie|credential)[\w-]{0,40}["']?\s*[:=]\s*)("[^"]*"|'[^']*')"#,
         #"(?i)((?:authorization|x-api-key|api-key|cookie)["']?\s*[:=]\s*["']?(?:bearer\s+|basic\s+|token\s+)?)[^"'\n]+"#,
         #"(?i)(bearer\s+)[^\s"']+"#,

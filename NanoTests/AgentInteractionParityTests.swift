@@ -1418,6 +1418,10 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         let logged = AgentDecisionLog.redacted("curl https://example.com/reset/9f8e7d6c5b4a -o x")
         XCTAssertFalse(logged.contains("9f8e7d6c5b4a"), logged)
         XCTAssertTrue(logged.contains("example.com"), logged)
+        for (input, secret) in [("curl \"https://example.com/it's/9f8e7d6c\"", "9f8e7d6c"),
+                                ("curl https://admin:hunter2@example.com/x", "admin")] {
+            XCTAssertFalse(AgentDecisionLog.redacted(input).contains(secret), input)
+        }
     }
 
     func testUpdateLinksMustBeNanosOwnReleases() {
@@ -1465,12 +1469,14 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
                         "echo x>~/.ssh/authorized_keys", "echo x >> /etc/hosts", "tee ~/.bashrc", "cp x ~/.zshrc",
                         "curl -o ~/.zshrc https://x", "git push -fu origin main", "git restore .", "git -c core.pager=x log",
                         "psql -c 'DROP   TABLE x'", "ls >(rm x)", "kill -9 1", "rm -f notes.txt", "rm notes.txt",
-                        "git diff --output=notes.txt", "git checkout 'Sources/*.swift'",
+                        "git diff --output=notes.txt", "git checkout 'Sources/*.swift'", "git checkout Sources/",
+                        "git checkout README.md",
                         String(repeating: "ls|", count: 300)] {
             XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
         }
         for command in ["echo hi>out.txt", "make 2>/dev/null", "ls 2>&1", "curl -o out.json https://x", "echo x > /tmp/y",
-                        "swift build -c release", "swift test -c debug"] {
+                        "swift build -c release", "swift test -c debug", "git checkout -b feature/x", "git switch main",
+                        "git diff --output-indicator-new=+"] {
             XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
         }
     }
