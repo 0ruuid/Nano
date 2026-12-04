@@ -2084,6 +2084,7 @@ struct HoldToConfirmButton: View {
     let action: () -> Void
     @State private var progress: CGFloat = 0
     @State private var done = false
+    @State private var armed = false
     static let duration: Double = 1
 
     var body: some View {
@@ -2117,6 +2118,22 @@ struct HoldToConfirmButton: View {
                 }
             }
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { action() }
+            .accessibilityHint(armed ? Text("Activate again to allow") : Text("Activate twice to allow"))
+            // VoiceOver can't hold, so it confirms with a second activation
+            // within a few seconds instead.
+            .accessibilityAction {
+                guard !done else { return }
+                if armed {
+                    done = true
+                    action()
+                } else {
+                    armed = true
+                    AccessibilityNotification.Announcement(String(localized: "Activate again to allow")).post()
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(4))
+                        armed = false
+                    }
+                }
+            }
     }
 }

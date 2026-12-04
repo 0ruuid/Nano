@@ -248,9 +248,15 @@ final class NanoUpdateChecker: ObservableObject {
         }
     }
 
+    /// The newer version, kept through a recheck or a failed check: only
+    /// an answer from GitHub takes it away.
     var available: NanoUpdate? {
-        if case let .available(update) = status { return update }
-        return nil
+        switch status {
+        case let .available(update): update
+        case .idle, .checking, .failed:
+            storedUpdate().flatMap { Self.isVersion($0.version, newerThan: NanoAppInfo.version) ? $0 : nil }
+        case .current, .noReleases: nil
+        }
     }
 
     var lastCheckedAt: Date? {

@@ -52,10 +52,13 @@ final class AgentHookBridge: ObservableObject {
         /// answer of the user's own to a question, or what to change in a plan.
         var takesWrittenReply = false
         var stopError: String?
+        /// The shell command a permission asks to run. Only shell tools set
+        /// it; a URL or a glob in the preview is not a command.
+        var shellCommand: String?
 
         var needsHeldAllow: Bool {
-            guard kind == .permission, respondsThroughBridge, case let .command(command) = preview else { return false }
-            return AgentCommandRisk.isDestructive(command)
+            guard kind == .permission, respondsThroughBridge, let shellCommand else { return false }
+            return AgentCommandRisk.isDestructive(shellCommand)
         }
 
         /// Set once the card has been answered. The card stays up briefly
@@ -616,10 +619,11 @@ final class AgentHookBridge: ObservableObject {
                 )
             )
 
+            request.shellCommand = Self.shellCommand(tool: tool, input: input)
+
             let suggestions = AgentPermissionScope.usable(event["permission_suggestions"])
             if answerable, adapter?.decisionEncoding == .hookSpecificOutput,
-               !suggestions.isEmpty, tool != "ExitPlanMode",
-               !AgentCommandRisk.isDestructive(input["command"] as? String ?? ""),
+               !suggestions.isEmpty, tool != "ExitPlanMode", !request.needsHeldAllow,
                let scope = AgentPermissionScope.describe(suggestions) {
                 request.options.append(Option(id: Self.alwaysChoice, label: scope.label, detail: scope.detail))
                 permissionSuggestions[request.id] = suggestions
@@ -1312,6 +1316,10 @@ final class AgentHookBridge: ObservableObject {
     /// Edits carry `old_string`/`new_string`, which is a diff in all but name.
     /// Rendering it here is the difference between approving a description and
     /// approving the actual change.
+    static func shellCommand(tool: String, input: [String: Any]) -> String? {
+        ["Bash", "shell", "exec"].contains(tool) ? input["command"] as? String : nil
+    }
+
     static func preview(tool: String, input: [String: Any]) -> Preview {
         // Devin names the same tools in lowercase and may say `path`.
         let fullPath = (input["file_path"] as? String) ?? (input["path"] as? String)

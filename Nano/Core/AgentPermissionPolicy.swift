@@ -460,7 +460,10 @@ enum AgentCommandRisk {
             else { return true }
             return isDestructive(args[index + 1], depth: depth + 1)
         }
-        if interpreters.contains(program) {
+        // `swift build -c release`: a SwiftPM subcommand, where `-c` is the
+        // configuration, not code.
+        let swiftSubcommand = program == "swift" && args.first.map { !$0.hasPrefix("-") } == true
+        if interpreters.contains(program), !swiftSubcommand {
             // Inline code in any spelling (`-c`, `-Sc`, `-c'…'`, `-ne`,
             // `--eval=…`), code from input, or the bare REPL.
             let inline = flags.contains { flag in
@@ -573,7 +576,7 @@ enum AgentDecisionLog {
             "target": String(redacted(target).prefix(200)),
             "decision": decision,
         ]
-        if let scope { entry["scope"] = scope }
+        if let scope { entry["scope"] = String(redacted(scope).prefix(400)) }
         guard var line = try? JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys]) else { return }
         line.append(0x0A)
         let manager = FileManager.default

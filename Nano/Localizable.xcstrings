@@ -2465,6 +2465,26 @@
         }
       }
     },
+    "Activate again to allow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin vermek için tekrar etkinleştir"
+          }
+        }
+      }
+    },
+    "Activate twice to allow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin vermek için iki kez etkinleştir"
+          }
+        }
+      }
+    },
     "Active only": {
       "localizations": {
         "tr": {

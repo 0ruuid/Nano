@@ -1229,6 +1229,28 @@ final class AgentAlwaysAllowTests: XCTestCase {
     }
 
     @MainActor
+    func testFetchAndGlobAreNotReadAsShellCommands() async throws {
+        let bridge = AgentHookBridge()
+        let fetch: [String: Any] = [
+            "type": "addRules", "behavior": "allow", "destination": "session",
+            "rules": [["toolName": "WebFetch", "ruleContent": "domain:example.com"]],
+        ]
+        let data = try payload([
+            "hook_event_name": "PermissionRequest", "session_id": "always-web",
+            "tool_name": "WebFetch", "tool_input": ["url": "https://example.com/a?b=1&c=2"],
+            "permission_suggestions": [fetch],
+        ])
+        let reply = Task { await bridge.handle(data) }
+        let request = try await waitForPending(bridge)
+        XCTAssertFalse(request.needsHeldAllow)
+        XCTAssertFalse(IslandAgentAttention(request).needsHeldAllow)
+        XCTAssertEqual(request.options.map(\.id), [0, 1, AgentHookBridge.alwaysChoice])
+        bridge.respond(to: request.id, choice: 1)
+        _ = await reply.value
+        XCTAssertNil(AgentHookBridge.shellCommand(tool: "Glob", input: ["pattern": "**/*.swift"]))
+    }
+
+    @MainActor
     func testDestructiveCommandIsNeverOfferedDontAskAgain() async throws {
         let bridge = AgentHookBridge()
         let data = try payload([
@@ -1402,7 +1424,8 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
                         String(repeating: "ls|", count: 300)] {
             XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
         }
-        for command in ["echo hi>out.txt", "make 2>/dev/null", "ls 2>&1", "curl -o out.json https://x", "echo x > /tmp/y"] {
+        for command in ["echo hi>out.txt", "make 2>/dev/null", "ls 2>&1", "curl -o out.json https://x", "echo x > /tmp/y",
+                        "swift build -c release", "swift test -c debug"] {
             XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
         }
     }

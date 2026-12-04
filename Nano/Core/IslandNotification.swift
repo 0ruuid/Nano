@@ -218,6 +218,7 @@ struct IslandAgentAttention: Equatable, Sendable {
     /// what to change in a plan.
     let takesWrittenReply: Bool
     let stopError: String?
+    let needsHeldAllow: Bool
 
     init(_ request: AgentHookBridge.PendingRequest) {
         requestID = request.id
@@ -232,6 +233,7 @@ struct IslandAgentAttention: Equatable, Sendable {
         preview = request.preview
         takesWrittenReply = request.takesWrittenReply
         stopError = request.stopError
+        needsHeldAllow = request.needsHeldAllow
     }
 
     /// The written-answer field under a question's choices, or above a plan's
@@ -285,11 +287,6 @@ struct IslandAgentAttention: Equatable, Sendable {
         if stopError != nil { return true }
         let value = title.lowercased()
         return value.contains("failed") || value.hasPrefix("error:") || value == "error"
-    }
-
-    var needsHeldAllow: Bool {
-        kind == .permission && respondsThroughBridge
-            && commandPreview.map(AgentCommandRisk.isDestructive) == true
     }
 
     var commandPreview: String? {
