@@ -3389,7 +3389,6 @@ struct AgentUsageDetailView: View {
     let sessions: AgentSessionStore
     @Binding var window: NanoTokenWindow
     @State private var expandedProviders: Set<String> = []
-    @State private var collapsedDefault = false
 
     /// One model line within a CLI, with its effort variants folded in:
     /// `cursor-grok-4.6-high`, `-high-fast`, and `-xhigh` are one Grok 4.6.
@@ -3454,7 +3453,7 @@ struct AgentUsageDetailView: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
-                            providerSection(group, total: totalCost, isFirst: index == 0)
+                            providerSection(group, total: totalCost)
                             if index < groups.count - 1 {
                                 Rectangle().fill(.white.opacity(0.06)).frame(height: 0.5)
                             }
@@ -3548,21 +3547,18 @@ struct AgentUsageDetailView: View {
 
     // MARK: Groups
 
-    private func providerSection(_ group: NanoTokenProviderGroup, total: Int, isFirst: Bool) -> some View {
+    private func providerSection(_ group: NanoTokenProviderGroup, total: Int) -> some View {
         let providerID = AgentProviderID(rawValue: group.provider)
         let models = merged(group.models)
         let expandable = models.count > 1
-        // The largest CLI starts open; the rest wait for a click.
-        let expanded = expandable && (expandedProviders.contains(group.provider)
-            || (isFirst && !collapsedDefault))
+        // Every agent starts folded; its model count opens it.
+        let expanded = expandable && expandedProviders.contains(group.provider)
 
         return VStack(alignment: .leading, spacing: 6) {
             Button {
                 guard expandable else { return }
                 withAnimation(.snappy(duration: 0.2)) {
-                    if isFirst, !collapsedDefault, !expandedProviders.contains(group.provider) {
-                        collapsedDefault = true
-                    } else if expandedProviders.contains(group.provider) {
+                    if expandedProviders.contains(group.provider) {
                         expandedProviders.remove(group.provider)
                     } else {
                         expandedProviders.insert(group.provider)
