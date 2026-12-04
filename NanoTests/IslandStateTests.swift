@@ -2393,7 +2393,8 @@ final class IslandStateTests: XCTestCase {
         _ = try device(lastUsed: old, state: 3)
 
         XCTAssertEqual(Set(StorageStore.unusedSimulators(home: home, now: now).map(\.lastPathComponent)),
-                       [idle.lastPathComponent, never.lastPathComponent], "recent and booted devices stay")
+                       [idle.lastPathComponent], "recent, booted and never-recorded devices stay")
+        _ = never
     }
 
     func testStorageCleanupStartsEachAgentWithItsModelFlag() {
@@ -6105,5 +6106,21 @@ final class StorageTrashAllTests: XCTestCase {
         let cache = StorageSuggestion(name: "npm cache", detail: "", bytes: 1, urls: [home.appendingPathComponent(".npm/_cacache")])
         let docker = StorageSuggestion(name: "Docker", detail: "", bytes: 1, urls: [])
         XCTAssertEqual([trash, cache, docker].filter(\.canTrash).map(\.name), ["npm cache"])
+    }
+
+    func testACacheFolderLinkedElsewhereIsNeverOffered() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("nano-link-\(UUID().uuidString)")
+        let home = root.appendingPathComponent("home")
+        let workspace = root.appendingPathComponent("workspace/Chrome")
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: home.appendingPathComponent("Library/Caches"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: home.appendingPathComponent("Library/Caches/Google"),
+                                                   withDestinationURL: workspace.deletingLastPathComponent())
+        let plainFolder = home.appendingPathComponent("Library/Caches/npm")
+        try FileManager.default.createDirectory(at: plainFolder, withIntermediateDirectories: true)
+        XCTAssertFalse(StorageSuggestion.isPlain(home.appendingPathComponent("Library/Caches/Google/Chrome"), home: home))
+        XCTAssertTrue(StorageSuggestion.isPlain(plainFolder, home: home))
+        XCTAssertFalse(StorageSuggestion.isPlain(workspace, home: home), "outside home")
     }
 }

@@ -80,6 +80,15 @@ struct StorageSuggestion: Identifiable, Equatable, Sendable {
     var canTrash: Bool {
         !urls.isEmpty && !urls.contains { $0.standardizedFileURL.lastPathComponent == ".Trash" }
     }
+
+    /// Inside home, with no link between home and the folder: a cache
+    /// folder linked to a workspace would move that workspace's files.
+    nonisolated static func isPlain(_ url: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+        let base = home.standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        guard path.hasPrefix(base + "/") else { return false }
+        return url.resolvingSymlinksInPath().path == home.resolvingSymlinksInPath().path + path.dropFirst(base.count)
+    }
 }
 
 struct StorageDisk: Equatable, Sendable {
@@ -201,12 +210,22 @@ final class StorageStore: ObservableObject {
     /// back until it's emptied. Only ever on the user's click.
     func trash(_ suggestion: StorageSuggestion) {
         guard suggestion.canTrash else { return }
-        var moved = true
-        for url in suggestion.urls {
-            if (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) == nil { moved = false }
+        let failed = suggestion.urls.filter { url in
+            guard StorageSuggestion.isPlain(url) else { return true }
+            return (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) == nil
         }
-        // A row stays when a folder couldn't move, so it doesn't look cleared.
-        if moved { suggestions.removeAll { $0.id == suggestion.id } }
+        // What couldn't move stays as the row, so it doesn't look cleared
+        // and a retry only tries those.
+        if let index = suggestions.firstIndex(where: { $0.id == suggestion.id }) {
+            if failed.isEmpty {
+                suggestions.remove(at: index)
+            } else {
+                suggestions[index] = StorageSuggestion(
+                    name: suggestion.name, detail: suggestion.detail,
+                    bytes: failed.reduce(Int64(0)) { $0 + Self.allocatedSize(of: $1) }, urls: failed
+                )
+            }
+        }
         disk = Self.startupDisk()
     }
 
@@ -220,7 +239,7 @@ final class StorageStore: ObservableObject {
         rules.compactMap { rule -> StorageSuggestion? in
             let urls = rule.paths
                 .map { home.appendingPathComponent($0, isDirectory: true) }
-                .filter { FileManager.default.fileExists(atPath: $0.path) }
+                .filter { FileManager.default.fileExists(atPath: $0.path) && StorageSuggestion.isPlain($0, home: home) }
             let bytes = urls.reduce(Int64(0)) { $0 + allocatedSize(of: $1) }
             guard bytes >= minimumBytes else { return nil }
             return StorageSuggestion(name: rule.name, detail: rule.detail, bytes: bytes, urls: urls)
@@ -233,6 +252,7 @@ final class StorageStore: ObservableObject {
     nonisolated static func projectAndToolSuggestions(home: URL, now: Date = Date(), job: StorageScanJob? = nil) -> [StorageSuggestion] {
         var found: [StorageSuggestion] = []
         let modules = staleNodeModules(home: home, now: now, job: job)
+            .filter { StorageSuggestion.isPlain($0, home: home) }
             .map { ($0, diskUsage(of: $0, job: job)) }
             .sorted { $0.1 > $1.1 }
         let moduleBytes = modules.reduce(0) { $0 + $1.1 }
@@ -244,7 +264,7 @@ final class StorageStore: ObservableObject {
                 urls: modules.map(\.0)
             ))
         }
-        let devices = unusedSimulators(home: home, now: now)
+        let devices = unusedSimulators(home: home, now: now).filter { StorageSuggestion.isPlain($0, home: home) }
             .map { ($0, diskUsage(of: $0, job: job)) }
             .sorted { $0.1 > $1.1 }
         let deviceBytes = devices.reduce(0) { $0 + $1.1 }
@@ -312,7 +332,8 @@ final class StorageStore: ObservableObject {
                   let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
             else { return false }
             let booted = (plist["state"] as? Int) == 3
-            let lastUsed = plist["lastUsedAt"] as? Date ?? .distantPast
+            // No record of use is unknown, not unused.
+            guard let lastUsed = plist["lastUsedAt"] as? Date else { return false }
             return !booted && lastUsed < cutoff
         }
     }

@@ -512,7 +512,7 @@ enum VoiceDictationSketchStorage {
 
     /// Settings › Quill › Sketch picks it; one day until someone does.
     nonisolated static var keepDays: Double {
-        let saved = UserDefaults.standard.double(forKey: keepDaysKey)
+        let saved = (UserDefaults.standard.object(forKey: keepDaysKey) as? NSNumber)?.doubleValue ?? 1
         return keepDayChoices.contains(saved) ? saved : 1
     }
 
@@ -564,19 +564,32 @@ enum VoiceDictationSketchStorage {
         return Saved(folder: folder, sheet: sheetURL, images: imageURLs, video: videoURL)
     }
 
+    /// Only what Nano wrote: `sketch-20261204-100631` folders, and
+    /// `recording-<UUID>.mp4` files a sketch left behind.
+    private nonisolated static let ownFolder = #"^sketch-\d{8}-\d{6}$"#
+    private nonisolated static let ownRecording = #"^recording-[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\.mp4$"#
+
+    /// Nano's own folder, with no part of its path a link elsewhere.
+    private nonisolated static var directoryIsOwn: Bool {
+        directory.resolvingSymlinksInPath().path == directory.standardizedFileURL.path
+    }
+
     nonisolated static func purge(olderThan cutoff: Date) {
         let manager = FileManager.default
-        // Only Nano's own folder: if any part of the path is a link to
-        // somewhere else, delete nothing.
-        guard directory.resolvingSymlinksInPath().path == directory.standardizedFileURL.path,
-              let folders = try? manager.contentsOfDirectory(
-                  at: directory, includingPropertiesForKeys: [.creationDateKey, .isSymbolicLinkKey], options: .skipsHiddenFiles
-              )
+        let keys: Set<URLResourceKey> = [.creationDateKey, .isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey]
+        guard directoryIsOwn,
+              let entries = try? manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
         else { return }
-        for folder in folders where folder.lastPathComponent.hasPrefix("sketch-") || folder.pathExtension == "mp4" {
-            guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true else { continue }
-            let created = (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantFuture
-            if created < cutoff { try? manager.removeItem(at: folder) }
+        for entry in entries {
+            guard let values = try? entry.resourceValues(forKeys: keys), values.isSymbolicLink != true,
+                  let created = values.creationDate, created < cutoff
+            else { continue }
+            let name = entry.lastPathComponent
+            let ours = (values.isDirectory == true && name.range(of: ownFolder, options: .regularExpression) != nil)
+                || (values.isRegularFile == true && name.range(of: ownRecording, options: .regularExpression) != nil)
+            // Checked again right before each removal, in case the folder
+            // was swapped for a link while this ran.
+            if ours, directoryIsOwn { try? manager.removeItem(at: entry) }
         }
     }
 }
