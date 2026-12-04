@@ -1004,6 +1004,12 @@ private struct GeneralSettingsPane: View {
                     isOn: $settings.autoHide
                 )
                 .settingsAnchor("open.autoHide")
+                SettingsToggleRow(
+                    "Show in the menu bar",
+                    subtitle: "The Nano icon at the top right. Without it, open Nano again from Finder or Spotlight to reach Settings.",
+                    isOn: $settings.showsMenuBarIcon
+                )
+                .settingsAnchor("open.menuBar")
             }
 
             if settings.isEnabled(.music) {
@@ -1022,6 +1028,14 @@ private struct GeneralSettingsPane: View {
                     }
                     .settingsAnchor("music.player")
                 }
+            }
+
+            SettingsSection {
+                SettingsRow("Quit Nano", subtitle: "The island and its alerts stop until you open Nano again.") {
+                    Button("Quit") { NSApp.terminate(nil) }
+                        .controlSize(.small)
+                }
+                .settingsAnchor("app.quit")
             }
         }
     }
