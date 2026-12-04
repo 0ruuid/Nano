@@ -1391,12 +1391,12 @@
         }
       }
     },
-    "%lld percent%@": {
+    "%lld percent, muted": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "yüzde %lld%@"
+            "value": "yüzde %lld, sessiz"
           }
         }
       }
@@ -1722,12 +1722,22 @@
         }
       }
     },
-    "+%lld more step%@": {
+    "+%lld more steps": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "+%1$lld adım daha%2$@"
+            "value": "+%lld adım daha"
+          }
+        }
+      }
+    },
+    "+1 more step": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+1 adım daha"
           }
         }
       }

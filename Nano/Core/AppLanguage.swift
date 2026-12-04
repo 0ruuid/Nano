@@ -60,7 +60,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         let path = Bundle.main.bundlePath
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$2\"", "sh",
+        process.arguments = ["-c", "i=0; while kill -0 \"$1\" 2>/dev/null; do i=$((i+1)); [ $i -gt 50 ] && exit 0; sleep 0.2; done; /usr/bin/open \"$2\"", "sh",
                              String(ProcessInfo.processInfo.processIdentifier), path]
         do {
             try process.run()

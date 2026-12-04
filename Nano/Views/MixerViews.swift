@@ -540,7 +540,9 @@ private struct MixerFader: View {
         }
         .accessibilityElement()
         .accessibilityLabel(label)
-        .accessibilityValue("\(Int((value * 100).rounded())) percent\(muted ? ", muted" : "")")
+        .accessibilityValue(muted
+            ? String(localized: "\(Int((value * 100).rounded())) percent, muted")
+            : String(localized: "\(Int((value * 100).rounded())) percent"))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: value = min(value + 0.05, maxValue)

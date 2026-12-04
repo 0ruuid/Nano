@@ -1228,7 +1228,7 @@ private struct AgentNotificationCard: View {
                 }
                 if plan.steps.count > AgentPlanSummary.visibleSteps {
                     let more = plan.steps.count - AgentPlanSummary.visibleSteps
-                    Text("+\(more) more step\(more == 1 ? "" : "s")")
+                    Text(more == 1 ? String(localized: "+1 more step") : String(localized: "+\(more) more steps"))
                         .font(.system(size: 11))
                         .foregroundStyle(.white.opacity(0.45))
                 }
