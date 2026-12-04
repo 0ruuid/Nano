@@ -1936,6 +1936,8 @@ final class IslandStateTests: XCTestCase {
 
         model.welcomeIfUpdated(current: "0.3.0")
         XCTAssertNil(model.notificationCenter.current, "going back a version says nothing")
+        model.welcomeIfUpdated(current: "0.3.1")
+        XCTAssertNil(model.notificationCenter.current, "coming back to a version already greeted says nothing")
     }
 
     @MainActor

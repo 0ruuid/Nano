@@ -341,9 +341,20 @@ final class NanoUpdateChecker: ObservableObject {
         guard url.absoluteString.lowercased().hasPrefix("https://github.com/"),
               !raw.contains(where: { "%\\;".contains($0) })
         else { return false }
-        let path = url.path.lowercased()
-        return path.hasPrefix("/\(repository.lowercased())/releases/")
-            && !url.pathComponents.contains { $0 == ".." || $0 == "." }
+        // Only a release page or one of its downloads: not `releases/new`
+        // or `releases/edit/…`.
+        let parts = url.pathComponents.filter { $0 != "/" }
+        let prefix = repository.lowercased().split(separator: "/").map(String.init) + ["releases"]
+        guard parts.count >= prefix.count, parts.prefix(prefix.count).map({ $0.lowercased() }) == prefix,
+              !parts.contains(where: { $0 == ".." || $0 == "." || $0.isEmpty })
+        else { return false }
+        let route = Array(parts.dropFirst(prefix.count))
+        switch route.first {
+        case "tag": return route.count == 2
+        case "download": return route.count == 3
+        case "latest": return route.count == 1 || (route.count == 3 && route[1] == "download")
+        default: return false
+        }
     }
 
     /// Compares dotted numbers, ignoring a leading "v": 0.10.0 is newer than 0.9.2.

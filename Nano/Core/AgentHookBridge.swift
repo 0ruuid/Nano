@@ -660,7 +660,7 @@ final class AgentHookBridge: ObservableObject {
                 provider: source, tool: tool,
                 target: request.shellCommand.map(AgentDecisionLog.summary(ofCommand:)) ?? request.detail ?? "",
                 decision: allowed ? "allow" : "deny",
-                scope: choice == Self.alwaysChoice ? AgentPermissionScope.describe(suggested ?? [])?.detail : nil
+                scope: choice == Self.alwaysChoice ? AgentPermissionScope.logScope(suggested ?? []) : nil
             )
             guard let response = adapter?.permissionResponse(
                 allowed: allowed,

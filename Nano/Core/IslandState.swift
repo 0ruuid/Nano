@@ -1022,12 +1022,14 @@ final class IslandViewModel: ObservableObject {
     /// Says hello once on the first launch of a newer version. A fresh
     /// install is still onboarding, so it only records the version.
     func welcomeIfUpdated(current: String = NanoAppInfo.version) {
+        // The highest version seen: going back and forward again to the same
+        // version says nothing new.
         let previous = settings.lastLaunchedVersion
+        if let previous, !NanoUpdateChecker.isVersion(current, newerThan: previous) { return }
         settings.lastLaunchedVersion = current
-        guard settings.onboardingCompleted, previous != current else { return }
         // Nothing recorded the version before 0.3.0, so a finished onboarding
         // with no record is an update from an older Nano.
-        if let previous, !NanoUpdateChecker.isVersion(current, newerThan: previous) { return }
+        guard settings.onboardingCompleted else { return }
         routeNotification(.welcome(version: current))
     }
 
