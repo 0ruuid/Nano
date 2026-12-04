@@ -652,6 +652,11 @@ private struct CompactIslandView: View {
                 .scaleEffect(scale, anchor: .trailing)
                 .frame(width: zone, alignment: .trailing)
                 .clipped()
+                // The recording badge is a capsule inside Mini's capsule, so
+                // it sits as far from the right edge as from the top and bottom.
+                .offset(x: miniShowsRecordingBadge
+                    ? 9 - (IslandGeometry.miniHeight - VoiceDictationRecordingBadge.height) / 2 * scale
+                    : 0)
         }
         .padding(.horizontal, 9)
         .foregroundStyle(.white)
@@ -685,9 +690,13 @@ private struct CompactIslandView: View {
         }
     }
 
+    private var miniShowsRecordingBadge: Bool {
+        (voiceSharesWithAgents || voiceSharesWithMusic) && voice.phase == .recording
+    }
+
     @ViewBuilder
     private var miniTrailing: some View {
-        if voiceSharesWithAgents || voiceSharesWithMusic, voice.phase == .recording {
+        if miniShowsRecordingBadge {
             VoiceDictationRecordingBadge(
                 controller: voice,
                 waveformWidth: min(52, viewModel.miniSideZoneWidth - VoiceDictationRecordingBadge.chromeWidth)

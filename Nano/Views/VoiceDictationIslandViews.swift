@@ -774,6 +774,7 @@ struct VoiceDictationRecordingBadge: View {
 
     /// The dot, its gap and the side padding around the waveform.
     static let chromeWidth: CGFloat = 6 + 6 + 16
+    static let height: CGFloat = 22
 
     private static var tint: Color { Color(red: 1.0, green: 0.36, blue: 0.34) }
 
@@ -786,7 +787,7 @@ struct VoiceDictationRecordingBadge: View {
             VoiceDictationFlowWaveform(recorder: controller.recorder, width: waveformWidth, height: 15)
         }
         .padding(.horizontal, 8)
-        .frame(height: 22)
+        .frame(height: Self.height)
         .overlay(Capsule().stroke(Self.tint.opacity(0.55), lineWidth: 1))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Dictation recording")
