@@ -290,6 +290,7 @@ final class NanoUpdateChecker: ObservableObject {
             let result = await Self.fetchLatest(
                 from: NanoLinks.updateFeed,
                 fallbackURL: NanoLinks.latestReleasePage,
+                cached: cached,
                 session: session
             )
             // Only an answer counts as a check. After a failure the time stays
@@ -297,10 +298,9 @@ final class NanoUpdateChecker: ObservableObject {
             switch result {
             case let .success(update?):
                 defaults.set(Date(), forKey: Self.lastCheckedKey)
-                let resolved = Self.mergingCachedDetails(from: cached, into: update)
-                let newer = Self.isVersion(resolved.version, newerThan: NanoAppInfo.version)
-                remember(newer ? resolved : nil)
-                status = newer ? .available(resolved) : .current(checkedAt: Date())
+                let newer = Self.isVersion(update.version, newerThan: NanoAppInfo.version)
+                remember(newer ? update : nil)
+                status = newer ? .available(update) : .current(checkedAt: Date())
             case .success(nil):
                 defaults.set(Date(), forKey: Self.lastCheckedKey)
                 remember(nil)
@@ -410,8 +410,11 @@ final class NanoUpdateChecker: ObservableObject {
         String(tag.drop { $0 == "v" || $0 == "V" })
     }
 
+    /// The web page carries no notes, and its DMG probe can fail, so a
+    /// fallback answer keeps what the last full answer said about the same
+    /// version.
     private nonisolated static func mergingCachedDetails(from cached: NanoUpdate?, into update: NanoUpdate) -> NanoUpdate {
-        guard let cached, cached.version == update.version, update.notes == nil else { return update }
+        guard let cached, cached.version == update.version else { return update }
         let keepCachedDownload = update.downloadURL == update.pageURL && cached.downloadURL != cached.pageURL
         return NanoUpdate(
             version: update.version,
@@ -420,13 +423,6 @@ final class NanoUpdateChecker: ObservableObject {
             notes: cached.notes,
             downloadSize: update.downloadSize ?? cached.downloadSize
         )
-    }
-
-    private nonisolated static func isRateLimited(_ response: HTTPURLResponse?) -> Bool {
-        guard let response else { return false }
-        if response.statusCode == 429 { return true }
-        return response.statusCode == 403
-            && response.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0"
     }
 
     private nonisolated static func parseWebReleaseRedirect(
@@ -450,16 +446,19 @@ final class NanoUpdateChecker: ObservableObject {
 
         if pathParts.count == 3 { return .noReleases }
 
-        guard pathParts.count >= 5, pathParts[3] == "tag" else { return .invalid }
-        let tag = pathParts.dropFirst(4).joined(separator: "/")
-        guard !tag.isEmpty, !normalizedVersion(fromTag: tag).isEmpty else { return .invalid }
-        return .release(tag: tag, pageURL: url)
+        guard pathParts.count == 5, pathParts[3] == "tag" else { return .invalid }
+        let tag = pathParts[4]
+        guard !normalizedVersion(fromTag: tag).isEmpty else { return .invalid }
+        // Rebuilt from the checked parts, so no query or fragment rides along.
+        let page = NanoLinks.sourceCode.appendingPathComponent("releases/tag").appendingPathComponent(tag)
+        return .release(tag: tag, pageURL: page)
     }
 
     /// A 404 means no release is published yet (or the repository is private).
     private nonisolated static func fetchLatest(
         from url: URL,
         fallbackURL: URL = NanoLinks.latestReleasePage,
+        cached: NanoUpdate? = nil,
         session: URLSession
     ) async -> FetchResult {
         var request = URLRequest(url: url)
@@ -472,13 +471,13 @@ final class NanoUpdateChecker: ObservableObject {
             let http = response as? HTTPURLResponse
             let code = http?.statusCode ?? 0
             if code == 404 { return .success(nil) }
+            // Unsigned requests share 60 an hour per address, so behind a VPN
+            // or office network the API answers 403 or 429. The release page
+            // isn't counted against that.
             if code == 403 || code == 429 {
-                let fallback = await fetchLatestFromWeb(from: fallbackURL, session: session)
+                let fallback = await fetchLatestFromWeb(from: fallbackURL, cached: cached, session: session)
                 if case .success = fallback { return fallback }
-                if isRateLimited(http) {
-                    return .failure("GitHub rate-limited update checks")
-                }
-                return .failure("The update server answered \(code)")
+                return .failure("GitHub rate-limited update checks")
             }
             guard code == 200 else { return .failure("The update server answered \(code)") }
             let feed = try JSONDecoder().decode(Feed.self, from: data)
@@ -501,7 +500,7 @@ final class NanoUpdateChecker: ObservableObject {
         }
     }
 
-    private nonisolated static func fetchLatestFromWeb(from url: URL, session: URLSession) async -> FetchResult {
+    private nonisolated static func fetchLatestFromWeb(from url: URL, cached: NanoUpdate?, session: URLSession) async -> FetchResult {
         var request = URLRequest(url: url)
         request.httpMethod = "HEAD"
         request.setValue("Nano/\(NanoAppInfo.version)", forHTTPHeaderField: "User-Agent")
@@ -510,7 +509,6 @@ final class NanoUpdateChecker: ObservableObject {
         do {
             let (_, response) = try await session.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if code == 404 { return .success(nil) }
             guard code == 200 else { return .failure("The update server answered \(code)") }
             switch parseWebReleaseRedirect(finalURL: response.url) {
             case .noReleases:
@@ -527,13 +525,13 @@ final class NanoUpdateChecker: ObservableObject {
                 let asset = isVersion(version, newerThan: NanoAppInfo.version)
                     ? await probeAsset(at: candidateDMG, session: session)
                     : nil
-                return .success(NanoUpdate(
+                return .success(mergingCachedDetails(from: cached, into: NanoUpdate(
                     version: version,
                     downloadURL: asset?.url ?? pageURL,
                     pageURL: pageURL,
                     notes: nil,
                     downloadSize: asset?.size
-                ))
+                )))
             }
         } catch {
             return .failure("Couldn't reach GitHub")

@@ -1791,6 +1791,44 @@ final class IslandStateTests: XCTestCase {
             return XCTFail("expected off-host redirect to fail, got \(offHost)")
         }
 
+        for spoof in [
+            "http://github.com/valenxi0/Nano/releases/tag/v99.0.0",
+            "https://github.com/someone/Nano/releases/tag/v99.0.0",
+            "https://github.com/valenxi0/Other/releases/tag/v99.0.0",
+            "https://github.com/valenxi0/Nano/releases/tag/v99.0.0/extra",
+            "https://github.com/valenxi0/Nano/releases/latest",
+        ] {
+            let spoofed = await check { request in
+                switch (request.httpMethod, request.url?.absoluteString) {
+                case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                    return .init(status: 403)
+                case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest") where !spoof.hasSuffix("/latest"):
+                    return .init(status: 302, headers: ["Location": spoof])
+                case ("HEAD", spoof):
+                    return .init(status: 200)
+                default:
+                    return .init(status: 404)
+                }
+            }
+            guard case .failed = spoofed else {
+                return XCTFail("expected \(spoof) to be refused, got \(spoofed)")
+            }
+        }
+
+        // A 404 from the release page is a failure, not "no releases": the
+        // pending update must survive it.
+        let missingPage = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .failed = missingPage else {
+            return XCTFail("expected a 404 page to fail, got \(missingPage)")
+        }
+
         let webUnavailable = await check { request in
             switch (request.httpMethod, request.url?.absoluteString) {
             case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
