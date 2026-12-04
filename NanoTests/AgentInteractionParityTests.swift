@@ -1120,7 +1120,6 @@ final class AgentStopReasonTests: XCTestCase {
     }
 
     func testRateLimitDetailNamesTheResetTime() {
-        // Noon, so the reset half an hour later is always the same day.
         let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
         let reset = now.addingTimeInterval(30 * 60)
         let detail = AgentStopReason.detail(error: "rate_limit", limitResetsAt: reset, now: now)
@@ -1393,7 +1392,6 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         XCTAssertFalse(AgentCommandRisk.isDestructive("nice -n 5 npm run build"))
     }
 
-    /// Cases an adversarial pass found against the first version.
     func testShellGrammarCaseAndGlobsFailClosed() {
         for command in ["(rm -rf ~)", "{ rm -rf ~; }", "if true; then rm -rf ~; fi", "ls\r\nrm -rf ~", "RM -rf ~",
                         "=rm -rf ~", "noglob rm -rf ~", "r[m] -rf ~", "/bin/r* -rf ~", "stdbuf -o0 rm x",

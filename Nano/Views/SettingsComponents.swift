@@ -19,7 +19,6 @@ struct SettingsPage<Content: View>: View {
     var plainHeader: Bool
     @ViewBuilder let content: Content
 
-    /// Literal titles and subtitles are localized (String Catalog).
     init(
         title: LocalizedStringResource = "",
         subtitle: LocalizedStringResource? = nil,
@@ -381,7 +380,6 @@ struct SettingsSection<Content: View>: View {
         self.content = content()
     }
 
-    /// For text that is already localized or never is (names, counts).
     init(
         verbatim title: String?,
         trailing: String? = nil,
@@ -511,7 +509,6 @@ struct SettingsRow<Trailing: View>: View {
         )
     }
 
-    /// For text that is already localized or never is (names, counts).
     init(
         verbatim title: String,
         symbol: String? = nil,
@@ -586,7 +583,6 @@ struct SettingsToggleRow: View {
         )
     }
 
-    /// For text that is already localized or never is (names, counts).
     init(
         verbatim title: String,
         symbol: String? = nil,
@@ -723,13 +719,11 @@ struct SettingsGroupTitle: View {
     let title: String
     let detail: String
 
-    /// Literal titles and details are localized (String Catalog).
     init(title: LocalizedStringResource, detail: LocalizedStringResource = "") {
         self.title = String(localized: title)
         self.detail = String(localized: detail)
     }
 
-    /// For a detail that is already localized (module descriptions).
     init<S: StringProtocol>(title: LocalizedStringResource, detail: S) {
         self.title = String(localized: title)
         self.detail = String(detail)
@@ -771,7 +765,6 @@ struct NotificationPreviewPill: View {
         .overlay { Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
         .opacity(isOn ? 1 : 0.45)
         .fixedSize()
-        // The row already names the source; the sample adds nothing spoken.
         .accessibilityHidden(true)
     }
 
@@ -833,7 +826,6 @@ struct SettingsSearchItem: Identifiable, Hashable {
         id = "\(destination.rawValue):\(anchor ?? title)"
     }
 
-    /// Literal titles and details are localized (String Catalog).
     static func localized(
         _ title: LocalizedStringResource,
         _ detail: LocalizedStringResource,

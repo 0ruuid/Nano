@@ -441,8 +441,6 @@ final class NanoSettings: ObservableObject {
         didSet { defaults.set(clickToOpen, forKey: Key.clickToOpen) }
     }
 
-    /// The Nano mark in the menu bar. Off by default: the island and its
-    /// chrome already open Settings, and Settings has Quit.
     @Published var showsMenuBarIcon: Bool {
         didSet { defaults.set(showsMenuBarIcon, forKey: Key.showsMenuBarIcon) }
     }

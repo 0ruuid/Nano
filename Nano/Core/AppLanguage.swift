@@ -1,9 +1,6 @@
 import AppKit
 import Foundation
 
-/// The language Nano shows its interface in. `.system` follows macOS; the
-/// others pin Nano alone through its own `AppleLanguages` default, the same
-/// setting System Settings › Language & Region › Applications writes.
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system
     case english = "en"
@@ -13,8 +10,6 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Language names stay in their own language so either can be found
-    /// whatever the interface currently shows.
     var title: String {
         switch self {
         case .system: String(localized: "System")
@@ -41,7 +36,6 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         return AppLanguage(rawValue: base).flatMap { $0 == .system ? nil : $0 } ?? .system
     }
 
-    /// The language the running interface was resolved to at launch.
     static var running: AppLanguage {
         choice(for: Bundle.main.preferredLocalizations.first ?? "en")
     }

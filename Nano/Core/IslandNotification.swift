@@ -217,7 +217,6 @@ struct IslandAgentAttention: Equatable, Sendable {
     /// The card has a field for written text: a question's own answer, or
     /// what to change in a plan.
     let takesWrittenReply: Bool
-    /// The turn ended on this error (`rate_limit`, `server_error`, ...).
     let stopError: String?
 
     init(_ request: AgentHookBridge.PendingRequest) {
@@ -288,7 +287,6 @@ struct IslandAgentAttention: Equatable, Sendable {
         return value.contains("failed") || value.hasPrefix("error:") || value == "error"
     }
 
-    /// Allowing this command takes a held press: it can destroy work.
     var needsHeldAllow: Bool {
         kind == .permission && respondsThroughBridge
             && commandPreview.map(AgentCommandRisk.isDestructive) == true
@@ -1434,8 +1432,6 @@ struct AirPodsBatteryLevels: Equatable, Sendable {
     }
 }
 
-/// What a `StopFailure` error means to someone glancing at the island: the
-/// agent did not finish, and here is why and what to do.
 enum AgentStopReason {
     static func headline(provider: String) -> String {
         String(localized: "\(provider) stopped")
@@ -1465,8 +1461,6 @@ enum AgentStopReason {
         }
     }
 
-    /// When every used-up window is open again: a five-hour window can reset
-    /// while the weekly one still blocks. Nil when no window reads as used up.
     static func limitReset(in windows: [NanoUsageWindow], now: Date = Date()) -> Date? {
         windows
             .filter { $0.usedPercent >= 99.5 }

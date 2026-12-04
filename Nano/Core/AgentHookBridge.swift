@@ -27,8 +27,6 @@ final class AgentHookBridge: ObservableObject {
     struct Option: Identifiable, Equatable, Sendable {
         let id: Int
         let label: String
-        /// Spelled out on hover: what a short label like "Don't ask again"
-        /// actually allows.
         var detail: String? = nil
     }
 
@@ -53,11 +51,8 @@ final class AgentHookBridge: ObservableObject {
         /// The card can send written text instead of one of its options: an
         /// answer of the user's own to a question, or what to change in a plan.
         var takesWrittenReply = false
-        /// For a completion card: the turn ended on this error instead of
-        /// finishing (`StopFailure`'s `error`).
         var stopError: String?
 
-        /// Allowing this command takes a held press: it can destroy work.
         var needsHeldAllow: Bool {
             guard kind == .permission, respondsThroughBridge, case let .command(command) = preview else { return false }
             return AgentCommandRisk.isDestructive(command)
@@ -225,8 +220,6 @@ final class AgentHookBridge: ObservableObject {
         var turnStartedAt: Date? = nil
         /// When a turn-end hook last arrived. Cleared as soon as work resumes.
         var finishedAt: Date? = nil
-        /// Why the last turn ended early (`StopFailure`'s `error`, e.g.
-        /// `rate_limit`). Nil for a turn that finished normally.
         var stopError: String? = nil
         /// The session that delegated this one, when it is a subagent run as
         /// a session of its own. Its row folds into the parent's.
@@ -287,8 +280,6 @@ final class AgentHookBridge: ObservableObject {
     private var waiters: [String: CheckedContinuation<Int?, Never>] = [:]
     /// Text sent with `reply(to:text:)`, read once the request's waiter resumes.
     private var writtenReplies: [String: String] = [:]
-    /// Claude's own "don't ask again" rules for a permission card, handed
-    /// back unchanged when the user picks that option.
     private var permissionSuggestions: [String: [[String: Any]]] = [:]
     private var waiterExpiryTasks: [String: Task<Void, Never>] = [:]
     /// Requests whose hook died unanswered, so `decision(for:)` can tell a
@@ -625,8 +616,6 @@ final class AgentHookBridge: ObservableObject {
                 )
             )
 
-            // Claude offers the same "don't ask again" scope its terminal
-            // prompt has. A destructive command never gets it.
             let suggestions = AgentPermissionScope.usable(event["permission_suggestions"])
             if answerable, adapter?.decisionEncoding == .hookSpecificOutput,
                !suggestions.isEmpty, tool != "ExitPlanMode",
@@ -1450,8 +1439,6 @@ final class AgentHookBridge: ObservableObject {
         pid > 0 && (kill(pid, 0) == 0 || errno == EPERM)
     }
 
-    /// `held` is true only from a held press. Allowing a destructive
-    /// command without one is ignored, whichever view or key sent it.
     func respond(to id: String, choice: Int?, held: Bool = false) {
         if choice == 1 || choice == Self.alwaysChoice,
            !held, pending.first(where: { $0.id == id })?.needsHeldAllow == true {
@@ -1483,7 +1470,6 @@ final class AgentHookBridge: ObservableObject {
 
     /// The choice a written answer resumes a question with; no option has it.
     nonisolated static let writtenChoice = -1
-    /// A permission card's "don't ask again": allow, and keep Claude's rule.
     nonisolated static let alwaysChoice = 2
 
     // MARK: - Waits only the agent's window can answer
@@ -1737,9 +1723,6 @@ final class AgentHookBridge: ObservableObject {
         return changed
     }
 
-    /// Hooks added in a later Nano (such as `StopFailure`) reach people who
-    /// connected Claude before it. Only where Claude is already connected;
-    /// the merge writes nothing when every hook is in place.
     private static func refreshClaudeHooks() {
         let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
         guard let text = try? String(contentsOf: url, encoding: .utf8), text.contains(bridgeMarker),

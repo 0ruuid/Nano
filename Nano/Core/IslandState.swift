@@ -746,9 +746,6 @@ final class IslandViewModel: ObservableObject {
         isTucked = tucked
     }
 
-    /// Nothing to show on a notched display: the closed island is the
-    /// notch itself, and widens once something starts. Read live, so the
-    /// frame and the view agree with `phase` on the same pass.
     var restsAtNotch: Bool {
         phase == .idleCompact
             && notchWidth > 0
@@ -758,13 +755,8 @@ final class IslandViewModel: ObservableObject {
             && !showsRestingCounts
     }
 
-    /// Music and provider status are not forwarded to this model, yet they
-    /// change `restsAtNotch`. This copy publishes only when it flips.
     @Published private var restedAtNotch = false
 
-    /// Everything `compactShowsActivity` counts except an agent that is
-    /// merely working, which rests at the notch with a line instead. An
-    /// agent waiting on you, in a card or in its own window, opens the sides.
     private var closedIslandNeedsSides: Bool {
         if settings.isEnabled(.voiceDictation), voiceDictation.phase != .idle { return true }
         if timerStore.state != .idle { return true }
@@ -778,9 +770,6 @@ final class IslandViewModel: ObservableObject {
         return track.isPlaying || holdsPausedMusic || mediaPeek != nil
     }
 
-    /// The quiet tray and cue counts the closed island shows at rest. They
-    /// need the side zones, so the island keeps them open. Mirrors
-    /// `CompactIslandView.trayCount` and `cueCount`.
     private var showsRestingCounts: Bool {
         let tray = settings.isEnabled(.tray) && settings.trayShowsCompactCount && !trayStore.items.isEmpty
         let cue = settings.isEnabled(.cue) && settings.cueShowsCompactCount
@@ -788,9 +777,6 @@ final class IslandViewModel: ObservableObject {
         return tray || cue
     }
 
-    /// The agent working while the island rests at the notch, for the thin
-    /// line along its bottom edge. Follows the same sessions and provider
-    /// snapshots as the compact island. Nil when nothing is working.
     var restingWorkProvider: AgentProviderID? {
         guard restsAtNotch, settings.isEnabled(.agents) else { return nil }
         return activeAgentSnapshot?.id
@@ -804,10 +790,6 @@ final class IslandViewModel: ObservableObject {
         )
     }
 
-    /// The notch's own outline, plus the flare an attached island draws at
-    /// its top corners so it still meets the menu bar.
-    /// While an agent works it stands `workingMargin` clear of the camera
-    /// housing on the sides and below, room for the outline to be seen.
     static func notchRestingSize(notchWidth: CGFloat, notchHeight: CGFloat, attached: Bool, working: Bool = false) -> CGSize {
         let margin = working ? workingMargin : 0
         return CGSize(
@@ -818,9 +800,6 @@ final class IslandViewModel: ObservableObject {
 
     static let workingMargin: CGFloat = 3
 
-    /// Whether the closed island shows something live: a dictation, a timer,
-    /// working agents, an agent waiting for an answer, or music. Auto-hide
-    /// keeps the island up while this is true. Mirrors `CompactIslandView`.
     var compactShowsActivity: Bool {
         closedIslandNeedsSides || activeAgentSnapshot != nil
     }

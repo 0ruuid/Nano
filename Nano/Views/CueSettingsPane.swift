@@ -39,7 +39,6 @@ struct CueSettingsPane: View {
 
     private var cueFacts: [SettingsStageFact] {
         let open = store.items.filter { !$0.isDone }
-        // Same count as the headline below: the Inbox is a place too.
         let places = Set(open.map(\.folderID)).count
         let label: LocalizedStringResource = switch places {
         case 0: "open"

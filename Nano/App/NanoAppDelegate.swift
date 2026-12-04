@@ -270,8 +270,6 @@ final class NanoAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Opening Nano again from Finder or Spotlight opens Settings, the way
-    /// back in when there is no menu bar icon.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard !isDuplicateInstance, onboardingStage == nil else { return false }
         openSettings()

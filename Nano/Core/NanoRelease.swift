@@ -410,9 +410,6 @@ final class NanoUpdateChecker: ObservableObject {
         String(tag.drop { $0 == "v" || $0 == "V" })
     }
 
-    /// The web page carries no notes, and its DMG probe can fail, so a
-    /// fallback answer keeps what the last full answer said about the same
-    /// version.
     private nonisolated static func mergingCachedDetails(from cached: NanoUpdate?, into update: NanoUpdate) -> NanoUpdate {
         guard let cached, cached.version == update.version else { return update }
         let keepCachedDownload = update.downloadURL == update.pageURL && cached.downloadURL != cached.pageURL
@@ -449,7 +446,6 @@ final class NanoUpdateChecker: ObservableObject {
         guard pathParts.count == 5, pathParts[3] == "tag" else { return .invalid }
         let tag = pathParts[4]
         guard !normalizedVersion(fromTag: tag).isEmpty else { return .invalid }
-        // Rebuilt from the checked parts, so no query or fragment rides along.
         let page = NanoLinks.sourceCode.appendingPathComponent("releases/tag").appendingPathComponent(tag)
         return .release(tag: tag, pageURL: page)
     }

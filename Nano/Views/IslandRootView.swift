@@ -435,9 +435,6 @@ struct CompactAgentActivitySummary: Equatable {
     }
 }
 
-/// The sides and bottom of the notch-sized island, traced while an agent
-/// works: a dim outline with a bright stretch running around it. The top is
-/// the screen edge, so the path is left open there.
 private struct RestingWorkOutline: View {
     let shape: NanoNotchShape
     let tint: Color
@@ -446,7 +443,6 @@ private struct RestingWorkOutline: View {
 
     var body: some View {
         GeometryReader { proxy in
-            // Close enough to the path's length for the dash to loop evenly.
             let length = proxy.size.width + proxy.size.height * 2
             ZStack {
                 shape.stroke(tint.opacity(0.3), lineWidth: 1.5)
@@ -463,8 +459,6 @@ private struct RestingWorkOutline: View {
             }
         }
         .padding([.horizontal, .bottom], 1)
-        // Starts whenever motion is allowed again, and stops while it isn't,
-        // so a hidden island doesn't keep the loop running.
         .onChange(of: animates, initial: true) { _, on in
             if on {
                 withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { run = true }
@@ -868,8 +862,6 @@ private struct CompactIslandView: View {
         snapshot.activityDetail.map(Self.localizedActivity) ?? String(localized: "Working")
     }
 
-    /// Activity details stay English in the model because the symbol above is
-    /// picked from their verb, so they are translated only for display.
     static func localizedActivity(_ detail: String) -> String {
         switch detail {
         case "Editing files": return String(localized: "Editing files")

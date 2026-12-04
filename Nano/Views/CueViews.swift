@@ -91,8 +91,6 @@ enum CueRecentProjects {
 }
 
 extension NanoSettings {
-    /// The shortcut that starts a capture from another app, as it is set up
-    /// right now. Nil when the shortcut is turned off.
     var cueCaptureShortcut: String? {
         cueQuickCaptureEnabled ? cueQuickCaptureHotkey.displayString : nil
     }

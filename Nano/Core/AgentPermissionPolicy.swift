@@ -11,19 +11,13 @@ enum AgentPermissionScope {
     /// `projectSettings` is left out: it is committed, so a rule there
     /// would apply to everyone who clones the project.
     private static let destinations: Set<String> = ["session", "localSettings"]
-    /// Tools a rule may name. Anything else, including unknown spellings,
-    /// gets no "don't ask again".
     private static let tools: Set<String> = ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebFetch"]
 
-    /// The only programs a saved Bash rule may start with: tools that read,
-    /// or build and test the project's own code. A saved rule outlives the
-    /// card, so anything not known to be harmless is left to ask each time.
     private static let ruleablePrograms: Set<String> = [
         "npm", "pnpm", "yarn", "swift", "xcodebuild", "make", "git",
         "ls", "pwd", "wc", "cat", "head", "tail", "rg", "grep", "echo", "which",
         "pytest", "tsc", "eslint", "prettier", "jest", "vitest",
     ]
-    /// Git subcommands that only read.
     private static let readOnlyGit: Set<String> = [
         "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog", "remote", "fetch",
     ]
@@ -72,9 +66,6 @@ enum AgentPermissionScope {
         }
     }
 
-    /// `npm test` or `npm test:*`: one plain command, read the same way the
-    /// destructive check reads it, from a known tool. Git is limited to
-    /// subcommands that only read.
     static func safeCommandRule(_ content: String) -> Bool {
         let wildcard = content.hasSuffix(":*")
         let prefix = wildcard ? String(content.dropLast(2)) : content
@@ -88,8 +79,6 @@ enum AgentPermissionScope {
         else { return false }
         var subcommand = command.args.first ?? ""
         if command.program == "git" {
-            // `git -C dir` and `git -c key=value` are options to git itself;
-            // a rule with them is not one a person would recognise.
             guard let git = AgentCommandRisk.gitSubcommand(command.args), git.index == 0,
                   readOnlyGit.contains(git.name)
             else { return false }
@@ -115,8 +104,6 @@ enum AgentPermissionScope {
         "ls": [""], "pwd": [""], "wc": [""],
     ]
 
-    /// A file pattern or a fetch domain that names something, not everything,
-    /// and not a file that holds keys or runs at login.
     static func safePathOrDomainRule(_ content: String) -> Bool {
         if content.hasPrefix("domain:") {
             let host = content.dropFirst("domain:".count).lowercased()
@@ -124,8 +111,6 @@ enum AgentPermissionScope {
         }
         let path = normalized(content)
         guard !path.isEmpty, !content.hasPrefix("//") else { return false }
-        // The first named folder must be a real name: `**/x`, `~/*/x` and
-        // `/**` reach everywhere.
         let segments = path.split(separator: "/").map(String.init)
         guard let first = segments.first(where: { $0 != "~" && $0 != "." }), !first.contains("*"),
               !segments.contains(".."),
@@ -136,7 +121,6 @@ enum AgentPermissionScope {
 
     private static let localHosts = ["localhost", "127.", "0.0.0.0", "169.254.", "[::1]", "::1"]
 
-    /// Collapses `//` and `/./`, so `~//.ssh` and `~/./.ssh` read as `~/.ssh`.
     private static func normalized(_ path: String) -> String {
         var text = path
         while text.contains("//") { text = text.replacingOccurrences(of: "//", with: "/") }
@@ -152,7 +136,6 @@ enum AgentPermissionScope {
         ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".bashrc", ".bash_profile", ".profile",
         "library",
     ]
-    /// Anywhere in a path: key files, git hooks, and the agent's own settings.
     private static let privateFragments = ["id_rsa", "id_ed25519", "id_ecdsa", ".git/hooks", ".claude/", ".env"]
 
     private static func isPrivate(_ path: String) -> Bool {
@@ -167,9 +150,6 @@ enum AgentPermissionScope {
 
     private static let systemFolders = ["/system/", "/library/", "/usr/", "/bin/", "/sbin/", "/private/", "/etc/", "/var/", "/applications/"]
 
-    /// A folder below the home folder's own level: not `/`, `~`, `/Users`,
-    /// a system folder, or a folder of keys, after `..` and symlinks are
-    /// resolved.
     static func safeFolder(_ path: String) -> String? {
         guard path.hasPrefix("/") else { return nil }
         let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
@@ -182,7 +162,6 @@ enum AgentPermissionScope {
         return resolved
     }
 
-    /// A short button label and the exact scope for its tooltip and the log.
     static func describe(_ suggestions: [[String: Any]]) -> (label: String, detail: String)? {
         guard let first = suggestions.first else { return nil }
         let details = suggestions.compactMap(detail)
@@ -234,12 +213,9 @@ enum AgentPermissionScope {
 /// knows which git, find, rm and SQL forms destroy work.
 enum AgentCommandRisk {
     static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "ksh", "tcsh", "csh"]
-    /// Programs that run code given to them.
     static let interpreters: Set<String> = shells.union([
         "python", "python3", "node", "ruby", "perl", "php", "osascript", "deno", "bun", "lua", "rscript", "swift", "irb",
     ])
-    /// Programs that start another program from their arguments. Ones not
-    /// read below are destructive outright, since what they run is unknown.
     private static let launchers: Set<String> = [
         "stdbuf", "arch", "xcrun", "setsid", "ionice", "taskpolicy", "busybox", "watch", "chroot", "unbuffer",
         "script", "sandbox-exec", "open", "launchctl", "nsenter", "flock", "parallel", "ssh",
@@ -250,15 +226,10 @@ enum AgentCommandRisk {
     ]
     private static let maxLength = 64_000
 
-    /// One segment of a command line, read the way a shell would: quotes
-    /// removed, leading assignments and wrappers (`env`, `timeout 10`, …)
-    /// stepped over. Nil when it can't be read, or for more than one
-    /// segment (`;`, `&&`, `|`).
     struct Command {
         /// Lowercased: the disk and the shell's lookup ignore case.
         let program: String
         let args: [String]
-        /// A wrapper or assignment stood in front of the program.
         let wrapped: Bool
 
         init?(_ text: String) {
@@ -280,7 +251,6 @@ enum AgentCommandRisk {
 
     private static func isDestructive(_ command: String, depth: Int) -> Bool {
         guard depth < 4, command.count <= maxLength else { return true }
-        // Code that runs before the command is known.
         for marker in ["$(", "`", "<(", ">("] where command.contains(marker) { return true }
         let parts = segments(command)
         guard parts.count <= 200 else { return true }
@@ -308,8 +278,6 @@ enum AgentCommandRisk {
         return parts.filter { !$0.allSatisfy(\.isWhitespace) }
     }
 
-    /// Words of a segment with quotes removed: `"rm" -rf` is still `rm`.
-    /// A quote that never closes makes the whole segment unreadable.
     private static func words(_ segment: String) -> [String]? {
         var words: [String] = []
         var current = ""
@@ -366,8 +334,6 @@ enum AgentCommandRisk {
                           valued: ["-s", "-k", "--signal", "--kill-after"], takesDuration: true),
     ]
 
-    /// A redirection word: `>`, `>>`, `2>`, `&>`, `<`, `<<<`, or one with its
-    /// target attached (`>out.txt`).
     private static func redirection(_ word: String) -> (operator: String, target: String?)? {
         let digits = word.drop { $0.isNumber || $0 == "&" }
         guard let first = digits.first, first == ">" || first == "<" else { return nil }
@@ -376,17 +342,12 @@ enum AgentCommandRisk {
         return (String(op), target.isEmpty ? nil : String(target))
     }
 
-    /// The program a segment runs, its arguments, and the files it writes
-    /// through redirections. Nil when the segment can't be read: an
-    /// unclosed quote, shell grammar, or a wrapper option this file doesn't
-    /// know.
     private static func read(_ segment: String) -> Command? {
         read(segment, writes: nil)
     }
 
     private static func read(_ segment: String, writes: UnsafeMutablePointer<[String]>?) -> Command? {
         guard var raw = words(segment) else { return nil }
-        // Redirections can sit anywhere, including before the program.
         var words: [String] = []
         var index = 0
         while index < raw.count {
@@ -470,8 +431,6 @@ enum AgentCommandRisk {
         return ("", args.count)
     }
 
-    /// A write that reaches past the project: an absolute or home path, or
-    /// one that climbs out with `..`. `/dev/null` and `/tmp` are fine.
     private static func writesOutside(_ target: String) -> Bool {
         if target == "<<" { return false }
         if target.hasPrefix("/dev/null") || target.hasPrefix("/dev/std") || target.hasPrefix("/tmp/") { return false }
@@ -523,7 +482,6 @@ enum AgentCommandRisk {
             return isDestructive(args.joined(separator: " "), depth: depth + 1)
         case "sudo", "doas", "su", "dd", "shred", "diskutil", "truncate", "srm", "mkfs", "kill", "killall", "pkill": return true
         case "curl", "wget":
-            // Downloads named by the command land wherever it says.
             let output: Set<String> = ["-o", "--output", "-O", "--output-document", "-P", "--directory-prefix"]
             return args.indices.contains { index in
                 let arg = args[index]
@@ -587,7 +545,6 @@ enum AgentCommandRisk {
         }
     }
 
-    /// SQL and key-value commands that throw data away, in any spacing or case.
     private static func sqlDestroys(_ segment: String) -> Bool {
         let text = segment.uppercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
         let phrases = ["DROP TABLE", "DROP DATABASE", "DROP SCHEMA", "DROP VIEW", "DROP INDEX", "DROP ROLE", "DROP USER",
@@ -596,10 +553,6 @@ enum AgentCommandRisk {
     }
 }
 
-/// Every answer Nano gives a permission card, one JSON line each, kept on
-/// this Mac only and readable by this account alone. Credentials are blanked
-/// before writing, and the file is started over once it passes 1 MB.
-/// Off with `agents.decisionLog` set to false.
 enum AgentDecisionLog {
     static let defaultsKey = "agents.decisionLog"
     static let maxBytes = 1_000_000
@@ -612,8 +565,6 @@ enum AgentDecisionLog {
     static func record(provider: String, tool: String, target: String, decision: String, scope: String?,
                        at date: Date = Date(), to url: URL = file, defaults: UserDefaults = .standard) {
         guard defaults.object(forKey: defaultsKey) as? Bool ?? true else { return }
-        // The test host shares this Mac's Application Support; its answers
-        // are not the user's.
         if url == file, NSClassFromString("XCTestCase") != nil { return }
         var entry: [String: Any] = [
             "at": ISO8601DateFormatter().string(from: date),
@@ -638,9 +589,6 @@ enum AgentDecisionLog {
         try? handle.write(contentsOf: line)
     }
 
-    /// Blanks what looks like a credential. Only the first 1,000 characters
-    /// are read: the log keeps 200, and a long input must not stall the
-    /// card's answer.
     static func redacted(_ text: String) -> String {
         var result = String(text.prefix(1_000))
         for pattern in redactions {
@@ -651,20 +599,14 @@ enum AgentDecisionLog {
         return result
     }
 
-    /// Each pattern keeps group 1 (the label) and blanks the rest of the match.
     private static let redactions: [NSRegularExpression] = [
-        // `https://user:pass@host`, `postgres://:pass@host`
         #"(://[^\s/:@"']*:)[^\s/@"']+(?=@)"#,
-        // Quoted values after a secret-sounding name, spaces included.
         #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|auth|cookie|credential)[\w-]{0,40}["']?\s*[:=]\s*)("[^"]*"|'[^']*')"#,
         #"(?i)((?:authorization|x-api-key|api-key|cookie)["']?\s*[:=]\s*["']?(?:bearer\s+|basic\s+|token\s+)?)[^"'\n]+"#,
         #"(?i)(bearer\s+)[^\s"']+"#,
         #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)[\w-]{0,40}["']?\s*[:=]\s*["']?)[^\s"',}]+"#,
-        // `--password x`, `--client-secret=x`, `--user user:pass`
         #"(?i)((?:^|\s)--?[\w-]{0,40}(?:token|password|passwd|secret|key|cookie|credential|user)[\w-]{0,20}[ =])("[^"]*"|'[^']*'|[^\s"']+)"#,
-        // `-u user:pass`, `-psecret`, `-b 'session=abc'`
         #"((?:^|\s)-[upb](?: +|(?=[^\s-])))("[^"]*"|'[^']*'|[^\s"']+)"#,
-        // Well-known token shapes, and JWTs.
         #"()(?:sk-[A-Za-z0-9_-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*|hooks\.slack\.com/services/[\w/]+)"#,
     ].map { try! NSRegularExpression(pattern: $0) }
 }

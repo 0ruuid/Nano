@@ -1258,8 +1258,6 @@ private struct IslandSettingsPane: View {
                     .settingsAnchor("island.reset")
 
             }
-            // Picking a value also points the preview at it, so the caption
-            // never describes a row that just went away.
             .onChange(of: settings.placement) { focus = .shape }
             .onChange(of: settings.islandGeometry.isMini) { focus = .size }
             .onChange(of: settings.appearance) { focus = .surface }
@@ -3542,12 +3540,9 @@ private struct CallWatcherDiagnosticsRow: View {
     }
 }
 
-/// Picks Nano's interface language. The bundle's strings are fixed at launch,
-/// so a change offers a restart instead of switching in place.
 private struct AppLanguageRow: View {
     @State private var choice = AppLanguage.current()
 
-    /// The language a launch with `choice` would resolve to.
     private var resolved: AppLanguage {
         if choice != .system { return choice }
         let global = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[AppLanguage.defaultsKey] as? [String]

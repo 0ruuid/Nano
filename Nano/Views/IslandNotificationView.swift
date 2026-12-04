@@ -2079,8 +2079,6 @@ private struct ScrollForTheRestHint: ViewModifier {
     }
 }
 
-/// Allows only after a held press, filling as it is held: a quick click or
-/// Return can't approve a command that destroys work.
 struct HoldToConfirmButton: View {
     let title: String
     let action: () -> Void

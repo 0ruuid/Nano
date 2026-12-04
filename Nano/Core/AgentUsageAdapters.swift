@@ -64,8 +64,6 @@ enum NanoUsageFormat {
         return String(localized: "\(minutes)m")
     }
 
-    /// `windowLabel` for display. The plain label is data that `span(of:)`
-    /// parses back, so it stays English and only this copy is translated.
     static func localizedWindowLabel(seconds: Int) -> String {
         guard seconds > 0 else { return String(localized: "Window") }
         if seconds < 172_800, seconds % 3_600 == 0 { return String(localized: "\(seconds / 3_600)h") }
@@ -75,7 +73,6 @@ enum NanoUsageFormat {
         return String(localized: "\(seconds)s")
     }
 
-    /// Provider labels that name a period or pool rather than a feature.
     static func localizedLabel(_ label: String) -> String {
         switch label {
         case "Window": String(localized: "Window")

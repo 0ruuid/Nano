@@ -799,8 +799,6 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// Compact age: "now", "4m", "2h", "3d". "now" is a marker callers swap
-    /// for their own wording, so only the counted forms are translated.
     static func age(since date: Date, now: Date = Date()) -> String {
         let seconds = Int(now.timeIntervalSince(date))
         if seconds < 45 { return "now" }
@@ -861,7 +859,6 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// A provider-authored completion marker. File modification time alone
     /// cannot distinguish a finished turn from a live one that is quiet.
     var finishedAt: Date?
-    /// The last turn ended on this error (`StopFailure`), not by finishing.
     var stopError: String?
     var contextWindow: Int?
     var contextUsed: Int?

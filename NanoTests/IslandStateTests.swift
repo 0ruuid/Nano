@@ -1815,8 +1815,6 @@ final class IslandStateTests: XCTestCase {
             }
         }
 
-        // A 404 from the release page is a failure, not "no releases": the
-        // pending update must survive it.
         let missingPage = await check { request in
             switch (request.httpMethod, request.url?.absoluteString) {
             case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
