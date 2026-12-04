@@ -1915,6 +1915,43 @@ final class IslandStateTests: XCTestCase {
     }
 
     @MainActor
+    func testWelcomeShowsOnceAfterAnUpdateAndNeverOnAFreshInstall() {
+        let suiteName = "NanoTests.welcome.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        let model = IslandViewModel(settings: settings)
+
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertNil(model.notificationCenter.current, "a fresh install is still onboarding")
+        XCTAssertEqual(settings.lastLaunchedVersion, "0.3.0")
+
+        settings.completeOnboarding()
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertNil(model.notificationCenter.current, "the same version says hello once")
+
+        model.welcomeIfUpdated(current: "0.3.1")
+        XCTAssertEqual(model.notificationCenter.current?.coalesceKey, IslandNotification.welcomeCoalesceKey)
+        model.dismissWelcome()
+
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertNil(model.notificationCenter.current, "going back a version says nothing")
+    }
+
+    @MainActor
+    func testWelcomeGreetsSomeoneUpdatingFromBeforeVersionsWereRecorded() {
+        let suiteName = "NanoTests.welcomeLegacy.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        settings.completeOnboarding()
+        let model = IslandViewModel(settings: settings)
+
+        model.welcomeIfUpdated(current: "0.3.0")
+        XCTAssertEqual(model.notificationCenter.current?.coalesceKey, IslandNotification.welcomeCoalesceKey)
+    }
+
+    @MainActor
     func testUpdateCardWaitsForSetup() {
         let suiteName = "NanoTests.updateCardSetup.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

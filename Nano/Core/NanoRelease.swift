@@ -32,6 +32,7 @@ enum NanoLinks {
     /// One-time tips. Optional; nothing in Nano is unlocked by them.
     static let tip = URL(string: "https://ko-fi.com/valenxi")!
     static let sourceCode = URL(string: "https://github.com/valenxi0/Nano")!
+    static let followOnX = URL(string: "https://x.com/valenxi")!
     /// Built from the same GitHub releases the update checker reads.
     static let changelog = URL(string: "https://trynano.app/changelog")!
     /// Opens .github/ISSUE_TEMPLATE/bit_request.yml.

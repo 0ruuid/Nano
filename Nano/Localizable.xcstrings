@@ -4035,6 +4035,16 @@
         }
       }
     },
+    "Bits are here. Turn on the ones you want in Settings › Bits.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bits geldi. İstediklerini Ayarlar › Bits'ten aç."
+          }
+        }
+      }
+    },
     "Blocked in System Settings › General › Login Items.": {
       "localizations": {
         "tr": {
@@ -5121,6 +5131,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Panoya kopyalanamadı"
+          }
+        }
+      }
+    },
+    "Close": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapat"
           }
         }
       }
@@ -7975,12 +7995,32 @@
         }
       }
     },
+    "Follow": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takip et"
+          }
+        }
+      }
+    },
     "Follow %@": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ hesabını takip et"
+          }
+        }
+      }
+    },
+    "Follow @valenxi on X": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "X'te @valenxi'yi takip et"
           }
         }
       }
@@ -17417,6 +17457,16 @@
         }
       }
     },
+    "Star": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yıldız ver"
+          }
+        }
+      }
+    },
     "Star Nano on GitHub": {
       "localizations": {
         "tr": {
@@ -17897,12 +17947,32 @@
         }
       }
     },
+    "Support": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Destekle"
+          }
+        }
+      }
+    },
     "Support & projects": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Destek ve projeler"
+          }
+        }
+      }
+    },
+    "Support Nano on Ko-fi": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ko-fi'de Nano'yu destekle"
           }
         }
       }
@@ -21223,6 +21293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Çevrimdışısın. Bağlantı gelince yeniden dene."
+          }
+        }
+      }
+    },
+    "You're on Nano %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano %@ yüklü"
           }
         }
       }

@@ -1019,6 +1019,27 @@ final class IslandViewModel: ObservableObject {
         routeNotification(.update(update))
     }
 
+    /// Says hello once on the first launch of a newer version. A fresh
+    /// install is still onboarding, so it only records the version.
+    func welcomeIfUpdated(current: String = NanoAppInfo.version) {
+        let previous = settings.lastLaunchedVersion
+        settings.lastLaunchedVersion = current
+        guard settings.onboardingCompleted, previous != current else { return }
+        // Nothing recorded the version before 0.3.0, so a finished onboarding
+        // with no record is an update from an older Nano.
+        if let previous, !NanoUpdateChecker.isVersion(current, newerThan: previous) { return }
+        routeNotification(.welcome(version: current))
+    }
+
+    func openFromWelcome(_ url: URL) {
+        NSWorkspace.shared.open(url)
+        notificationCenter.dismiss(coalesceKey: IslandNotification.welcomeCoalesceKey)
+    }
+
+    func dismissWelcome() {
+        notificationCenter.dismiss(coalesceKey: IslandNotification.welcomeCoalesceKey)
+    }
+
     func downloadUpdate() {
         updateChecker.download()
         dismissUpdateNotice()

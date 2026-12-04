@@ -141,6 +141,7 @@ final class NanoAppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] shows in self?.syncStatusItem(shows) }
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             viewModel.updateChecker.start()
+            viewModel.welcomeIfUpdated()
         }
 
         if settings.onboardingCompleted {

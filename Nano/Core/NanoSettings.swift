@@ -822,6 +822,12 @@ final class NanoSettings: ObservableObject {
         }
     }
 
+    /// The version that last launched. Nothing recorded it before 0.3.0.
+    var lastLaunchedVersion: String? {
+        get { defaults.string(forKey: "app.lastLaunchedVersion") }
+        set { defaults.set(newValue, forKey: "app.lastLaunchedVersion") }
+    }
+
     var announcedUpdateVersion: String? {
         get { defaults.string(forKey: "updates.announcedVersion") }
         set { defaults.set(newValue, forKey: "updates.announcedVersion") }

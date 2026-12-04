@@ -508,6 +508,8 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
         case usage(AgentUsageAlert)
         /// The startup disk under the user's free-space threshold.
         case lowStorage(StorageDisk)
+        /// Shown once after Nano updates itself to this version.
+        case welcome(version: String)
     }
 
     let id: UUID
@@ -554,7 +556,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
             return 30
         case .system:
             return 60
-        case .agentSetup, .usage, .lowStorage:
+        case .agentSetup, .usage, .lowStorage, .welcome:
             return 10 * 60
         case .update, .quillSuggestion:
             return nil
@@ -563,7 +565,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
 
     var ignoresSourceSettings: Bool {
         switch payload {
-        case .update, .quillSuggestion, .lowStorage: return true
+        case .update, .quillSuggestion, .lowStorage, .welcome: return true
         default: return false
         }
     }
@@ -609,7 +611,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
     var fitsMiniIsland: Bool {
         switch payload {
         case .level, .battery, .bluetooth, .timer: true
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage: false
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome: false
         }
     }
 
@@ -641,6 +643,8 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
             return CGSize(width: 560, height: UpdateCardLayout.height(for: update))
         case .quillSuggestion, .lowStorage:
             return CGSize(width: 560, height: 116)
+        case .welcome:
+            return CGSize(width: 560, height: 122)
         }
     }
 
@@ -658,7 +662,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
     /// Left-aligned cards read across the housing, so they sit under it.
     var dropsBelowNotch: Bool {
         switch payload {
-        case .system, .update, .quillSuggestion: true
+        case .system, .update, .quillSuggestion, .welcome: true
         default: false
         }
     }
@@ -878,6 +882,22 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
     }
 
     static let lowStorageCoalesceKey = "low-storage"
+
+    static func welcome(version: String) -> Self {
+        IslandNotification(
+            id: UUID(),
+            source: .system,
+            title: String(localized: "You're on Nano \(version)"),
+            subtitle: nil,
+            symbol: "sparkles",
+            duration: 12,
+            coalesceKey: welcomeCoalesceKey,
+            payload: .welcome(version: version),
+            createdAt: Date()
+        )
+    }
+
+    static let welcomeCoalesceKey = "nano-welcome"
 
     static func agentSetup(provider: AgentProviderID) -> Self {
         IslandNotification(

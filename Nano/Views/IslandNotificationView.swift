@@ -38,6 +38,19 @@ struct IslandNotificationView: View {
                     .padding(.top, notification.dropsBelowNotch ? viewModel.notchContentClearance : 0)
                     .opacity(revealed ? 1 : 0)
                     .animation(notificationRevealAnimation, value: revealed)
+            } else if case let .welcome(version) = notification.payload {
+                WelcomeCard(version: version, viewModel: viewModel)
+                    .padding(.top, notification.dropsBelowNotch ? viewModel.notchContentClearance : 0)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(notificationRevealAnimation, value: revealed)
+                    // Reaching for a link must not race the timer.
+                    .onHover { inside in
+                        if inside {
+                            viewModel.notificationCenter.holdCurrent()
+                        } else {
+                            viewModel.notificationCenter.releaseCurrent()
+                        }
+                    }
             } else if case let .lowStorage(disk) = notification.payload {
                 LowStorageCard(disk: disk, viewModel: viewModel)
                     .opacity(revealed ? 1 : 0)
@@ -205,7 +218,7 @@ struct IslandNotificationView: View {
         case let .bluetooth(category, _):
             Image(systemName: category.symbol)
                 .font(.system(size: 12, weight: .semibold))
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         }
     }
@@ -232,7 +245,7 @@ struct IslandNotificationView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(connected ? Color.green : Color.white.opacity(0.5))
             }
-        case .timer, .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
+        case .timer, .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         }
     }
@@ -289,7 +302,7 @@ struct IslandNotificationView: View {
                     Text(notification.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                 }
             }
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         }
     }
@@ -319,7 +332,7 @@ struct IslandNotificationView: View {
                     .symbolRenderingMode(.hierarchical)
             }
             .foregroundStyle(notification.tint)
-        case .agent, .system, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
+        case .agent, .system, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage, .welcome:
             EmptyView()
         default:
             if let subtitle = notification.subtitle, !subtitle.isEmpty {
@@ -1802,6 +1815,86 @@ private struct UpdateNoticeCard: View {
         .help("Remind me later")
         .accessibilityLabel("Remind me later")
         .padding(10)
+    }
+}
+
+/// Shown once after an update: what this release brings, and where to
+/// star, follow or support Nano.
+private struct WelcomeCard: View {
+    let version: String
+    @ObservedObject var viewModel: IslandViewModel
+
+    /// Rewrite for each release: the one thing to try first.
+    private let headline: LocalizedStringKey = "Bits are here. Turn on the ones you want in Settings › Bits."
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                AppIconTile()
+                    .frame(width: 38, height: 38)
+                    .padding(.top, 2)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("You're on Nano \(version)")
+                        .font(.system(size: 15, weight: .semibold))
+                        .tracking(-0.2)
+                    Text(headline)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 24)
+            }
+            HStack(spacing: 6) {
+                link("Star", symbol: "star.fill", tint: .yellow, url: NanoLinks.sourceCode, help: "Star Nano on GitHub")
+                link("Follow", symbol: nil, tint: .white, url: NanoLinks.followOnX, help: "Follow @valenxi on X")
+                link("Support", symbol: "cup.and.saucer.fill", tint: Color(red: 1, green: 0.62, blue: 0.4), url: NanoLinks.tip, help: "Support Nano on Ko-fi")
+                Spacer(minLength: 0)
+                Button { viewModel.openFromWelcome(NanoLinks.changelog) } label: {
+                    HStack(spacing: 4) {
+                        Text("What's new")
+                        Image(systemName: "arrow.right").font(.system(size: 10, weight: .semibold))
+                    }
+                }
+                .buttonStyle(.nano(.ghost))
+            }
+            .frame(height: 28)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 16)
+        .overlay(alignment: .topTrailing) {
+            Button { viewModel.dismissWelcome() } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.nanoPress)
+            .keyboardShortcut(.cancelAction)
+            .help("Close")
+            .accessibilityLabel("Close")
+            .padding(10)
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func link(_ title: LocalizedStringKey, symbol: String?, tint: Color, url: URL, help: LocalizedStringKey) -> some View {
+        Button { viewModel.openFromWelcome(url) } label: {
+            HStack(spacing: 5) {
+                // X's mark has no SF Symbol; the math letter stands in for it.
+                Group {
+                    if let symbol { Image(systemName: symbol) } else { Text(verbatim: "𝕏") }
+                }
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(tint)
+                Text(title)
+            }
+        }
+        .buttonStyle(.nano(.quiet))
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 
