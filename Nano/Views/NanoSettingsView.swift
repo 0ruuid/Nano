@@ -971,6 +971,10 @@ private struct GeneralSettingsPane: View {
 
             NanoSetupChecklistCard(settings: settings, viewModel: viewModel, open: open)
 
+            SettingsSection("Language") {
+                AppLanguageRow()
+            }
+
             SettingsSection("Opening") {
                 LoginItemRow(loginItem: viewModel.loginItem)
                     .settingsAnchor("open.login")
@@ -3489,5 +3493,42 @@ private struct CallWatcherDiagnosticsRow: View {
                     .foregroundStyle(.tertiary)
             }
         }
+    }
+}
+
+/// Picks Nano's interface language. The bundle's strings are fixed at launch,
+/// so a change offers a restart instead of switching in place.
+private struct AppLanguageRow: View {
+    @State private var choice = AppLanguage.current()
+
+    /// The language a launch with `choice` would resolve to.
+    private var resolved: AppLanguage {
+        if choice != .system { return choice }
+        let global = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?[AppLanguage.defaultsKey] as? [String]
+        let match = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: global ?? []).first
+        return AppLanguage.choice(for: match ?? "en")
+    }
+
+    private var needsRelaunch: Bool { resolved != AppLanguage.running }
+
+    var body: some View {
+        SettingsRow(
+            "Interface language",
+            subtitle: needsRelaunch
+                ? LocalizedStringResource("Restart Nano to switch the language.")
+                : LocalizedStringResource("System follows the macOS language.")
+        ) {
+            HStack(spacing: 8) {
+                if needsRelaunch {
+                    Button("Restart Nano") { AppLanguage.relaunch() }
+                }
+                Picker("Interface language", selection: $choice) {
+                    ForEach(AppLanguage.allCases) { Text(verbatim: $0.title).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+        }
+        .onChange(of: choice) { _, newValue in newValue.store() }
     }
 }
