@@ -437,14 +437,14 @@ struct StorageSettingsPane: View {
         if viewModel.storageSkillInstalling {
             SettingsRow("Skill", subtitle: "Downloading Storage Rescue…")
         } else if StorageRescueSkill.isInstalled(for: agent) {
-            SettingsRow("Skill", subtitle: "Installed in " + (folder.path as NSString).abbreviatingWithTildeInPath) {
+            SettingsRow("Skill", subtitle: "Installed in \((folder.path as NSString).abbreviatingWithTildeInPath)") {
                 Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }
                     .controlSize(.small)
             }
         } else {
             SettingsRow(
-                "Skill",
-                subtitle: viewModel.storageSkillError ?? "Installed when you turn Storage on.",
+                verbatim: String(localized: "Skill"),
+                subtitle: viewModel.storageSkillError ?? String(localized: "Installed when you turn Storage on."),
                 subtitleIsWarning: viewModel.storageSkillError != nil
             ) {
                 if settings.isEnabled(.storage) {

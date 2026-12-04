@@ -477,13 +477,13 @@ final class NanoUpdateChecker: ObservableObject {
             if code == 403 || code == 429 {
                 let fallback = await fetchLatestFromWeb(from: fallbackURL, cached: cached, session: session)
                 if case .success = fallback { return fallback }
-                return .failure("GitHub rate-limited update checks")
+                return .failure(String(localized: "GitHub rate-limited update checks"))
             }
-            guard code == 200 else { return .failure("The update server answered \(code)") }
+            guard code == 200 else { return .failure(String(localized: "The update server answered \(code)")) }
             let feed = try JSONDecoder().decode(Feed.self, from: data)
             let download = feed.dmg?.browserDownloadURL ?? feed.htmlURL
             guard isSecure(download), isSecure(feed.htmlURL) else {
-                return .failure("The update information couldn't be read")
+                return .failure(String(localized: "The update information couldn't be read"))
             }
             let notes = feed.body?.trimmingCharacters(in: .whitespacesAndNewlines)
             return .success(NanoUpdate(
@@ -494,9 +494,9 @@ final class NanoUpdateChecker: ObservableObject {
                 downloadSize: feed.dmg?.size
             ))
         } catch is DecodingError {
-            return .failure("The update information couldn't be read")
+            return .failure(String(localized: "The update information couldn't be read"))
         } catch {
-            return .failure("Couldn't reach GitHub")
+            return .failure(String(localized: "Couldn't reach GitHub"))
         }
     }
 
@@ -509,12 +509,12 @@ final class NanoUpdateChecker: ObservableObject {
         do {
             let (_, response) = try await session.data(for: request)
             let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            guard code == 200 else { return .failure("The update server answered \(code)") }
+            guard code == 200 else { return .failure(String(localized: "The update server answered \(code)")) }
             switch parseWebReleaseRedirect(finalURL: response.url) {
             case .noReleases:
                 return .success(nil)
             case .invalid:
-                return .failure("The update information couldn't be read")
+                return .failure(String(localized: "The update information couldn't be read"))
             case let .release(tag, pageURL):
                 let version = normalizedVersion(fromTag: tag)
                 let candidateDMG = NanoLinks.sourceCode
@@ -534,7 +534,7 @@ final class NanoUpdateChecker: ObservableObject {
                 )))
             }
         } catch {
-            return .failure("Couldn't reach GitHub")
+            return .failure(String(localized: "Couldn't reach GitHub"))
         }
     }
 

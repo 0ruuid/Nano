@@ -23,20 +23,20 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .general: "General"
-        case .island: "Island"
-        case .dashboard: "Dashboard"
-        case .notifications: "Notifications"
+        case .general: String(localized: "General")
+        case .island: String(localized: "Island")
+        case .dashboard: String(localized: "Dashboard")
+        case .notifications: String(localized: "Notifications")
         case .bits: "Bits"
-        case .agents: "Agents"
+        case .agents: String(localized: "Agents")
         case .voiceDictation: "Quill"
         case .cue: "Cue"
         case .mixer: "Mixer"
         case .snap: "Snap"
         case .storage: "Storage"
-        case .permissions: "Permissions"
-        case .privacy: "Nano & Privacy"
-        case .support: "Support & projects"
+        case .permissions: String(localized: "Permissions")
+        case .privacy: String(localized: "Nano & Privacy")
+        case .support: String(localized: "Support & projects")
         }
     }
 
@@ -508,7 +508,7 @@ struct NanoSettingsView: View {
                     .padding(.horizontal, 6)
                     .frame(height: 17)
                     .background(Color.orange, in: Capsule())
-                    .help("\(missing) permission\(missing == 1 ? "" : "s") not granted")
+                    .help(missing == 1 ? String(localized: "1 permission not granted") : String(localized: "\(missing) permissions not granted"))
             }
         }
         // White on dark glass; white would vanish on light glass, so foreground there.
@@ -534,7 +534,7 @@ struct NanoSettingsView: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.title)
-        .accessibilityValue(missing > 0 ? "\(missing) not granted" : "")
+        .accessibilityValue(missing > 0 ? String(localized: "\(missing) not granted") : "")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { select(item) }
     }
@@ -959,8 +959,10 @@ private struct GeneralSettingsPane: View {
         ) {
             if !permissions.missing.isEmpty {
                 SettingsBanner(
-                    title: "\(permissions.missing.count) permission\(permissions.missing.count == 1 ? "" : "s") not granted",
-                    detail: permissions.blockedSummary,
+                    title: permissions.missing.count == 1
+                        ? LocalizedStringResource("1 permission not granted")
+                        : LocalizedStringResource("\(permissions.missing.count) permissions not granted"),
+                    detail: "\(permissions.blockedSummary)",
                     action: "Review"
                 ) { open(.permissions) }
             }
@@ -975,8 +977,8 @@ private struct GeneralSettingsPane: View {
                 SettingsToggleRow(
                     "Require a click to open",
                     subtitle: settings.clickToOpen
-                        ? "The dashboard stays closed until you click the island."
-                        : "Hovering opens the island. A click keeps it open.",
+                        ? LocalizedStringResource("The dashboard stays closed until you click the island.")
+                        : LocalizedStringResource("Hovering opens the island. A click keeps it open."),
                     isOn: $settings.clickToOpen
                 )
                 .settingsAnchor("open.click")
@@ -1056,9 +1058,9 @@ private struct GeneralStageArt: View {
         let blocker = on ? requiredPermission(module).flatMap { permissions.missing.contains($0) ? $0 : nil } : nil
         // A Mac with no camera has nothing to preview. The chip can only turn it off.
         let noCamera = module == .camera && permissions.state(for: .camera) == .unavailable
-        let help = noCamera ? "No camera is connected to this Mac."
-            : blocker.map { "\(module.title) needs \($0.title) access" }
-            ?? "\(module.title): \(on ? "on" : "off"). Click to switch."
+        let help = noCamera ? String(localized: "No camera is connected to this Mac.")
+            : blocker.map { String(localized: "\(module.title) needs \($0.title) access") }
+            ?? (on ? String(localized: "\(module.title): on. Click to switch.") : String(localized: "\(module.title): off. Click to switch."))
         return SettingsStageChip(
             title: module.title,
             symbol: module.symbol,
@@ -1068,7 +1070,7 @@ private struct GeneralStageArt: View {
         ) { toggle(module) }
         .disabled(noCamera && !on)
         .accessibilityLabel(module.title)
-        .accessibilityValue(on ? (blocker == nil ? "On" : "On, needs \(blocker!.title) access") : "Off")
+        .accessibilityValue(on ? (blocker == nil ? String(localized: "On") : String(localized: "On, needs \(blocker!.title) access")) : String(localized: "Off"))
         .accessibilityAddTraits(.isToggle)
     }
 
@@ -1178,7 +1180,7 @@ private struct IslandSettingsPane: View {
 
                                 if settings.placement == .floating {
                                     pointSliderRow(
-                                        "Distance from top",
+                                        String(localized: "Distance from top"),
                                         value: $settings.islandGeometry.floatingTopOffset,
                                         range: IslandGeometry.floatingTopOffsetRange,
                                         focus: .topOffset
@@ -1207,25 +1209,25 @@ private struct IslandSettingsPane: View {
                         if let target, Self.advancedAnchors.contains(target) { showsAdvanced = true }
                     }
 
-                    SettingsSection(settings.appearance.title) {
-                        colorRow("Surface color", value: $settings.surfaceColor, focus: .surfaceColor)
+                    SettingsSection(verbatim: settings.appearance.title) {
+                        colorRow(String(localized: "Surface color"), value: $settings.surfaceColor, focus: .surfaceColor)
                             .settingsAnchor("island.surfaceColor")
                         if settings.appearance != .solidBlack {
                             colorRow(
-                                settings.appearance == .hybrid ? "Lower gradient tint" : "Glass tint",
+                                settings.appearance == .hybrid ? String(localized: "Lower gradient tint") : String(localized: "Glass tint"),
                                 value: $settings.glassTintColor,
                                 focus: .tint
                             )
                             .settingsAnchor("island.tint")
                         }
-                        sliderRow("Surface opacity", value: $settings.blackOpacity, range: 0.55...1, focus: .opacity)
+                        sliderRow(String(localized: "Surface opacity"), value: $settings.blackOpacity, range: 0.55...1, focus: .opacity)
                             .settingsAnchor("island.opacity")
                         if settings.appearance != .solidBlack {
-                            sliderRow("Glass intensity", value: $settings.blurIntensity, range: 0...1, focus: .glass)
+                            sliderRow(String(localized: "Glass intensity"), value: $settings.blurIntensity, range: 0...1, focus: .glass)
                                 .settingsAnchor("island.glass")
                         }
                         if settings.appearance == .hybrid {
-                            sliderRow("Gradient midpoint", value: $settings.gradientMidpoint, range: 0.25...0.8, focus: .midpoint)
+                            sliderRow(String(localized: "Gradient midpoint"), value: $settings.gradientMidpoint, range: 0.25...0.8, focus: .midpoint)
                                 .settingsAnchor("island.midpoint")
                         }
                     }
@@ -1242,7 +1244,7 @@ private struct IslandSettingsPane: View {
     }
 
     private func colorRow(_ title: String, value: Binding<NanoColorValue>, focus target: IslandPreviewFocus) -> some View {
-        SettingsRow(title) {
+        SettingsRow(verbatim: title) {
             ColorPicker(title, selection: Binding(
                 get: { value.wrappedValue.color },
                 set: { value.wrappedValue = NanoColorValue(color: $0) }
@@ -1258,7 +1260,7 @@ private struct IslandSettingsPane: View {
         range: ClosedRange<Double>,
         focus target: IslandPreviewFocus
     ) -> some View {
-        SettingsRow(title) {
+        SettingsRow(verbatim: title) {
             Slider(value: value, in: range) { editing in
                 if editing { focus = target }
             }
@@ -1281,7 +1283,7 @@ private struct IslandSettingsPane: View {
         range: ClosedRange<CGFloat>,
         focus target: IslandPreviewFocus
     ) -> some View {
-        SettingsRow(title) {
+        SettingsRow(verbatim: title) {
             Slider(value: value, in: range, step: 1) { editing in
                 if editing { focus = target }
             }
@@ -1312,31 +1314,31 @@ private enum IslandPreviewFocus {
 
     var title: String {
         switch self {
-        case .shape: "Shape"
-        case .surface: "Surface"
-        case .surfaceColor: "Surface color"
-        case .tint: "Tint"
-        case .opacity: "Surface opacity"
-        case .glass: "Glass intensity"
-        case .midpoint: "Gradient midpoint"
-        case .size: "Size"
-        case .width: "Width"
-        case .topOffset: "Distance from top"
+        case .shape: String(localized: "Shape")
+        case .surface: String(localized: "Surface")
+        case .surfaceColor: String(localized: "Surface color")
+        case .tint: String(localized: "Tint")
+        case .opacity: String(localized: "Surface opacity")
+        case .glass: String(localized: "Glass intensity")
+        case .midpoint: String(localized: "Gradient midpoint")
+        case .size: String(localized: "Size")
+        case .width: String(localized: "Width")
+        case .topOffset: String(localized: "Distance from top")
         }
     }
 
     var detail: String {
         switch self {
-        case .shape: "Notch hangs from the top edge. Floating sits just below it."
-        case .surface: "Solid Black hides the wallpaper. Glass lets it through. Hybrid is black on top, glass at the bottom."
-        case .surfaceColor: "The island's base color. Black matches the notch."
-        case .tint: "Colors the glass, and the lower edge of Hybrid."
-        case .opacity: "Lower lets more of the wallpaper through."
-        case .glass: "How strongly the glass blurs what's behind it."
-        case .midpoint: "Where Hybrid's black gives way to glass."
-        case .size: "Mini keeps the icons and drops the words. Volume and brightness play inside it."
-        case .width: "How much room the closed island gives its icons. It never gets too narrow for them."
-        case .topOffset: "Nudges a floating island a few points up or down."
+        case .shape: String(localized: "Notch hangs from the top edge. Floating sits just below it.")
+        case .surface: String(localized: "Solid Black hides the wallpaper. Glass lets it through. Hybrid is black on top, glass at the bottom.")
+        case .surfaceColor: String(localized: "The island's base color. Black matches the notch.")
+        case .tint: String(localized: "Colors the glass, and the lower edge of Hybrid.")
+        case .opacity: String(localized: "Lower lets more of the wallpaper through.")
+        case .glass: String(localized: "How strongly the glass blurs what's behind it.")
+        case .midpoint: String(localized: "Where Hybrid's black gives way to glass.")
+        case .size: String(localized: "Mini keeps the icons and drops the words. Volume and brightness play inside it.")
+        case .width: String(localized: "How much room the closed island gives its icons. It never gets too narrow for them.")
+        case .topOffset: String(localized: "Nudges a floating island a few points up or down.")
         }
     }
 }
@@ -1559,7 +1561,7 @@ private struct DashboardSettingsPane: View {
                     } message: {
                         Text("Your current layout is replaced. Buttons under the island stay as they are.")
                     }
-                Button(viewModel.phase == .pinnedDashboard ? "Close Dashboard" : "Open Dashboard") {
+                Button(viewModel.phase == .pinnedDashboard ? String(localized: "Close Dashboard") : String(localized: "Open Dashboard")) {
                     viewModel.togglePinnedDashboard()
                 }
                 .buttonStyle(.nano(.primary))
@@ -1625,9 +1627,11 @@ private struct ChromeButtonsEditor: View {
         let on = settings.isEnabled(module)
         let isBit = [NanoModuleID.cue, .mixer, .storage].contains(module)
         return SettingsRow(
-            module.title,
+            verbatim: module.title,
             symbol: module.symbol,
-            subtitle: on ? module.featureDescription : "Off in \(isBit ? "Bits" : "General"), so it's hidden for now.",
+            subtitle: on ? module.featureDescription
+                : isBit ? String(localized: "Off in Bits, so it's hidden for now.")
+                : String(localized: "Off in General, so it's hidden for now."),
             leading: AnyView(handle(locked: false))
         ) {
             Button {
@@ -1829,9 +1833,9 @@ private struct NotificationSettingsPane: View {
                 ForEach(sources, id: \.self) { source in
                     let needsAccess = source == .system && permissions.missing.contains(.fullDisk)
                     SettingsRow(
-                        source.title,
+                        verbatim: source.title,
                         symbol: source.symbol,
-                        subtitle: needsAccess ? "Needs Full Disk Access" : summary(source),
+                        subtitle: needsAccess ? String(localized: "Needs Full Disk Access") : summary(source),
                         subtitleIsWarning: needsAccess
                     ) {
                         previewButton(source)
@@ -1882,13 +1886,13 @@ private struct NotificationSettingsPane: View {
 
     private func summary(_ source: IslandNotificationSource) -> String {
         switch source {
-        case .volume: "When the volume keys change"
-        case .brightness: "When the brightness keys change"
-        case .bluetooth: "AirPods, mice, and keyboards connecting"
-        case .battery: "When a laptop starts charging"
-        case .timer: "When a timer finishes"
-        case .agent: "Finished, needs approval, or has a question"
-        case .system: "iMessage, calls, Mail, and every other app"
+        case .volume: String(localized: "When the volume keys change")
+        case .brightness: String(localized: "When the brightness keys change")
+        case .bluetooth: String(localized: "AirPods, mice, and keyboards connecting")
+        case .battery: String(localized: "When a laptop starts charging")
+        case .timer: String(localized: "When a timer finishes")
+        case .agent: String(localized: "Finished, needs approval, or has a question")
+        case .system: String(localized: "iMessage, calls, Mail, and every other app")
         }
     }
 
@@ -1901,7 +1905,7 @@ private struct NotificationSettingsPane: View {
             NotificationPreviewPill(source: source, isOn: settings.isNotificationEnabled(source))
         }
         .buttonStyle(.plain)
-        .help(hasVariants(source) ? "Show on the island. Right-click for more." : "Show on the island")
+        .help(hasVariants(source) ? String(localized: "Show on the island. Right-click for more.") : String(localized: "Show on the island"))
         .contextMenu { variants(source) }
         .accessibilityLabel("Preview \(source.title)")
     }
@@ -2036,8 +2040,8 @@ private struct NotificationStageCard: View {
 
 /// "‹ Notifications" above a drilled page's own title.
 private struct NotificationDrillPage<Trailing: View, Content: View>: View {
-    let title: String
-    let subtitle: String
+    let title: LocalizedStringResource
+    let subtitle: LocalizedStringResource
     let back: () -> Void
     @ViewBuilder let trailing: Trailing
     @ViewBuilder let content: Content
@@ -2093,7 +2097,7 @@ private struct MediaKeySettingsPage: View {
 
             SettingsSection("Keys") {
                 SettingsRow(
-                    "Replace the macOS HUD",
+                    verbatim: String(localized: "Replace the macOS HUD"),
                     subtitle: replaceDetail,
                     subtitleIsWarning: interceptor.status == .needsAccessibility || interceptor.status == .failed
                 ) {
@@ -2137,9 +2141,11 @@ private struct MediaKeySettingsPage: View {
 
     private func eventToggle(_ source: IslandNotificationSource) -> some View {
         SettingsToggleRow(
-            source.title,
+            verbatim: source.title,
             symbol: source.symbol,
-            subtitle: source == .volume ? "Show the island when the volume keys change." : "Show the island when the brightness keys change.",
+            subtitle: source == .volume
+                ? String(localized: "Show the island when the volume keys change.")
+                : String(localized: "Show the island when the brightness keys change."),
             isOn: Binding(
                 get: { settings.isNotificationEnabled(source) },
                 set: { settings.setNotificationEnabled($0, for: source) }
@@ -2156,11 +2162,11 @@ private struct MediaKeySettingsPage: View {
     private var replaceDetail: String {
         switch interceptor.status {
         case .needsAccessibility:
-            "Needs Accessibility. Nano takes over the keys only after it is allowed to control your Mac."
+            String(localized: "Needs Accessibility. Nano takes over the keys only after it is allowed to control your Mac.")
         case .failed:
-            "The key intercept could not start. Try turning it off and on."
+            String(localized: "The key intercept could not start. Try turning it off and on.")
         default:
-            "Volume and brightness keys go to Nano first. Sliders in Control Center still show the Apple HUD."
+            String(localized: "Volume and brightness keys go to Nano first. Sliders in Control Center still show the Apple HUD.")
         }
     }
 }
@@ -2201,7 +2207,7 @@ private struct SystemNotificationSettingsPage: View {
         } content: {
             SettingsSection {
                 SettingsRow(
-                    accessTitle,
+                    verbatim: accessTitle,
                     symbol: accessSymbol,
                     subtitle: accessDetail,
                     subtitleIsWarning: store.access == .needsFullDiskAccess || store.access == .unavailable
@@ -2254,7 +2260,7 @@ private struct SystemNotificationSettingsPage: View {
                 .settingsAnchor("notif.system.banners")
                 if settings.systemNotificationsHideNativeBanner {
                     if let status = suppressor.setupStatus {
-                        SettingsRow(status)
+                        SettingsRow(verbatim: status)
                     }
                     ForEach(suppressor.issues) { issue in
                         SettingsRow(
@@ -2301,7 +2307,7 @@ private struct SystemNotificationSettingsPage: View {
                 .settingsAnchor("notif.system.reply")
                 SettingsRow(
                     "Sender photos",
-                    subtitle: contactsDetail,
+                    subtitle: "\(contactsDetail)",
                     subtitleIsWarning: settings.systemNotificationsContactPhotos && contacts.authorization != .authorized
                         && contacts.authorization != .notDetermined
                 ) {
@@ -2408,31 +2414,31 @@ private struct SystemNotificationSettingsPage: View {
 
     private var contactsDetail: String {
         switch contacts.authorization {
-        case .authorized: "Show the sender's contact photo on iMessage cards."
-        case .notDetermined: "Show the sender's contact photo on iMessage cards. Asks for Contacts access."
-        default: "Contacts access is off for Nano. Allow it in System Settings to show sender photos."
+        case .authorized: String(localized: "Show the sender's contact photo on iMessage cards.")
+        case .notDetermined: String(localized: "Show the sender's contact photo on iMessage cards. Asks for Contacts access.")
+        default: String(localized: "Contacts access is off for Nano. Allow it in System Settings to show sender photos.")
         }
     }
 
     private var accessTitle: String {
         switch store.access {
-        case .ready: "Capturing macOS notifications"
-        case .needsFullDiskAccess: "Needs Full Disk Access"
-        case .unavailable: "Notification store unavailable"
-        case .idle: "Not running"
+        case .ready: String(localized: "Capturing macOS notifications")
+        case .needsFullDiskAccess: String(localized: "Needs Full Disk Access")
+        case .unavailable: String(localized: "Notification store unavailable")
+        case .idle: String(localized: "Not running")
         }
     }
 
     private var accessDetail: String {
         switch store.access {
         case .ready:
-            "New notifications from any app appear in the island as they arrive."
+            String(localized: "New notifications from any app appear in the island as they arrive.")
         case .needsFullDiskAccess:
-            "Add Nano under System Settings → Privacy & Security → Full Disk Access. If Nano is already listed, turn it off and on again, then relaunch Nano."
+            String(localized: "Add Nano under System Settings → Privacy & Security → Full Disk Access. If Nano is already listed, turn it off and on again, then relaunch Nano.")
         case .unavailable:
-            "macOS did not expose a readable notification store. Nano keeps retrying."
+            String(localized: "macOS did not expose a readable notification store. Nano keeps retrying.")
         case .idle:
-            "Turn on macOS notifications above to start."
+            String(localized: "Turn on macOS notifications above to start.")
         }
     }
 
@@ -2456,7 +2462,7 @@ private struct SystemNotificationSettingsPage: View {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.prompt = "Mute"
+        panel.prompt = String(localized: "Mute")
         guard panel.runModal() == .OK else { return }
         for url in panel.urls {
             guard let bundleID = Bundle(url: url)?.bundleIdentifier else { continue }
@@ -2561,8 +2567,10 @@ private struct AgentSettingsPane: View {
                 SettingsRow(
                     "Live hooks",
                     subtitle: installedHookCount == 0
-                        ? "Not installed. Sessions are still found without them."
-                        : "Installed in \(installedHookCount) config file\(installedHookCount == 1 ? "" : "s")"
+                        ? LocalizedStringResource("Not installed. Sessions are still found without them.")
+                        : installedHookCount == 1
+                            ? LocalizedStringResource("Installed in 1 config file")
+                            : LocalizedStringResource("Installed in \(installedHookCount) config files")
                 ) {
                     Button("Manage…") { showsHooks = true }
                         .controlSize(.small)
@@ -2580,8 +2588,8 @@ private struct AgentSettingsPane: View {
                 SettingsToggleRow(
                     "Open sessions in cmux",
                     subtitle: CmuxSessionJump.isInstalled
-                        ? "Jumps to the exact cmux tab running the session. In cmux, set Settings › Automation › Socket Control to Automation so Nano can reach it."
-                        : "cmux isn't installed.",
+                        ? LocalizedStringResource("Jumps to the exact cmux tab running the session. In cmux, set Settings › Automation › Socket Control to Automation so Nano can reach it.")
+                        : LocalizedStringResource("cmux isn't installed."),
                     isOn: $settings.opensSessionsInCmux
                 )
                 .disabled(!CmuxSessionJump.isInstalled)
@@ -2658,7 +2666,7 @@ private struct AgentSettingsPane: View {
                 ),
                 isEnabled: provider.supportsUsage
             )
-            .help(provider.supportsUsage ? "Read remaining quota from \(provider.title)" : provider.usageUnavailableHelp)
+            .help(provider.supportsUsage ? String(localized: "Read remaining quota from \(provider.title)") : provider.usageUnavailableHelp)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -2745,7 +2753,7 @@ struct AgentHookReviewSheet: View {
                     Button("Remove All…", role: .destructive) { confirmsRemoval = true }
                 }
                 Spacer()
-                Button(selected.isEmpty ? "Done" : "Not Now", action: done)
+                Button(selected.isEmpty ? String(localized: "Done") : String(localized: "Not Now"), action: done)
                     .keyboardShortcut(.cancelAction)
                 Button(connectTitle) {
                     bridge.installHooks(for: selected)
@@ -2769,7 +2777,9 @@ struct AgentHookReviewSheet: View {
             selected = Set(providers.filter { settings.isAgentProviderEnabled($0) && !isConnected($0) })
         }
         .confirmationDialog(
-            "Remove Nano's hooks from \(installed.count) file\(installed.count == 1 ? "" : "s")?",
+            installed.count == 1
+                ? String(localized: "Remove Nano's hooks from 1 file?")
+                : String(localized: "Remove Nano's hooks from \(installed.count) files?"),
             isPresented: $confirmsRemoval,
             titleVisibility: .visible
         ) {
@@ -2792,12 +2802,12 @@ struct AgentHookReviewSheet: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Nano removes only its own hook for \(removing?.title ?? "this agent"). A running session may need restarting. It's still found without the hook.")
+            Text("Nano removes only its own hook for \(removing?.title ?? String(localized: "this agent")). A running session may need restarting. It's still found without the hook.")
         }
     }
 
     private var connectTitle: String {
-        selected.count == 1 ? "Connect 1 Agent" : "Connect \(selected.count) Agents"
+        selected.count == 1 ? String(localized: "Connect 1 Agent") : String(localized: "Connect \(selected.count) Agents")
     }
 
     private func row(_ provider: AgentProviderID) -> some View {
@@ -2840,8 +2850,8 @@ struct AgentHookReviewSheet: View {
                 }
                 Label(
                     Self.ownedFiles.contains(provider)
-                        ? "A new file that belongs to Nano"
-                        : "Adds Nano's hooks next to yours. Backup: .nano-bak",
+                        ? String(localized: "A new file that belongs to Nano")
+                        : String(localized: "Adds Nano's hooks next to yours. Backup: .nano-bak"),
                     systemImage: Self.ownedFiles.contains(provider) ? "doc.badge.plus" : "plus.circle"
                 )
                 .font(.system(size: 11))
@@ -2888,7 +2898,7 @@ struct SupportSettingsPane: View {
             ),
             glow: SettingsStageGlow.support
         ) {
-            SettingsSection("More apps I make", trailing: NanoSettingsView.creatorHandle) {
+            SettingsSection(verbatim: String(localized: "More apps I make"), trailing: NanoSettingsView.creatorHandle) {
                 HStack(alignment: .top, spacing: 12) {
                     ProjectCard(
                         title: "Quill for Windows",
@@ -3124,8 +3134,8 @@ private struct PrivacySettingsPane: View {
         }
     }
 
-    private func relatedRow(_ title: String, symbol: String, subtitle: String, page: SettingsDestination) -> some View {
-        RelatedRow(title: title, symbol: symbol, subtitle: subtitle) { open(page) }
+    private func relatedRow(_ title: LocalizedStringResource, symbol: String, subtitle: LocalizedStringResource, page: SettingsDestination) -> some View {
+        RelatedRow(title: String(localized: title), symbol: symbol, subtitle: String(localized: subtitle)) { open(page) }
     }
 }
 
@@ -3139,7 +3149,7 @@ private struct RelatedRow: View {
 
     var body: some View {
         Button(action: action) {
-            SettingsRow(title, symbol: symbol, subtitle: subtitle) {
+            SettingsRow(verbatim: title, symbol: symbol, subtitle: subtitle) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
@@ -3182,7 +3192,7 @@ private struct LoginItemRow: View {
     var body: some View {
         SettingsRow(
             "Open at login",
-            subtitle: subtitle,
+            subtitle: "\(subtitle)",
             subtitleIsWarning: loginItem.needsApproval || loginItem.errorMessage != nil
         ) {
             if loginItem.needsApproval {
@@ -3205,8 +3215,8 @@ private struct LoginItemRow: View {
 
     private var subtitle: String {
         if let error = loginItem.errorMessage { return error }
-        if loginItem.needsApproval { return "Blocked in System Settings → General → Login Items. Allow Nano there." }
-        return loginItem.isEnabled ? "Nano starts when you log in." : "You open Nano yourself after each restart."
+        if loginItem.needsApproval { return String(localized: "Blocked in System Settings → General → Login Items. Allow Nano there.") }
+        return loginItem.isEnabled ? String(localized: "Nano starts when you log in.") : String(localized: "You open Nano yourself after each restart.")
     }
 }
 
@@ -3244,7 +3254,7 @@ private struct UpdateStatusRow: View {
     @ObservedObject var checker: NanoUpdateChecker
 
     var body: some View {
-        SettingsRow(title, subtitle: subtitle, subtitleIsWarning: isFailure) {
+        SettingsRow(verbatim: title, subtitle: subtitle, subtitleIsWarning: isFailure) {
             if checker.available != nil {
                 Button("Read more", action: checker.openChangelog)
                     .controlSize(.small)
@@ -3267,28 +3277,28 @@ private struct UpdateStatusRow: View {
     private var title: String {
         switch checker.status {
         case .idle: "Nano \(NanoAppInfo.version)"
-        case .checking: "Checking for updates…"
-        case .current: "Nano \(NanoAppInfo.version) is up to date"
-        case .noReleases: "No updates published yet"
-        case let .available(update): "Nano \(update.version) is available"
-        case .failed: "Couldn't check for updates"
+        case .checking: String(localized: "Checking for updates…")
+        case .current: String(localized: "Nano \(NanoAppInfo.version) is up to date")
+        case .noReleases: String(localized: "No updates published yet")
+        case let .available(update): String(localized: "Nano \(update.version) is available")
+        case .failed: String(localized: "Couldn't check for updates")
         }
     }
 
     private var subtitle: String? {
         switch checker.status {
         case let .failed(message): message
-        case let .available(update): ["You have \(NanoAppInfo.version)", update.summary.map { "What's new: \($0)" }]
+        case let .available(update): [String(localized: "You have \(NanoAppInfo.version)"), update.summary.map { String(localized: "What's new: \($0)") }]
             .compactMap { $0 }.joined(separator: " · ")
-        case let .current(date), let .noReleases(date): "Checked \(Self.relative(date))"
-        case .idle, .checking: checker.lastCheckedAt.map { "Last checked \(Self.relative($0))" }
+        case let .current(date), let .noReleases(date): String(localized: "Checked \(Self.relative(date))")
+        case .idle, .checking: checker.lastCheckedAt.map { String(localized: "Last checked \(Self.relative($0))") }
         }
     }
 
     private static func relative(_ date: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
-        return date.timeIntervalSinceNow > -60 ? "just now" : formatter.localizedString(for: date, relativeTo: .now)
+        return date.timeIntervalSinceNow > -60 ? String(localized: "just now") : formatter.localizedString(for: date, relativeTo: .now)
     }
 }
 
@@ -3391,7 +3401,7 @@ private struct ClaudeLocalUsageRow: View {
             } else if choice == .local {
                 TimelineView(.periodic(from: .now, by: 2)) { _ in
                     Text(bridge.status().cachedAt.map { ClaudeLocalUsageCache.ageLabel(since: $0) }
-                        ?? "Waiting for the next Claude Code response")
+                        ?? String(localized: "Waiting for the next Claude Code response"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -3406,8 +3416,8 @@ private struct ClaudeLocalUsageRow: View {
                         .textFieldStyle(.roundedBorder)
                         .disabled(choice == .local)
                     Text(choice == .local
-                        ? "Turn Claude usage off before changing the folder."
-                        : "Leave empty to use Claude Code's default, or CLAUDE_CONFIG_DIR when it's set.")
+                        ? String(localized: "Turn Claude usage off before changing the folder.")
+                        : String(localized: "Leave empty to use Claude Code's default, or CLAUDE_CONFIG_DIR when it's set."))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                     Text("A project's own Claude settings can replace this status line.")
@@ -3464,7 +3474,7 @@ private struct CallWatcherDiagnosticsRow: View {
             Circle()
                 .fill(watcher.isAttached ? Color.green : Color.orange)
                 .frame(width: 7, height: 7)
-            Text(watcher.isAttached ? "Watching Notification Center" : "Waiting for Accessibility")
+            Text(watcher.isAttached ? String(localized: "Watching Notification Center") : String(localized: "Waiting for Accessibility"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
             Spacer()
