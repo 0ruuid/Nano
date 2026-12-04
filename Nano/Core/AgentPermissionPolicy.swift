@@ -36,15 +36,27 @@ enum AgentPermissionScope {
     /// committed.
     static func gitIgnoresLocalSettings(in folder: String?) -> Bool {
         guard let folder, FileManager.default.fileExists(atPath: folder) else { return false }
-        let git = Process()
-        git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        git.arguments = ["-C", folder, "check-ignore", "-q", ".claude/settings.local.json"]
-        git.standardOutput = FileHandle.nullDevice
-        git.standardError = FileHandle.nullDevice
-        do { try git.run() } catch { return false }
-        git.waitUntilExit()
-        // 0: ignored. 128: not a repository. 1: not ignored, or tracked.
-        return git.terminationStatus == 0 || git.terminationStatus == 128
+        // Claude writes the file at the repository's root, so ask there.
+        guard let root = git(["-C", folder, "rev-parse", "--show-toplevel"])?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !root.isEmpty
+        else { return false }
+        // Exit 0 only: ignored and not tracked.
+        return git(["-C", root, "check-ignore", "-q", ".claude/settings.local.json"]) != nil
+    }
+
+    /// Standard output of a git command that exited 0, or nil.
+    private static func git(_ arguments: [String]) -> String? {
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        process.arguments = arguments
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else { return nil }
+        return String(decoding: data, as: UTF8.self)
     }
 
     private static func rebuilt(_ suggestion: [String: Any], localSettingsIgnored: Bool) -> [String: Any]? {
@@ -96,7 +108,9 @@ enum AgentPermissionScope {
               let command = AgentCommandRisk.Command(prefix), !command.wrapped,
               // `./git` would match a program the project ships, not git.
               command.program == prefix.split(separator: " ").first.map(String.init),
-              ruleablePrograms.contains(command.program)
+              ruleablePrograms.contains(command.program),
+              // Options that write a file or run another program.
+              !command.args.contains(where: { arg in ["--output", "--pre", "--ext-diff", "--textconv", "--exec", "--upload-pack"].contains { arg.hasPrefix($0) } })
         else { return false }
         var subcommand = command.args.first ?? ""
         if command.program == "git" {
@@ -133,10 +147,10 @@ enum AgentPermissionScope {
               !segments.contains(".."),
               !isPrivate(path)
         else { return false }
-        if path.hasPrefix("~/") || path.hasPrefix("/") {
+        // `/src/**` is anchored at the project, so only `~/` reaches out.
+        if path.hasPrefix("~/") {
             let named = path.split(separator: "/").map(String.init).prefix { !$0.contains("*") }
-            let absolute = path.hasPrefix("~/") ? homePath + "/" + named.dropFirst().joined(separator: "/") : "/" + named.joined(separator: "/")
-            return belowTopLevel(absolute)
+            return belowTopLevel(homePath + "/" + named.dropFirst().joined(separator: "/"))
         }
         return true
     }
@@ -560,6 +574,7 @@ enum AgentCommandRisk {
         func short(_ letter: Character) -> Bool {
             flags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
         }
+        if flags.contains(where: { $0.hasPrefix("--output") }) { return true }
         switch git.name {
         case "push":
             return short("f") || short("d")
@@ -572,6 +587,7 @@ enum AgentCommandRisk {
                 || (flags.contains { $0 == "-d" || $0 == "--delete" } && flags.contains("--force"))
         case "checkout":
             return short("f") || short("B") || flags.contains("--force") || rest.contains(".") || rest.contains("--") || paths.count >= 2
+                || paths.contains { $0.contains(where: { "*?[".contains($0) }) }
         case "switch": return short("f") || flags.contains { $0 == "--force" || $0 == "--discard-changes" }
         case "restore": return true
         case "rm": return short("r") || short("f") || flags.contains { $0 == "--force" || $0 == "--recursive" }
@@ -651,6 +667,8 @@ enum AgentDecisionLog {
 
     private static let redactions: [NSRegularExpression] = [
         #"(://[^\s/:@"']*:)[^\s/@"']+(?=@)"#,
+        // A web address keeps its host: the path can be a reset link.
+        #"(?i)(https?://[^\s/"'?#]+)[/?#][^\s"']*"#,
         #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|auth|cookie|credential)[\w-]{0,40}["']?\s*[:=]\s*)("[^"]*"|'[^']*')"#,
         #"(?i)((?:authorization|x-api-key|api-key|cookie)["']?\s*[:=]\s*["']?(?:bearer\s+|basic\s+|token\s+)?)[^"'\n]+"#,
         #"(?i)(bearer\s+)[^\s"']+"#,

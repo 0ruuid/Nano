@@ -1340,8 +1340,12 @@ final class IslandViewModel: ObservableObject {
         do {
             try await StorageRescueSkill.install(for: agent)
             return true
+        } catch let error as StorageRescueSkill.FolderInUse {
+            let path = (error.folder.path as NSString).abbreviatingWithTildeInPath
+            storageSkillError = String(localized: "\(path) already exists and isn't Storage Rescue. Move it, then try again.")
+            return false
         } catch {
-            storageSkillError = "Couldn't download Storage Rescue. Check the connection and try again."
+            storageSkillError = String(localized: "Couldn't download Storage Rescue. Check the connection and try again.")
             return false
         }
     }

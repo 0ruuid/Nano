@@ -186,6 +186,16 @@
         }
       }
     },
+    "%@ already exists and isn't Storage Rescue. Move it, then try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ zaten var ve Storage Rescue değil. Taşı, sonra tekrar dene."
+          }
+        }
+      }
+    },
     "%@ and %@ found": {
       "localizations": {
         "tr": {
@@ -5961,6 +5971,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sıkıştırılamadı"
+          }
+        }
+      }
+    },
+    "Couldn't download Storage Rescue. Check the connection and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage Rescue indirilemedi. Bağlantıyı kontrol edip tekrar dene."
           }
         }
       }

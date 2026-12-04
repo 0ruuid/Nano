@@ -1380,10 +1380,14 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         }
         XCTAssertNotNil(AgentPermissionScope.safeFolder("\(home)/projects/app"))
         XCTAssertNil(AgentPermissionScope.safeFolder("\(home)/Documents"), "a whole home folder")
-        for rule in ["~/Documents/**", "\(home)/Documents/**", "/Volumes/Drive/**"] {
+        for rule in ["~/Documents/**", "/\(home)/Documents/**", "//Volumes/Drive/**"] {
             XCTAssertFalse(AgentPermissionScope.safePathOrDomainRule(rule), rule)
         }
         XCTAssertTrue(AgentPermissionScope.safePathOrDomainRule("~/Documents/app/**"))
+        XCTAssertTrue(AgentPermissionScope.safePathOrDomainRule("/src/**"), "anchored at the project")
+        for rule in ["git diff --output=notes.txt", "rg --pre ./x TODO", "git log --ext-diff"] {
+            XCTAssertFalse(AgentPermissionScope.safeCommandRule(rule), rule)
+        }
     }
 
     func testRulesAreNeverSavedToTheCommittedProjectSettings() {
@@ -1411,6 +1415,9 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
     func testDecisionLogKeepsOnlyTheHostOfAWebAddress() {
         XCTAssertEqual(AgentDecisionLog.loggable("https://example.com/reset/9f8e7d6c5b4a?x=1"), "https://example.com")
         XCTAssertEqual(AgentDecisionLog.loggable("rm -rf build"), "rm -rf build")
+        let logged = AgentDecisionLog.redacted("curl https://example.com/reset/9f8e7d6c5b4a -o x")
+        XCTAssertFalse(logged.contains("9f8e7d6c5b4a"), logged)
+        XCTAssertTrue(logged.contains("example.com"), logged)
     }
 
     func testUpdateLinksMustBeNanosOwnReleases() {
@@ -1420,7 +1427,8 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         }
         for bad in ["http://github.com/valenxi0/Nano/releases/tag/v1", "https://evil.example/valenxi0/Nano/releases/x.dmg",
                     "https://github.com/someone/Nano/releases/x.dmg", "https://github.com/valenxi0/Nano/archive/x.zip",
-                    "https://github.com:8443/valenxi0/Nano/releases/x.dmg"] {
+                    "https://github.com:8443/valenxi0/Nano/releases/x.dmg",
+                    "https://github.com/valenxi0/Nano/releases/..", "https://github.com/valenxi0/Nano/releases/../../x"] {
             XCTAssertFalse(NanoUpdateChecker.isNanoRelease(URL(string: bad)!), bad)
         }
     }
@@ -1457,6 +1465,7 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
                         "echo x>~/.ssh/authorized_keys", "echo x >> /etc/hosts", "tee ~/.bashrc", "cp x ~/.zshrc",
                         "curl -o ~/.zshrc https://x", "git push -fu origin main", "git restore .", "git -c core.pager=x log",
                         "psql -c 'DROP   TABLE x'", "ls >(rm x)", "kill -9 1", "rm -f notes.txt", "rm notes.txt",
+                        "git diff --output=notes.txt", "git checkout 'Sources/*.swift'",
                         String(repeating: "ls|", count: 300)] {
             XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
         }

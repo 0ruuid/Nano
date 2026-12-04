@@ -335,7 +335,8 @@ final class NanoUpdateChecker: ObservableObject {
     nonisolated static func isNanoRelease(_ url: URL, repository: String = NanoLinks.repository) -> Bool {
         guard isSecure(url), url.host?.lowercased() == "github.com", url.port == nil, url.user == nil else { return false }
         let path = url.path.lowercased()
-        return path.hasPrefix("/\(repository.lowercased())/releases/") && !path.contains("/../")
+        return path.hasPrefix("/\(repository.lowercased())/releases/")
+            && !url.pathComponents.contains { $0 == ".." || $0 == "." }
     }
 
     /// Compares dotted numbers, ignoring a leading "v": 0.10.0 is newer than 0.9.2.
