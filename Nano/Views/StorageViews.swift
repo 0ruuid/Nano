@@ -55,6 +55,9 @@ struct StorageModuleView: View {
                 Button("Rescan") { store.rescan() }
                     .islandButton(.ghost)
                     .disabled(store.isScanning)
+                if !store.isScanning, trashable.count > 1 {
+                    trashAllButton
+                }
             }
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(.white.opacity(0.6))
@@ -176,6 +179,42 @@ struct StorageModuleView: View {
         .islandButton(armed ? .danger : .quiet)
         .help(armed ? "Click again to move it to the Trash" : "Move to the Trash. You can put it back from there.")
         .accessibilityLabel(armed ? "Confirm moving \(suggestion.name) to the Trash" : "Move \(suggestion.name) to the Trash")
+    }
+
+    /// Docker's cache lives in its own disk image; only Docker clears it.
+    private var trashable: [StorageSuggestion] {
+        store.suggestions.filter { !$0.urls.isEmpty }
+    }
+
+    private static let allID = "storage.trashAll"
+
+    /// Every suggestion at once, armed and confirmed like a row's button.
+    private var trashAllButton: some View {
+        let armed = confirmingTrash == Self.allID
+        let items = trashable
+        return Button {
+            if armed {
+                confirmingTrash = nil
+                withAnimation(.easeOut(duration: 0.2)) { items.forEach(store.trash) }
+            } else {
+                confirmingTrash = Self.allID
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    if confirmingTrash == Self.allID { confirmingTrash = nil }
+                }
+            }
+        } label: {
+            if armed {
+                Text("Move \(items.count) to Trash")
+            } else {
+                Label("Trash all", systemImage: "trash")
+            }
+        }
+        .islandButton(armed ? .danger : .ghost)
+        .help(armed
+            ? "Click again to move all \(items.count) to the Trash"
+            : "Move every suggestion, \(Self.bytes(items.reduce(0) { $0 + $1.bytes })), to the Trash. You can put them back from there.")
+        .accessibilityLabel(armed ? "Confirm moving all \(items.count) suggestions to the Trash" : "Move all suggestions to the Trash")
     }
 
     private var footer: some View {

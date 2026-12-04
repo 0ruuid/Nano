@@ -19,6 +19,7 @@ struct VoiceDictationSettingsPane: View {
     @State private var isAddingEntry = false
     @State private var isImportingList = false
     @AppStorage("voiceDictation.historyExpanded") private var isHistoryExpanded = false
+    @AppStorage(VoiceDictationSketchStorage.keepDaysKey) private var sketchKeepDays = 1.0
     /// Nil until toggled: open while the chosen engine still needs downloading.
     @State private var engineExpandedChoice: Bool?
     @State private var tab: VoiceDictationTab?
@@ -1044,7 +1045,7 @@ struct VoiceDictationSettingsPane: View {
 
     private var sketchTab: some View {
         VStack(alignment: .leading, spacing: 16) {
-            SettingsSection(footer: "Sketch records your whole display while it runs, including anything private on it. The video and screenshots are deleted after 24 hours. Inspired by Scrawl by Kit Langton.") {
+            SettingsSection(footer: "Sketch records your whole display while it runs, including anything private on it. The video and screenshots are deleted after the time you pick below. Inspired by Scrawl by Kit Langton.") {
                 SettingsToggleRow(
                     "Sketch",
                     symbol: "scribble.variable",
@@ -1107,7 +1108,22 @@ struct VoiceDictationSettingsPane: View {
                     screenRecordingAllowed = VoiceDictationSketchSession.hasScreenRecordingAccess
                 }
 
-                SettingsSection("What gets pasted", footer: "One image with every screenshot, then this text. The video and full-size screenshots are kept for 24 hours.") {
+                SettingsSection("Saved sketches", footer: "The video and full-size screenshots stay in ~/Library/Caches/Nano/Sketches, then go when this time is up.") {
+                    SettingsRow("Keep sketches for", symbol: "clock.arrow.circlepath") {
+                        Picker("Keep sketches for", selection: $sketchKeepDays) {
+                            ForEach(VoiceDictationSketchStorage.keepDayChoices, id: \.self) { days in
+                                Text(Self.keepTitle(days)).tag(days)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 128)
+                        .onChange(of: sketchKeepDays) {
+                            Task.detached(priority: .utility) { VoiceDictationSketchStorage.purgeExpired() }
+                        }
+                    }
+                }
+
+                SettingsSection("What gets pasted", footer: "One image with every screenshot, then this text.") {
                     Text("""
                     [Sketch 0:42 · video and screenshots in ~/Library/Caches/Nano/Sketches/…]
                     - #1 (0:03) “This button is misaligned.”
@@ -1122,6 +1138,15 @@ struct VoiceDictationSettingsPane: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+    }
+
+    static func keepTitle(_ days: Double) -> String {
+        switch days {
+        case 1: String(localized: "1 day")
+        case 7: String(localized: "1 week")
+        case 14: String(localized: "2 weeks")
+        default: String(localized: "\(Int(days)) days")
         }
     }
 

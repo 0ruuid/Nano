@@ -507,7 +507,20 @@ enum VoiceDictationSketchRenderer {
 /// Saved screenshots live under Caches, whose path has no spaces, so a
 /// terminal agent can take a pasted path as an image attachment.
 enum VoiceDictationSketchStorage {
-    nonisolated static let keepDays = 1.0
+    nonisolated static let keepDaysKey = "sketch.keepDays"
+    nonisolated static let keepDayChoices: [Double] = [1, 2, 7, 14, 30]
+
+    /// Settings › Quill › Sketch picks it; one day until someone does.
+    nonisolated static var keepDays: Double {
+        let saved = UserDefaults.standard.double(forKey: keepDaysKey)
+        return keepDayChoices.contains(saved) ? saved : 1
+    }
+
+    /// Deletes what's past its time. Saving a sketch runs it, and so does
+    /// launch, so sketches don't wait for the next one to go.
+    nonisolated static func purgeExpired(now: Date = Date()) {
+        purge(olderThan: now.addingTimeInterval(-keepDays * 86_400))
+    }
 
     nonisolated static var directory: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -535,7 +548,7 @@ enum VoiceDictationSketchStorage {
         formatter.dateFormat = "yyyyMMdd-HHmmss"
         let folder = directory.appendingPathComponent("sketch-\(formatter.string(from: date))", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        purge(olderThan: date.addingTimeInterval(-keepDays * 86_400))
+        purgeExpired(now: date)
         let sheetURL = folder.appendingPathComponent("sheet.png")
         try sheet.write(to: sheetURL, options: .atomic)
         let imageURLs = try images.map { image in

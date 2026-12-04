@@ -767,7 +767,13 @@ struct VoiceDictationChromeSlot<Surface: View>: View {
 /// "Working" chip it replaces.
 struct VoiceDictationRecordingBadge: View {
     @ObservedObject var controller: VoiceDictationController
+    /// Mini's side zone is narrower than the badge's 80pt, so it passes a
+    /// shorter waveform instead of being cut off.
+    var waveformWidth: CGFloat = 52
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The dot, its gap and the side padding around the waveform.
+    static let chromeWidth: CGFloat = 6 + 6 + 16
 
     private static var tint: Color { Color(red: 1.0, green: 0.36, blue: 0.34) }
 
@@ -777,7 +783,7 @@ struct VoiceDictationRecordingBadge: View {
                 .fill(Self.tint)
                 .frame(width: 6, height: 6)
                 .nanoBreathe(active: !reduceMotion)
-            VoiceDictationFlowWaveform(recorder: controller.recorder, width: 52, height: 15)
+            VoiceDictationFlowWaveform(recorder: controller.recorder, width: waveformWidth, height: 15)
         }
         .padding(.horizontal, 8)
         .frame(height: 22)

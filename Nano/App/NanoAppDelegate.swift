@@ -142,6 +142,7 @@ final class NanoAppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             viewModel.updateChecker.start()
             viewModel.welcomeIfUpdated()
+            Task.detached(priority: .utility) { VoiceDictationSketchStorage.purgeExpired() }
         }
 
         if settings.onboardingCompleted {

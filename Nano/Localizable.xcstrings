@@ -1082,6 +1082,16 @@
         }
       }
     },
+    "%lld days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld gün"
+          }
+        }
+      }
+    },
     "%lld done": {
       "localizations": {
         "tr": {
@@ -1913,6 +1923,16 @@
         }
       }
     },
+    "1 day": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 gün"
+          }
+        }
+      }
+    },
     "1 day streak": {
       "localizations": {
         "tr": {
@@ -2109,6 +2129,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 alt agent · bitti"
+          }
+        }
+      }
+    },
+    "1 week": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 hafta"
+          }
+        }
+      }
+    },
+    "2 weeks": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 hafta"
           }
         }
       }
@@ -2391,16 +2431,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nano hakkında"
-          }
-        }
-      }
-    },
-    "Accept every edit for this session": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu oturum boyunca tüm düzenlemeleri kabul et"
           }
         }
       }
@@ -3245,16 +3275,6 @@
         }
       }
     },
-    "Allow all edits": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tüm düzenlemelere izin ver"
-          }
-        }
-      }
-    },
     "Allow audio access": {
       "localizations": {
         "tr": {
@@ -3271,6 +3291,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ses erişimine izin ver, her uygulama burada kendi çubuğunu alsın."
+          }
+        }
+      }
+    },
+    "Allow edits this session": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oturumda düzenlemelere izin ver"
           }
         }
       }
@@ -5065,6 +5095,16 @@
         }
       }
     },
+    "Click again to move all %lld to the Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld öğenin tümünü Çöp Sepeti'ne taşımak için tekrar tıkla"
+          }
+        }
+      }
+    },
     "Click again to move it to the Trash": {
       "localizations": {
         "tr": {
@@ -5401,6 +5441,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ öğesini Çöp Sepeti'ne taşımayı onayla"
+          }
+        }
+      }
+    },
+    "Confirm moving all %lld suggestions to the Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld önerinin tümünü Çöp Sepeti'ne taşımayı onayla"
           }
         }
       }
@@ -9415,6 +9465,16 @@
         }
       }
     },
+    "Keep sketches for": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çizimleri sakla"
+          }
+        }
+      }
+    },
     "Keep transcripts for 24 hours": {
       "localizations": {
         "tr": {
@@ -10667,6 +10727,16 @@
         }
       }
     },
+    "Move %lld to Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld öğeyi Çöp Sepeti'ne taşı"
+          }
+        }
+      }
+    },
     "Move Down": {
       "localizations": {
         "tr": {
@@ -10687,12 +10757,32 @@
         }
       }
     },
+    "Move all suggestions to the Trash": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm önerileri Çöp Sepeti'ne taşı"
+          }
+        }
+      }
+    },
     "Move down": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Aşağı taşı"
+          }
+        }
+      }
+    },
+    "Move every suggestion, %@, to the Trash. You can put them back from there.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm önerileri (%@) Çöp Sepeti'ne taşı. Oradan geri koyabilirsin."
           }
         }
       }
@@ -12667,12 +12757,12 @@
         }
       }
     },
-    "One image with every screenshot, then this text. The video and full-size screenshots are kept for 24 hours.": {
+    "One image with every screenshot, then this text.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tüm ekran görüntülerini içeren tek bir görsel, ardından bu metin. Video ve tam boyutlu ekran görüntüleri 24 saat saklanır."
+            "value": "Tüm ekran görüntülerini içeren tek bir görsel, ardından bu metin."
           }
         }
       }
@@ -15847,6 +15937,16 @@
         }
       }
     },
+    "Saved sketches": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydedilen çizimler"
+          }
+        }
+      }
+    },
     "Saved to %@": {
       "localizations": {
         "tr": {
@@ -17057,12 +17157,12 @@
         }
       }
     },
-    "Sketch records your whole display while it runs, including anything private on it. The video and screenshots are deleted after 24 hours. Inspired by Scrawl by Kit Langton.": {
+    "Sketch records your whole display while it runs, including anything private on it. The video and screenshots are deleted after the time you pick below. Inspired by Scrawl by Kit Langton.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sketch çalışırken, üzerindeki özel içerikler dahil tüm ekranını kaydeder. Video ve ekran görüntüleri 24 saat sonra silinir. Kit Langton'ın Scrawl'ından esinlenilmiştir."
+            "value": "Sketch çalışırken, üzerindeki özel içerikler dahil tüm ekranını kaydeder. Video ve ekran görüntüleri aşağıda seçtiğin süre dolunca silinir. Kit Langton'ın Scrawl'ından esinlenilmiştir."
           }
         }
       }
@@ -18677,6 +18777,16 @@
         }
       }
     },
+    "The video and full-size screenshots stay in ~/Library/Caches/Nano/Sketches, then go when this time is up.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video ve tam boyutlu ekran görüntüleri ~/Library/Caches/Nano/Sketches içinde kalır, bu süre dolunca silinir."
+          }
+        }
+      }
+    },
     "Their images are deleted too. Open cues aren't touched.": {
       "localizations": {
         "tr": {
@@ -19247,6 +19357,16 @@
         }
       }
     },
+    "Trash all": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tümünü çöpe at"
+          }
+        }
+      }
+    },
     "Tray": {
       "localizations": {
         "tr": {
@@ -19623,6 +19743,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fiyatsız"
+          }
+        }
+      }
+    },
+    "Until this session ends, Claude can create, edit and delete files in this project without asking.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu oturum bitene kadar Claude bu projede sormadan dosya oluşturabilir, düzenleyebilir ve silebilir."
           }
         }
       }

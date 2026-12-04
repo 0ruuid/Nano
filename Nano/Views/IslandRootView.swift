@@ -685,7 +685,10 @@ private struct CompactIslandView: View {
     @ViewBuilder
     private var miniTrailing: some View {
         if voiceSharesWithAgents || voiceSharesWithMusic, voice.phase == .recording {
-            VoiceDictationRecordingBadge(controller: voice)
+            VoiceDictationRecordingBadge(
+                controller: voice,
+                waveformWidth: min(52, viewModel.miniSideZoneWidth - VoiceDictationRecordingBadge.chromeWidth)
+            )
                 .transition(.nanoSwap(anchor: .trailing, scale: 0.94, reduceMotion: reduceMotion))
         } else if voiceIsShowing {
             if voice.phase == .recording {

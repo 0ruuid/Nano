@@ -469,11 +469,12 @@ enum StorageCleanupAgent: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Cheaper first. Opus and Fable are offered, never the default.
+    /// Cheaper first, except Codex, which keeps its own picker's order.
+    /// Opus and Fable are offered, never the default.
     var models: [StorageCleanupModel] {
         let list: [(String, String)] = switch self {
         case .claude: [("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus"), ("fable", "Fable")]
-        case .codex: [("gpt-6-luna", "GPT-6 Luna"), ("gpt-6-sol", "GPT-6 Sol"), ("gpt-6-astra", "GPT-6 Astra")]
+        case .codex: Self.codexCatalog ?? [("gpt-6.2-sol", "GPT-6.2 Sol"), ("gpt-6.2-astra", "GPT-6.2 Astra"), ("gpt-6-luna", "GPT-6 Luna")]
         case .gemini: [("flash-lite", "Flash-Lite"), ("flash", "Flash"), ("pro", "Pro")]
         case .cursor: [("composer-2.5", "Composer 2.5"), ("composer-2.5-fast", "Composer 2.5 Fast")]
         case .kimi: [("kimi-code/k3", "K3"), ("kimi-code/kimi-for-coding", "Kimi for Coding")]
@@ -491,7 +492,7 @@ enum StorageCleanupAgent: String, CaseIterable, Identifiable, Sendable {
     var defaultModel: String? {
         switch self {
         case .claude, .devin: "sonnet"
-        case .codex: "gpt-6-sol"
+        case .codex: models.first?.id
         case .gemini: "flash"
         case .cursor: "composer-2.5"
         case .kimi: "kimi-code/k3"
@@ -499,6 +500,28 @@ enum StorageCleanupAgent: String, CaseIterable, Identifiable, Sendable {
         case .pi, .opencode: nil
         }
     }
+
+    /// The models Codex lists in its own picker, newest first, from the
+    /// catalog it caches. Read once a launch: it changes when Codex updates.
+    private static let codexCatalog: [(String, String)]? = {
+        let file = AgentRoutes.root(for: .codex).appendingPathComponent("models_cache.json")
+        guard let data = try? Data(contentsOf: file),
+              let catalog = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let models = catalog["models"] as? [[String: Any]]
+        else { return nil }
+        let listed = models
+            .filter { $0["visibility"] as? String == "list" }
+            .sorted { ($0["priority"] as? Int ?? .max) < ($1["priority"] as? Int ?? .max) }
+            .compactMap { model -> (String, String)? in
+                guard let slug = model["slug"] as? String, !slug.isEmpty else { return nil }
+                // "GPT-6.2-Sol" reads as "GPT-6.2 Sol" beside the other agents' names.
+                let name = (model["display_name"] as? String).map {
+                    $0.replacingOccurrences(of: #"(?<=\d)-(?=[A-Za-z])"#, with: " ", options: .regularExpression)
+                } ?? slug
+                return (slug, name)
+            }
+        return listed.isEmpty ? nil : listed
+    }()
 
     /// Each agent's own skills folder, under the config folder Nano's hooks
     /// already use (CLAUDE_CONFIG_DIR, CODEX_HOME and the like included).

@@ -36,7 +36,8 @@ enum AgentPermissionScope {
         guard suggestions.contains(where: { $0["type"] as? String == "setMode" && $0["mode"] as? String == "acceptEdits" }) else {
             return nil
         }
-        return (String(localized: "Allow all edits"), String(localized: "Accept every edit for this session"))
+        // Accepting edits also lets Claude delete files, so the card says so.
+        return (String(localized: "Allow edits this session"), String(localized: "Until this session ends, Claude can create, edit and delete files in this project without asking."))
     }
 }
 
@@ -105,14 +106,11 @@ enum AgentCommandRisk {
         for marker in ["$(", "`", "<(", ">("] where expanding.contains(marker) { return true }
         // `| 'python3' x` is still python3: a quoted plain word keeps its
         // text, while quoted phrases (`rg 'a | bash b'`) go.
-        // `\|` is text, `|&` pipes stderr too, and `pyt\hon3` is python3.
         let bare = withoutQuotes(
             command.replacingOccurrences(of: #"(['"])([^\s'"|;&]*)\1"#, with: "$2", options: .regularExpression),
             double: true
         )
-        .replacingOccurrences(of: "\\|", with: " ")
-        .replacingOccurrences(of: "|&", with: "|")
-        .replacingOccurrences(of: "\\", with: "")
+        .unescapedForPipes
         if pipedIntoInterpreter.firstMatch(in: bare, range: NSRange(bare.startIndex..., in: bare)) != nil {
             return true
         }
@@ -250,7 +248,13 @@ enum AgentCommandRisk {
         var current = ""
         var quote: Character?
         var started = false
+        var escapeNext = false
         for character in segment {
+            if escapeNext {
+                escapeNext = false
+                current.append(character)
+                continue
+            }
             if let open = quote {
                 if character == open { quote = nil } else { current.append(character) }
             } else if character == "\"" || character == "'" {
@@ -261,7 +265,9 @@ enum AgentCommandRisk {
                 current = ""
                 started = false
             } else if character == "\\" {
-                continue
+                // `\<` and `\|` are text, not a redirection or a pipe.
+                escapeNext = true
+                started = true
             } else if (character == ">" || character == "<"), !current.isEmpty,
                       !current.allSatisfy({ $0.isNumber || $0 == "&" || $0 == ">" || $0 == "<" }) {
                 // `x>~/.zshrc` is the word `x` and a redirection.
@@ -325,7 +331,11 @@ enum AgentCommandRisk {
                     index += 1
                 }
                 if redirect.operator.hasPrefix(">"), let target { writes?.pointee.append(target) }
-                if redirect.operator.hasPrefix("<<") { writes?.pointee.append("<<") }
+                if redirect.operator.hasPrefix("<<") {
+                    writes?.pointee.append("<<")
+                } else if redirect.operator.hasPrefix("<") {
+                    writes?.pointee.append("<")
+                }
                 index += 1
                 continue
             }
@@ -439,10 +449,12 @@ enum AgentCommandRisk {
             flags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
         }
         let readsInput = writes.contains("<<") || args.contains { ["-", "/dev/stdin", "/dev/fd/0"].contains($0) }
+        // `python3 -X dev < x.py` runs the file it reads in.
+        let codeFromInput = readsInput || writes.contains("<")
         if shells.contains(program) {
             // `bash -c "…"` runs the string: check it. A shell reading its
             // input (`curl … | sh`) or a script file can't be read here.
-            guard !readsInput,
+            guard !codeFromInput,
                   let index = args.firstIndex(where: { $0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("c") }),
                   index + 1 < args.count
             else { return true }
@@ -469,7 +481,7 @@ enum AgentCommandRisk {
             // With no script named, it reads code from input: `| python3 -I`.
             let namesNoScript = args.allSatisfy { $0.hasPrefix("-") }
                 && !args.contains { ["--version", "-V", "--help", "-h"].contains($0) }
-            return namesNoScript || readsInput || inline || subcommandRuns
+            return namesNoScript || codeFromInput || inline || subcommandRuns
         }
         if program == "xcrun", let tool = args.first, !tool.hasPrefix("-") {
             return isDestructive(args.joined(separator: " "), depth: depth + 1)
@@ -492,41 +504,54 @@ enum AgentCommandRisk {
             return args.first != "-0"
         case "sudo", "doas", "su", "dd", "shred", "diskutil", "truncate", "srm", "mkfs", "killall", "pkill": return true
         case "curl", "wget":
-            // Sending a local file out, or a wget command, holds wherever.
-            // Outside an address, `@` and `<` read a file into the request
-            // (`-d @f`, `-F x=<f`, `--data-urlencode x@f`).
-            let sends = ["-T", "--upload-file", "--post-file", "--body-file", "-e", "--execute"]
-            if args.contains(where: { arg in
-                sends.contains(arg) || sends.contains { arg.hasPrefix($0 + "=") }
-                    || (!arg.contains("://") && (arg.contains("@") || arg.contains("<")))
-            }) {
-                return true
-            }
             let takesValue = program == "curl" ? "AbcCdDeEFHKmoPQrtTuUwxXyYz" : "OPaoeiUTtwQlARDIXB"
-            let outputLetters = program == "curl" ? "oDc" : "OPao"
+            // Each option with its value, in any spelling: `--x=v`, `--x v`,
+            // `-xv`, `-x v`. The first letter that takes a value ends a short
+            // cluster, so `-Ahello/o` is a user agent and not an output.
+            var options: [(name: String, value: String)] = []
+            var index = 0
+            while index < args.count {
+                let arg = args[index]
+                index += 1
+                if arg.hasPrefix("--") {
+                    if let equals = arg.firstIndex(of: "=") {
+                        options.append((String(arg[..<equals]), String(arg[arg.index(after: equals)...])))
+                    } else if index < args.count, !args[index].hasPrefix("-") {
+                        options.append((arg, args[index]))
+                        index += 1
+                    } else {
+                        options.append((arg, ""))
+                    }
+                } else if arg.hasPrefix("-"), let at = arg.dropFirst().firstIndex(where: { takesValue.contains($0) }) {
+                    var value = String(arg[arg.index(after: at)...])
+                    if value.isEmpty, index < args.count {
+                        value = args[index]
+                        index += 1
+                    }
+                    options.append(("-" + String(arg[at]), value))
+                }
+            }
             let output: Set<String> = [
                 "-o", "--output", "-O", "--output-document", "-P", "--directory-prefix", "--output-dir", "-D", "--dump-header",
                 "-c", "--cookie-jar", "--trace", "--trace-ascii", "--stderr", "--libcurl", "--etag-save", "--hsts", "--alt-svc",
                 "-a", "--append-output", "--output-file",
             ]
-            return args.indices.contains { index in
-                let arg = args[index]
-                if output.contains(arg) { return index + 1 < args.count && writesOutside(args[index + 1]) }
-                if let equals = arg.firstIndex(of: "="), output.contains(String(arg[..<equals])) {
-                    return writesOutside(String(arg[arg.index(after: equals)...]))
-                }
-                // `-fsSo/path`: the first letter that takes a value ends the
-                // cluster, and the rest is that value (`-Ahello/o` is a
-                // user agent).
-                guard arg.hasPrefix("-"), !arg.hasPrefix("--"),
-                      let at = arg.dropFirst().firstIndex(where: { takesValue.contains($0) })
-                else { return false }
-                let rest = String(arg[arg.index(after: at)...])
-                let value = rest.isEmpty ? (index + 1 < args.count ? args[index + 1] : "") : rest
-                switch (program, arg[at]) {
-                case ("curl", "T"), ("wget", "e"): return true
-                case ("curl", "d"), ("curl", "F"): return value.hasPrefix("@") || value.contains("=@")
-                default: return outputLetters.contains(arg[at]) && writesOutside(value)
+            return options.contains { name, value in
+                switch name {
+                // A local file sent out, a config that can name one, or a
+                // wget command.
+                case "-T", "--upload-file", "--post-file", "--body-file", "-K", "--config", "-e", "--execute":
+                    return true
+                case "--data-urlencode":
+                    return value.contains("@")
+                case "-F", "--form":
+                    return value.hasPrefix("@") || value.hasPrefix("<") || value.contains("=@") || value.contains("=<")
+                case "-d", "--data", "--data-ascii", "--data-binary", "--json", "-H", "--header", "--url-query":
+                    return value.hasPrefix("@") || value.hasPrefix("+@")
+                case "-b", "--cookie":
+                    return !value.contains("=")
+                default:
+                    return output.contains(name) && writesOutside(value)
                 }
             }
         case "rm", "unlink":
@@ -850,4 +875,25 @@ enum AgentDecisionLog {
         #"(?i)(_auth(?:token)?\s+)("[^"]*"|'[^']*'|[^\s"']+)"#,
         #"()(?:sk-[A-Za-z0-9_-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*|hooks\.slack\.com/services/[\w/]+)"#,
     ].map { try! NSRegularExpression(pattern: $0) }
+}
+
+private extension String {
+    /// For the pipe check: an escaped `|`, `;` or `&` is text, `|&` pipes
+    /// stderr too, and any other escape is its letter (`pyt\hon3`). `\\|`
+    /// is a backslash, then a real pipe.
+    var unescapedForPipes: String {
+        var result = ""
+        var escaped = false
+        for character in self {
+            if escaped {
+                result.append("|;&".contains(character) ? " " : character)
+                escaped = false
+            } else if character == "\\" {
+                escaped = true
+            } else {
+                result.append(character)
+            }
+        }
+        return result.replacingOccurrences(of: "|&", with: "|")
+    }
 }
