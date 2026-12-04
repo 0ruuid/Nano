@@ -3439,7 +3439,14 @@ struct AgentUsageDetailView: View {
                 headline(totals)
                     .nanoRevealRow(0)
                 if window != .today {
-                    UsageStatTiles(stats: stats)
+                    // A streak runs past the picker's range, so it is counted
+                    // over the last year whatever the range.
+                    UsageStatTiles(
+                        stats: stats,
+                        streak: window == .lifetime ? stats.streak : NanoTokenStatistics.make(
+                            rows: ledger.rows.values, days: 365, name: { $0 }
+                        ).streak
+                    )
                         .nanoRevealRow(1)
                     // A year of days reads better as a calendar than as
                     // 365 thin bars.

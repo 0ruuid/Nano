@@ -7,6 +7,7 @@ import SwiftUI
 /// Four small facts under the usage headline.
 struct UsageStatTiles: View {
     let stats: NanoTokenStatistics
+    let streak: Int
 
     var body: some View {
         HStack(spacing: 6) {
@@ -21,7 +22,7 @@ struct UsageStatTiles: View {
                 stats.cacheHitRate.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—",
                 help: String(localized: "Share of input read from cache, which costs a fraction of fresh input.")
             )
-            tile("Streak", String(localized: "\(stats.streak) days"))
+            tile("Streak", String(localized: "\(streak) days"))
         }
     }
 
