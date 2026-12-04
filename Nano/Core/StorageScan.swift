@@ -586,7 +586,7 @@ enum StorageRescueSkill {
     static func install(for agent: StorageCleanupAgent) async throws {
         let destination = folder(for: agent)
         let fileManager = FileManager.default
-        if isInstalled(for: agent), !fileManager.fileExists(atPath: destination.appendingPathComponent(marker).path) { return }
+        guard ownsOrAbsent(destination) else { return }
         let staging = fileManager.temporaryDirectory.appendingPathComponent("storage-rescue-\(UUID().uuidString)", isDirectory: true)
         defer { try? fileManager.removeItem(at: staging) }
         for file in files {
@@ -599,8 +599,18 @@ enum StorageRescueSkill {
         }
         try Data().write(to: staging.appendingPathComponent(marker))
         try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Checked again after the download: the folder may have appeared.
+        guard ownsOrAbsent(destination) else { return }
         if fileManager.fileExists(atPath: destination.path) { try fileManager.removeItem(at: destination) }
         try fileManager.moveItem(at: staging, to: destination)
+    }
+
+    /// Nothing there yet, or a copy Nano put there itself. Any other folder
+    /// by that name is the user's, with or without a skill in it.
+    private static func ownsOrAbsent(_ destination: URL) -> Bool {
+        let fileManager = FileManager.default
+        return !fileManager.fileExists(atPath: destination.path)
+            || fileManager.fileExists(atPath: destination.appendingPathComponent(marker).path)
     }
 
     static func remove(for agent: StorageCleanupAgent, home: URL = FileManager.default.homeDirectoryForCurrentUser) {

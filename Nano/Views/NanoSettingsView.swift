@@ -1357,7 +1357,7 @@ private enum IslandPreviewFocus {
         case .opacity: String(localized: "Lower lets more of the wallpaper through.")
         case .glass: String(localized: "How strongly the glass blurs what's behind it.")
         case .midpoint: String(localized: "Where Hybrid's black gives way to glass.")
-        case .size: String(localized: "Mini keeps the icons and drops the words. Volume and brightness play inside it.")
+        case .size: String(localized: "Regular shows icons and words. Mini keeps the icons and drops the words, and plays volume and brightness inside it.")
         case .width: String(localized: "How much room the closed island gives its icons. It never gets too narrow for them.")
         case .topOffset: String(localized: "Nudges a floating island a few points up or down.")
         }

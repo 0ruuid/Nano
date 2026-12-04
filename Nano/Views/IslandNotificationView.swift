@@ -1112,6 +1112,7 @@ private struct AgentNotificationCard: View {
                             HoldToConfirmButton(title: String(localized: "Hold to allow")) {
                                 viewModel.hookBridge.respond(to: attention.requestID, choice: allow.id, held: true)
                             }
+                            .id(attention.requestID)
                             .help(String(localized: "This command can destroy work. Hold to allow it."))
                         } else {
                             actionButton(allow.label, prominent: true) {

@@ -32,7 +32,6 @@ enum NanoLinks {
     /// One-time tips. Optional; nothing in Nano is unlocked by them.
     static let tip = URL(string: "https://ko-fi.com/valenxi")!
     static let sourceCode = URL(string: "https://github.com/valenxi0/Nano")!
-    static let otherProjects = URL(string: "https://github.com/valenxi0?tab=repositories")!
     /// Built from the same GitHub releases the update checker reads.
     static let changelog = URL(string: "https://trynano.app/changelog")!
     /// Opens .github/ISSUE_TEMPLATE/bit_request.yml.
@@ -318,7 +317,7 @@ final class NanoUpdateChecker: ObservableObject {
     }
 
     func download() {
-        guard let update = available, Self.isSecure(update.downloadURL) else { return }
+        guard let update = available, Self.isNanoRelease(update.downloadURL) else { return }
         NSWorkspace.shared.open(update.downloadURL)
     }
 
@@ -329,6 +328,14 @@ final class NanoUpdateChecker: ObservableObject {
     /// The feed is only trusted to send the browser to an https address.
     nonisolated static func isSecure(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https"
+    }
+
+    /// A page or download under Nano's own releases on GitHub. Anything the
+    /// feed or a cache hands back is checked against this before it opens.
+    nonisolated static func isNanoRelease(_ url: URL, repository: String = NanoLinks.repository) -> Bool {
+        guard isSecure(url), url.host?.lowercased() == "github.com", url.port == nil, url.user == nil else { return false }
+        let path = url.path.lowercased()
+        return path.hasPrefix("/\(repository.lowercased())/releases/") && !path.contains("/../")
     }
 
     /// Compares dotted numbers, ignoring a leading "v": 0.10.0 is newer than 0.9.2.
@@ -484,7 +491,7 @@ final class NanoUpdateChecker: ObservableObject {
             guard code == 200 else { return .failure(String(localized: "The update server answered \(code)")) }
             let feed = try JSONDecoder().decode(Feed.self, from: data)
             let download = feed.dmg?.browserDownloadURL ?? feed.htmlURL
-            guard isSecure(download), isSecure(feed.htmlURL) else {
+            guard isNanoRelease(download), isNanoRelease(feed.htmlURL) else {
                 return .failure(String(localized: "The update information couldn't be read"))
             }
             let notes = feed.body?.trimmingCharacters(in: .whitespacesAndNewlines)

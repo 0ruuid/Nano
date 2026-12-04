@@ -755,7 +755,14 @@ final class IslandViewModel: ObservableObject {
             && !showsRestingCounts
     }
 
-    @Published private var restedAtNotch = false
+    private struct NotchRest: Equatable {
+        var rests = false
+        var provider: AgentProviderID?
+    }
+
+    /// Republished when resting or the working provider changes, since
+    /// music and provider status don't reach this model on their own.
+    @Published private var notchRest = NotchRest()
 
     private var closedIslandNeedsSides: Bool {
         if settings.isEnabled(.voiceDictation), voiceDictation.phase != .idle { return true }
@@ -876,8 +883,9 @@ final class IslandViewModel: ObservableObject {
         )
         .receive(on: RunLoop.main)
         .sink { [weak self] _ in
-            guard let self, restsAtNotch != restedAtNotch else { return }
-            restedAtNotch = restsAtNotch
+            guard let self else { return }
+            let now = NotchRest(rests: restsAtNotch, provider: restingWorkProvider)
+            if now != notchRest { notchRest = now }
         }
         .store(in: &cancellables)
         agentOptionHotkeys.onChoose = { [weak self] requestID, index in

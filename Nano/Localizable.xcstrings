@@ -10507,16 +10507,6 @@
         }
       }
     },
-    "Mini keeps the icons and drops the words. Volume and brightness play inside it.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mini simgeleri tutar, yazıları kaldırır. Ses ve parlaklık göstergeleri içinde oynar."
-          }
-        }
-      }
-    },
     "Mirror check": {
       "localizations": {
         "tr": {
@@ -14863,6 +14853,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Normal ya da simgeleri tutup yazıları kaldıran Mini"
+          }
+        }
+      }
+    },
+    "Regular shows icons and words. Mini keeps the icons and drops the words, and plays volume and brightness inside it.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Normal boyut simgeleri ve yazıları gösterir. Mini simgeleri tutar, yazıları bırakır; ses ve parlaklığı da içinde gösterir."
           }
         }
       }
@@ -20607,12 +20607,12 @@
         }
       }
     },
-    "When an agent asks for approval or asks a question.": {
+    "When an agent asks for approval or asks a question. The card opens either way.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agent onay istediğinde ya da soru sorduğunda."
+            "value": "Bir agent onay istediğinde veya soru sorduğunda. Kart her durumda açılır."
           }
         }
       }
@@ -20813,16 +20813,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pencere"
-          }
-        }
-      }
-    },
-    "With the sound off, approval and question cards still open on the island.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ses kapalıyken de onay ve soru kartları island'da açılır."
           }
         }
       }

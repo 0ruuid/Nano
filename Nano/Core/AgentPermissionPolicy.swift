@@ -13,24 +13,45 @@ enum AgentPermissionScope {
     private static let destinations: Set<String> = ["session", "localSettings"]
     private static let tools: Set<String> = ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebFetch"]
 
+    /// Only tools that read. Build and test runners are left out: they run
+    /// whatever the project's scripts say, and a later commit can change
+    /// that under a rule saved today.
     private static let ruleablePrograms: Set<String> = [
-        "npm", "pnpm", "yarn", "swift", "xcodebuild", "make", "git",
-        "ls", "pwd", "wc", "cat", "head", "tail", "rg", "grep", "echo", "which",
-        "pytest", "tsc", "eslint", "prettier", "jest", "vitest",
+        "git", "ls", "pwd", "wc", "cat", "head", "tail", "rg", "grep", "echo", "which",
     ]
     private static let readOnlyGit: Set<String> = [
         "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog", "remote", "fetch",
     ]
 
-    static func usable(_ raw: Any?) -> [[String: Any]] {
+    /// `localSettingsIgnored` says whether git ignores the project's
+    /// `.claude/settings.local.json`. When it doesn't, or can't say, a rule
+    /// meant for that file is kept for this session only.
+    static func usable(_ raw: Any?, localSettingsIgnored: Bool = false) -> [[String: Any]] {
         guard let list = raw as? [[String: Any]] else { return [] }
-        return list.compactMap(rebuilt)
+        return list.compactMap { rebuilt($0, localSettingsIgnored: localSettingsIgnored) }
     }
 
-    private static func rebuilt(_ suggestion: [String: Any]) -> [String: Any]? {
-        guard let destination = suggestion["destination"] as? String, destinations.contains(destination) else {
+    /// True when the folder is a git repository that ignores the local
+    /// settings file, or not a repository at all, so the file can't be
+    /// committed.
+    static func gitIgnoresLocalSettings(in folder: String?) -> Bool {
+        guard let folder, FileManager.default.fileExists(atPath: folder) else { return false }
+        let git = Process()
+        git.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+        git.arguments = ["-C", folder, "check-ignore", "-q", ".claude/settings.local.json"]
+        git.standardOutput = FileHandle.nullDevice
+        git.standardError = FileHandle.nullDevice
+        do { try git.run() } catch { return false }
+        git.waitUntilExit()
+        // 0: ignored. 128: not a repository. 1: not ignored, or tracked.
+        return git.terminationStatus == 0 || git.terminationStatus == 128
+    }
+
+    private static func rebuilt(_ suggestion: [String: Any], localSettingsIgnored: Bool) -> [String: Any]? {
+        guard var destination = suggestion["destination"] as? String, destinations.contains(destination) else {
             return nil
         }
+        if destination == "localSettings", !localSettingsIgnored { destination = "session" }
         switch suggestion["type"] as? String {
         case "addRules":
             guard suggestion["behavior"] as? String == "allow",
@@ -96,10 +117,6 @@ enum AgentPermissionScope {
     /// `git log --ext-diff` are why the list is this short; they still get
     /// an exact-command rule where the program allows one.
     private static let wildcardAllowed: [String: Set<String>] = [
-        "npm": ["test"],
-        "pnpm": ["test"],
-        "yarn": ["test"],
-        "swift": ["build", "test"],
         "git": ["status"],
         "ls": [""], "pwd": [""], "wc": [""],
     ]
@@ -116,7 +133,27 @@ enum AgentPermissionScope {
               !segments.contains(".."),
               !isPrivate(path)
         else { return false }
+        if path.hasPrefix("~/") || path.hasPrefix("/") {
+            let named = path.split(separator: "/").map(String.init).prefix { !$0.contains("*") }
+            let absolute = path.hasPrefix("~/") ? homePath + "/" + named.dropFirst().joined(separator: "/") : "/" + named.joined(separator: "/")
+            return belowTopLevel(absolute)
+        }
         return true
+    }
+
+    private static var homePath: String {
+        FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
+    }
+
+    /// A folder inside one of home's own folders (`~/Documents/app`, not
+    /// `~/Documents`), or at least three levels deep elsewhere
+    /// (`/Volumes/Drive/app`, not the whole drive).
+    private static func belowTopLevel(_ absolute: String) -> Bool {
+        let home = homePath
+        if absolute.lowercased().hasPrefix(home.lowercased() + "/") {
+            return absolute.dropFirst(home.count + 1).split(separator: "/").count >= 2
+        }
+        return absolute.split(separator: "/").count >= 3
     }
 
     private static let localHosts = ["localhost", "127.", "0.0.0.0", "169.254.", "[::1]", "::1"]
@@ -155,7 +192,7 @@ enum AgentPermissionScope {
         let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
         let lower = resolved.lowercased() + "/"
-        guard resolved.split(separator: "/").count >= 3, resolved != home, !home.hasPrefix(resolved + "/"),
+        guard belowTopLevel(resolved), resolved != home, !home.hasPrefix(resolved + "/"),
               !systemFolders.contains(where: { lower.hasPrefix($0) }),
               !isPrivate(resolved)
         else { return nil }
@@ -494,8 +531,8 @@ enum AgentCommandRisk {
                 }
                 return arg.hasPrefix("-o") && arg.count > 2 && writesOutside(String(arg.dropFirst(2)))
             }
-        case "rm":
-            return shortFlag("r") || shortFlag("R") || flags.contains("--recursive")
+        case "rm", "unlink":
+            return true
         case "chmod", "chown", "chgrp":
             return shortFlag("R") || flags.contains("--recursive")
         case "find":
@@ -573,7 +610,7 @@ enum AgentDecisionLog {
             "at": ISO8601DateFormatter().string(from: date),
             "agent": provider,
             "tool": tool,
-            "target": String(redacted(target).prefix(200)),
+            "target": String(redacted(loggable(target)).prefix(200)),
             "decision": decision,
         ]
         if let scope { entry["scope"] = String(redacted(scope).prefix(400)) }
@@ -586,10 +623,20 @@ enum AgentDecisionLog {
         if !manager.fileExists(atPath: url.path) {
             manager.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
         }
+        try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         guard let handle = try? FileHandle(forWritingTo: url) else { return }
         defer { try? handle.close() }
         _ = try? handle.seekToEnd()
         try? handle.write(contentsOf: line)
+    }
+
+    /// A web address keeps only its scheme and host: a path or query can be
+    /// a reset link or a token no pattern recognises.
+    static func loggable(_ target: String) -> String {
+        guard let url = URL(string: target), let scheme = url.scheme, let host = url.host,
+              ["http", "https"].contains(scheme.lowercased())
+        else { return target }
+        return "\(scheme)://\(host)"
     }
 
     static func redacted(_ text: String) -> String {

@@ -323,7 +323,6 @@ final class AgentHookBridge: ObservableObject {
         watchSocket()
         guard !isListening else { return }
         token = Self.loadOrCreateToken()
-        Self.refreshClaudeHooks()
 
         guard let socketPath = try? Self.socketPath() else { return }
 
@@ -621,7 +620,13 @@ final class AgentHookBridge: ObservableObject {
 
             request.shellCommand = Self.shellCommand(tool: tool, input: input)
 
-            let suggestions = AgentPermissionScope.usable(event["permission_suggestions"])
+            let offered = event["permission_suggestions"]
+            var suggestions: [[String: Any]] = []
+            if (offered as? [Any])?.isEmpty == false {
+                let cwd = event["cwd"] as? String
+                let ignored = await Task.detached { AgentPermissionScope.gitIgnoresLocalSettings(in: cwd) }.value
+                suggestions = AgentPermissionScope.usable(offered, localSettingsIgnored: ignored)
+            }
             if answerable, adapter?.decisionEncoding == .hookSpecificOutput,
                !suggestions.isEmpty, tool != "ExitPlanMode", !request.needsHeldAllow,
                let scope = AgentPermissionScope.describe(suggestions) {
@@ -961,7 +966,8 @@ final class AgentHookBridge: ObservableObject {
             let wasWorking = state.isWorking
             state.isWorking = false
             state.finishedAt = now
-            state.stopError = name == "StopFailure" ? Self.stopError(from: event) : nil
+            // Closing the session after a failed turn doesn't make it done.
+            if name != "SessionEnd" { state.stopError = name == "StopFailure" ? Self.stopError(from: event) : nil }
             finishedTurn = wasWorking
         case "AfterAgentResponse":
             // Cursor emits one of these per assistant message, including the
@@ -1729,14 +1735,6 @@ final class AgentHookBridge: ObservableObject {
             changed = true
         }
         return changed
-    }
-
-    private static func refreshClaudeHooks() {
-        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
-        guard let text = try? String(contentsOf: url, encoding: .utf8), text.contains(bridgeMarker),
-              let bridge = try? bridgeURL()
-        else { return }
-        installClaudeHooks(bridge: bridge.path)
     }
 
     private static func installClaudeHooks(bridge: String) {

@@ -1154,7 +1154,7 @@ final class AgentStopReasonTests: XCTestCase {
 final class AgentAlwaysAllowTests: XCTestCase {
     private let bashSuggestion: [String: Any] = [
         "type": "addRules", "behavior": "allow", "destination": "localSettings",
-        "rules": [["toolName": "Bash", "ruleContent": "npm --version"]],
+        "rules": [["toolName": "Bash", "ruleContent": "git status"]],
     ]
     private let editSuggestion: [String: Any] = ["type": "setMode", "mode": "acceptEdits", "destination": "session"]
 
@@ -1180,7 +1180,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
     func testClaudesOwnSuggestionsAreDescribed() throws {
         let bash = try XCTUnwrap(AgentPermissionScope.describe([bashSuggestion]))
         XCTAssertEqual(bash.label, "Don't ask again")
-        XCTAssertEqual(bash.detail, "Always allow Bash(npm --version) in this project")
+        XCTAssertEqual(bash.detail, "Always allow Bash(git status) in this project")
         let edits = try XCTUnwrap(AgentPermissionScope.describe([editSuggestion]))
         XCTAssertEqual(edits.label, "Allow all edits")
         XCTAssertEqual(edits.detail, "Accept every edit for this session")
@@ -1210,7 +1210,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
         let decision = try decision(await reply.value)
         XCTAssertEqual(decision["behavior"] as? String, "allow")
         let rules = try XCTUnwrap(decision["updatedPermissions"] as? [[String: Any]])
-        XCTAssertEqual(rules.first?["destination"] as? String, "localSettings")
+        XCTAssertEqual(rules.first?["destination"] as? String, "session", "no cwd, so git can't vouch for the local file")
     }
 
     @MainActor
@@ -1281,7 +1281,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
                         "git -c core.x=y push --force", "git --unknown-option push"] {
             XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
         }
-        for command in ["rm file.txt", "ls -la", "git push", "git push -u origin feat",
+        for command in ["ls -la", "git push", "git push -u origin feat",
                         "git reset HEAD file", "npm test", "chmod +x run.sh", "grep -r sudo .",
                         "git --version", "git -C repo status", "python3 -m pytest", "node build.js"] {
             XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
@@ -1324,11 +1324,12 @@ final class AgentPermissionHardeningTests: XCTestCase {
         XCTAssertTrue(AgentPermissionScope.usable([rule("Bash", "sudo:*")]).isEmpty)
         XCTAssertTrue(AgentPermissionScope.usable([rule("Bash", "git *")]).isEmpty)
         XCTAssertTrue(AgentPermissionScope.usable([rule("Bash", "npm test", destination: "userSettings")]).isEmpty)
-        XCTAssertEqual(AgentPermissionScope.usable([rule("Bash", "npm test:*")]).count, 1)
+        XCTAssertEqual(AgentPermissionScope.usable([rule("Bash", "git status:*")]).count, 1)
+        XCTAssertTrue(AgentPermissionScope.usable([rule("Bash", "npm test")]).isEmpty, "a test runner runs whatever the scripts say")
     }
 
     func testForwardedRuleIsRebuiltFromCheckedFields() throws {
-        var suggestion = rule("Bash", "npm test")
+        var suggestion = rule("Bash", "git status")
         suggestion["extra"] = "smuggled"
         let rebuilt = try XCTUnwrap(AgentPermissionScope.usable([suggestion]).first)
         XCTAssertNil(rebuilt["extra"])
@@ -1352,7 +1353,7 @@ final class AgentPermissionHardeningTests: XCTestCase {
 
 final class AgentPermissionScopeLimitsTests: XCTestCase {
     func testCommandPrefixRulesNeedAHarmlessProgram() {
-        for rule in ["npm test", "npm test:*", "swift build:*", "git status", "git log -5", "ls -la", "rg TODO"] {
+        for rule in ["git status", "git status:*", "git log -5", "ls -la", "rg TODO"] {
             XCTAssertTrue(AgentPermissionScope.safeCommandRule(rule), rule)
         }
         for rule in ["bash:*", "python3:*", "xargs:*", "git:*", "git push:*", "env FOO=1:*", "curl:*",
@@ -1360,7 +1361,8 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
                      "npm exec:*", "npm:*", "git submodule:*", "make:*", "sed:*", "tar:*",
                      "rg:*", "grep:*", "git log:*", "git diff:*", "git show:*", "git fetch:*", "npm run:*", "cat:*",
                      "go test:*", "go vet:*", "cargo test:*", "git -C . push --force", "git -C repo status",
-                     "npm test -- --watch:*", "env npm test", "npm test && rm x", "python3 -c x"] {
+                     "npm test -- --watch:*", "env npm test", "npm test && rm x", "python3 -c x",
+                     "npm test", "npm test:*", "swift build:*", "make test", "pytest"] {
             XCTAssertFalse(AgentPermissionScope.safeCommandRule(rule), rule)
         }
     }
@@ -1377,15 +1379,49 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
             XCTAssertNil(AgentPermissionScope.safeFolder(folder), folder)
         }
         XCTAssertNotNil(AgentPermissionScope.safeFolder("\(home)/projects/app"))
+        XCTAssertNil(AgentPermissionScope.safeFolder("\(home)/Documents"), "a whole home folder")
+        for rule in ["~/Documents/**", "\(home)/Documents/**", "/Volumes/Drive/**"] {
+            XCTAssertFalse(AgentPermissionScope.safePathOrDomainRule(rule), rule)
+        }
+        XCTAssertTrue(AgentPermissionScope.safePathOrDomainRule("~/Documents/app/**"))
     }
 
     func testRulesAreNeverSavedToTheCommittedProjectSettings() {
         for destination in ["projectSettings", "userSettings", "policySettings", "cliArg"] {
             let suggestion: [String: Any] = [
                 "type": "addRules", "behavior": "allow", "destination": destination,
-                "rules": [["toolName": "Bash", "ruleContent": "npm test"]],
+                "rules": [["toolName": "Bash", "ruleContent": "git status"]],
             ]
             XCTAssertTrue(AgentPermissionScope.usable([suggestion]).isEmpty, destination)
+        }
+    }
+
+    func testLocalRulesStayInTheSessionUnlessGitIgnoresTheFile() throws {
+        let local: [String: Any] = [
+            "type": "addRules", "behavior": "allow", "destination": "localSettings",
+            "rules": [["toolName": "Bash", "ruleContent": "git status"]],
+        ]
+        let unverified = try XCTUnwrap(AgentPermissionScope.usable([local]).first)
+        XCTAssertEqual(unverified["destination"] as? String, "session")
+        let ignored = try XCTUnwrap(AgentPermissionScope.usable([local], localSettingsIgnored: true).first)
+        XCTAssertEqual(ignored["destination"] as? String, "localSettings")
+        XCTAssertFalse(AgentPermissionScope.gitIgnoresLocalSettings(in: nil))
+    }
+
+    func testDecisionLogKeepsOnlyTheHostOfAWebAddress() {
+        XCTAssertEqual(AgentDecisionLog.loggable("https://example.com/reset/9f8e7d6c5b4a?x=1"), "https://example.com")
+        XCTAssertEqual(AgentDecisionLog.loggable("rm -rf build"), "rm -rf build")
+    }
+
+    func testUpdateLinksMustBeNanosOwnReleases() {
+        for good in ["https://github.com/valenxi0/Nano/releases/download/v0.3.0/Nano-0.3.0.dmg",
+                     "https://github.com/valenxi0/Nano/releases/tag/v0.3.0"] {
+            XCTAssertTrue(NanoUpdateChecker.isNanoRelease(URL(string: good)!), good)
+        }
+        for bad in ["http://github.com/valenxi0/Nano/releases/tag/v1", "https://evil.example/valenxi0/Nano/releases/x.dmg",
+                    "https://github.com/someone/Nano/releases/x.dmg", "https://github.com/valenxi0/Nano/archive/x.zip",
+                    "https://github.com:8443/valenxi0/Nano/releases/x.dmg"] {
+            XCTAssertFalse(NanoUpdateChecker.isNanoRelease(URL(string: bad)!), bad)
         }
     }
 
@@ -1420,7 +1456,7 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
                         "python3 -ce 'x'", "node --eval 'x'", "python3 -", "bash <<EOF", "awk 'BEGIN{system(\"x\")}'",
                         "echo x>~/.ssh/authorized_keys", "echo x >> /etc/hosts", "tee ~/.bashrc", "cp x ~/.zshrc",
                         "curl -o ~/.zshrc https://x", "git push -fu origin main", "git restore .", "git -c core.pager=x log",
-                        "psql -c 'DROP   TABLE x'", "ls >(rm x)", "kill -9 1",
+                        "psql -c 'DROP   TABLE x'", "ls >(rm x)", "kill -9 1", "rm -f notes.txt", "rm notes.txt",
                         String(repeating: "ls|", count: 300)] {
             XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
         }

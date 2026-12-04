@@ -1114,6 +1114,7 @@ struct AgentModuleView: View {
                         HoldToConfirmButton(title: String(localized: "Hold to allow")) {
                             hooks.respond(to: request.id, choice: option.id, held: true)
                         }
+                        .id(request.id)
                         .frame(maxWidth: .infinity)
                         .help(String(localized: "This command can destroy work. Hold to allow it."))
                     } else {
