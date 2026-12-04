@@ -1110,6 +1110,13 @@ struct AgentModuleView: View {
                     let modifiers = keyModifiers(request)
                     let keyed = modifiers != nil
                     let command = modifiers == .command ? "\u{2318}" : ""
+                    if primary && request.needsHeldAllow {
+                        HoldToConfirmButton(title: String(localized: "Hold to allow")) {
+                            hooks.respond(to: request.id, choice: option.id, held: true)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .help(String(localized: "This command can destroy work. Hold to allow it."))
+                    } else {
                     Button { hooks.respond(to: request.id, choice: option.id) } label: {
                         HStack(spacing: 6) {
                             Text(AgentApprovalCopy.optionLabel(option, preview: request.preview))
@@ -1138,7 +1145,8 @@ struct AgentModuleView: View {
                     }
                     .buttonStyle(.nanoPress)
                     .keyboardShortcut(Self.shortcut(primary: primary, cancel: option.id == 0, modifiers: modifiers))
-                    .help(option.label)
+                    .help(option.detail ?? option.label)
+                    }
                 }
 
                 if request.options.isEmpty {

@@ -1108,8 +1108,8 @@ private struct AgentNotificationCard: View {
                     if let allow = attention.options.first(where: { $0.id == 1 })
                         ?? attention.options.last {
                         if attention.needsHeldAllow {
-                            HoldToConfirmButton(title: String(localized: "Hold to allow"), tint: providerTint) {
-                                viewModel.hookBridge.respond(to: attention.requestID, choice: allow.id)
+                            HoldToConfirmButton(title: String(localized: "Hold to allow")) {
+                                viewModel.hookBridge.respond(to: attention.requestID, choice: allow.id, held: true)
                             }
                             .help(String(localized: "This command can destroy work. Hold to allow it."))
                         } else {
@@ -2080,9 +2080,8 @@ private struct ScrollForTheRestHint: ViewModifier {
 
 /// Allows only after a held press, filling as it is held: a quick click or
 /// Return can't approve a command that destroys work.
-private struct HoldToConfirmButton: View {
+struct HoldToConfirmButton: View {
     let title: String
-    let tint: Color
     let action: () -> Void
     @State private var progress: CGFloat = 0
     @State private var done = false

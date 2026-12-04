@@ -1075,7 +1075,12 @@ private struct DashboardAgentsWidget: View {
                         hookBridge.respond(to: request.id, choice: deny.id)
                     }
                 }
-                if let allow = request.options.first(where: { $0.id == 1 }) ?? request.options.last {
+                if let allow = request.options.first(where: { $0.id == 1 }) ?? request.options.last,
+                   allow.id == 1, request.needsHeldAllow {
+                    HoldToConfirmButton(title: String(localized: "Hold to allow")) {
+                        hookBridge.respond(to: request.id, choice: allow.id, held: true)
+                    }
+                } else if let allow = request.options.first(where: { $0.id == 1 }) ?? request.options.last {
                     DashboardPillButton(title: AgentApprovalCopy.optionLabel(allow, preview: request.preview), prominent: true) {
                         hookBridge.respond(to: request.id, choice: allow.id)
                     }
