@@ -149,7 +149,7 @@ struct StorageModuleView: View {
                 .islandButton(.quiet)
                 .help("Show in Finder")
                 .accessibilityLabel("Show \(suggestion.name) in Finder")
-                trashButton(suggestion)
+                if suggestion.canTrash { trashButton(suggestion) }
             }
         }
         .frame(height: Self.rowHeight - 1)
@@ -181,9 +181,8 @@ struct StorageModuleView: View {
         .accessibilityLabel(armed ? "Confirm moving \(suggestion.name) to the Trash" : "Move \(suggestion.name) to the Trash")
     }
 
-    /// Docker's cache lives in its own disk image; only Docker clears it.
     private var trashable: [StorageSuggestion] {
-        store.suggestions.filter { !$0.urls.isEmpty }
+        store.suggestions.filter(\.canTrash)
     }
 
     private static let allID = "storage.trashAll"

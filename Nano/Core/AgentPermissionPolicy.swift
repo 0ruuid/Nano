@@ -96,7 +96,8 @@ enum AgentCommandRisk {
     private static func isDestructive(_ command: String, depth: Int) -> Bool {
         // Bytes, not characters: a million combining marks is one character.
         guard depth < 4, command.utf8.count <= maxLength else { return true }
-        let command = withoutHeredocBodies(command)
+        // The shell drops a backslash and newline before it reads anything.
+        let command = withoutHeredocBodies(command.replacingOccurrences(of: "\\\n", with: ""))
         // `$'…'` reads `\'` as a quote where the splitter below doesn't, and
         // zsh runs `=(cmd)` and glob qualifiers like `*(e:'cmd':)`.
         if command.contains("$'") { return true }
@@ -107,7 +108,7 @@ enum AgentCommandRisk {
         // `| 'python3' x` is still python3: a quoted plain word keeps its
         // text, while quoted phrases (`rg 'a | bash b'`) go.
         let bare = withoutQuotes(
-            command.replacingOccurrences(of: #"(['"])([^\s'"|;&]*)\1"#, with: "$2", options: .regularExpression),
+            command.replacingOccurrences(of: #"(['"])([^\s'"|;&\\]*)\1"#, with: "$2", options: .regularExpression),
             double: true
         )
         .unescapedForPipes
@@ -439,7 +440,10 @@ enum AgentCommandRisk {
         // `GIT_PAGER`, `PATH`, `NODE_OPTIONS`, `DYLD_*` and many more run
         // code of their choosing. Only names known to be inert pass.
         if command.environment.contains(where: runsCode) { return true }
-        let program = command.program
+        // `python3.12` and `ruby3.3` are the interpreters they name.
+        let program = command.program.replacingOccurrences(
+            of: #"^(python|ruby|perl|php|node|lua)[\d.]+$"#, with: "$1", options: .regularExpression
+        )
         guard !program.isEmpty else { return false }
         if databaseClients.contains(program) || command.args.contains(where: { databaseClients.contains($0.lowercased()) }),
            sqlDestroys(segment) { return true }
@@ -508,15 +512,27 @@ enum AgentCommandRisk {
             // Each option with its value, in any spelling: `--x=v`, `--x v`,
             // `-xv`, `-x v`. The first letter that takes a value ends a short
             // cluster, so `-Ahello/o` is a user agent and not an output.
+            let output: Set<String> = [
+                "-o", "--output", "-O", "--output-document", "-P", "--directory-prefix", "--output-dir", "-D", "--dump-header",
+                "-c", "--cookie-jar", "--trace", "--trace-ascii", "--stderr", "--libcurl", "--etag-save", "--hsts", "--alt-svc",
+                "-a", "--append-output", "--output-file", "--save-cookies", "--warc-file", "--rejected-log",
+            ]
+            let readsFile: Set<String> = [
+                "--upload-file", "--post-file", "--body-file", "--config", "--execute", "--data-urlencode", "--form",
+                "--data", "--data-ascii", "--data-binary", "--json", "--header", "--url-query", "--cookie",
+            ]
             var options: [(name: String, value: String)] = []
             var index = 0
             while index < args.count {
                 let arg = args[index]
                 index += 1
+                // After `--` every word is an address.
+                if arg == "--" { break }
                 if arg.hasPrefix("--") {
                     if let equals = arg.firstIndex(of: "=") {
                         options.append((String(arg[..<equals]), String(arg[arg.index(after: equals)...])))
-                    } else if index < args.count, !args[index].hasPrefix("-") {
+                    } else if index < args.count, !args[index].hasPrefix("-") || output.contains(arg) || readsFile.contains(arg) {
+                        // A file option takes the next word even if it starts with `-`.
                         options.append((arg, args[index]))
                         index += 1
                     } else {
@@ -531,23 +547,23 @@ enum AgentCommandRisk {
                     options.append(("-" + String(arg[at]), value))
                 }
             }
-            let output: Set<String> = [
-                "-o", "--output", "-O", "--output-document", "-P", "--directory-prefix", "--output-dir", "-D", "--dump-header",
-                "-c", "--cookie-jar", "--trace", "--trace-ascii", "--stderr", "--libcurl", "--etag-save", "--hsts", "--alt-svc",
-                "-a", "--append-output", "--output-file",
-            ]
+            let curl = program == "curl"
             return options.contains { name, value in
                 switch name {
                 // A local file sent out, a config that can name one, or a
-                // wget command.
-                case "-T", "--upload-file", "--post-file", "--body-file", "-K", "--config", "-e", "--execute":
+                // wget command. Wget's `-T` is a timeout, curl's `-e` a referrer.
+                case "-T", "-K": return curl
+                case "-e": return !curl
+                case "--upload-file", "--post-file", "--body-file", "--config", "--execute":
                     return true
                 case "--data-urlencode":
                     return value.contains("@")
                 case "-F", "--form":
                     return value.hasPrefix("@") || value.hasPrefix("<") || value.contains("=@") || value.contains("=<")
-                case "-d", "--data", "--data-ascii", "--data-binary", "--json", "-H", "--header", "--url-query":
-                    return value.hasPrefix("@") || value.hasPrefix("+@")
+                case "--url-query":
+                    return value.contains("@")
+                case "-d", "--data", "--data-ascii", "--data-binary", "--json", "-H", "--header":
+                    return value.hasPrefix("@")
                 case "-b", "--cookie":
                     return !value.contains("=")
                 default:

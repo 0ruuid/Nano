@@ -75,6 +75,11 @@ struct StorageSuggestion: Identifiable, Equatable, Sendable {
     let urls: [URL]
 
     var id: String { name }
+
+    /// The Trash itself is emptied in Finder, never moved into itself.
+    var canTrash: Bool {
+        !urls.isEmpty && !urls.contains { $0.standardizedFileURL.lastPathComponent == ".Trash" }
+    }
 }
 
 struct StorageDisk: Equatable, Sendable {
@@ -195,10 +200,13 @@ final class StorageStore: ObservableObject {
     /// Moves the suggestion's folders to the Trash, where they can be put
     /// back until it's emptied. Only ever on the user's click.
     func trash(_ suggestion: StorageSuggestion) {
+        guard suggestion.canTrash else { return }
+        var moved = true
         for url in suggestion.urls {
-            try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+            if (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) == nil { moved = false }
         }
-        suggestions.removeAll { $0.id == suggestion.id }
+        // A row stays when a folder couldn't move, so it doesn't look cleared.
+        if moved { suggestions.removeAll { $0.id == suggestion.id } }
         disk = Self.startupDisk()
     }
 

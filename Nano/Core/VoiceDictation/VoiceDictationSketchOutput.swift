@@ -566,10 +566,15 @@ enum VoiceDictationSketchStorage {
 
     nonisolated static func purge(olderThan cutoff: Date) {
         let manager = FileManager.default
-        guard let folders = try? manager.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: [.creationDateKey], options: .skipsHiddenFiles
-        ) else { return }
-        for folder in folders where folder.hasDirectoryPath || folder.pathExtension == "mp4" {
+        // Only Nano's own folder: if any part of the path is a link to
+        // somewhere else, delete nothing.
+        guard directory.resolvingSymlinksInPath().path == directory.standardizedFileURL.path,
+              let folders = try? manager.contentsOfDirectory(
+                  at: directory, includingPropertiesForKeys: [.creationDateKey, .isSymbolicLinkKey], options: .skipsHiddenFiles
+              )
+        else { return }
+        for folder in folders where folder.lastPathComponent.hasPrefix("sketch-") || folder.pathExtension == "mp4" {
+            guard (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink != true else { continue }
             let created = (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantFuture
             if created < cutoff { try? manager.removeItem(at: folder) }
         }

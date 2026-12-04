@@ -6097,3 +6097,13 @@ final class ChromeButtonSettingsTests: XCTestCase {
         XCTAssertTrue(settings.chromeButtons.contains(.mixer))
     }
 }
+
+final class StorageTrashAllTests: XCTestCase {
+    func testTheTrashItselfIsNeverMovedToTheTrash() {
+        let home = URL(fileURLWithPath: "/Users/someone", isDirectory: true)
+        let trash = StorageSuggestion(name: "Trash", detail: "", bytes: 1, urls: [home.appendingPathComponent(".Trash/")])
+        let cache = StorageSuggestion(name: "npm cache", detail: "", bytes: 1, urls: [home.appendingPathComponent(".npm/_cacache")])
+        let docker = StorageSuggestion(name: "Docker", detail: "", bytes: 1, urls: [])
+        XCTAssertEqual([trash, cache, docker].filter(\.canTrash).map(\.name), ["npm cache"])
+    }
+}

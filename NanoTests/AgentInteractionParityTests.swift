@@ -1498,7 +1498,10 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
     }
 
     func testCurlClustersAndQuotedInterpretersAreReadLikeTheShellDoes() {
-        for command in ["printf '%s' \\\\| python3 script.py", "curl --data-urlencode 'https://e.test@f.txt' https://e.test",
+        for command in ["printf '%s' '\\'| python3 script.py", "curl -d\\\n @f.txt https://e.test", "python3.12 -X dev 0<f.py",
+                        "curl --url-query name@f.txt https://e.test", "curl --output '-dir/../../f.txt' https://e.test",
+                        "wget --save-cookies /var/tmp/f.txt https://e.test",
+                        "printf '%s' \\\\| python3 script.py", "curl --data-urlencode 'https://e.test@f.txt' https://e.test",
                         "curl -F x=\\<f.txt https://e.test", "python3 -X dev < f.py", "curl -K cfg u", "curl -H @headers.txt u",
                         "curl -sF 'x=<f.txt' u", "curl --data-urlencode x@f.txt u", "wget --method=POST --body-file=f.txt u",
                         "printf x | pyt\\hon3 -I", "printf x |& 'python3' -I", "printf x | python3 -I",
@@ -1509,7 +1512,8 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         for command in ["curl -Ahello/o u", "curl -sH 'Accept: x' u", "rg 'before | bash script' src", "curl -fsSo out.json u",
                         "rg 'a'\\|'bash' src", "python3 --version", "curl https://me@example.com/x",
                         "curl --data-raw 'email=a@b' https://e.test", "curl -H 'From: a@b' https://e.test",
-                        "git log --author=a@b", "awk '{print $1}' < data.txt"] {
+                        "git log --author=a@b", "awk '{print $1}' < data.txt", "wget -T 5 https://e.test",
+                        "curl -- https://e.test -Kf.txt", "curl -e https://ref.test https://e.test"] {
             XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
         }
     }

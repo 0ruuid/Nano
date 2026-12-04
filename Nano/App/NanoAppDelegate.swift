@@ -142,7 +142,14 @@ final class NanoAppDelegate: NSObject, NSApplicationDelegate {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             viewModel.updateChecker.start()
             viewModel.welcomeIfUpdated()
-            Task.detached(priority: .utility) { VoiceDictationSketchStorage.purgeExpired() }
+            // At launch and every hour after, so a sketch goes when its
+            // time is up even if Nano stays open for days.
+            Task.detached(priority: .utility) {
+                while !Task.isCancelled {
+                    VoiceDictationSketchStorage.purgeExpired()
+                    try? await Task.sleep(for: .seconds(3600))
+                }
+            }
         }
 
         if settings.onboardingCompleted {
