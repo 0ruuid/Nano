@@ -70,6 +70,16 @@ final class TokenStatisticsTests: XCTestCase {
         XCTAssertEqual(stats.days.last?.models, ["a": 50, "b": 40, NanoTokenStatistics.otherModels: 8])
     }
 
+    func testChartModelsKnowTheAgentMostOfTheirTokensCameFrom() {
+        let stats = make([
+            row("2026-12-02", "opus", output: 100),
+            row("2026-12-02", "opus", provider: "kimi", output: 10),
+            row("2026-12-02", "gpt", provider: "codex", output: 50),
+        ], days: 1)
+        XCTAssertEqual(stats.chartProviders["opus"], "claude")
+        XCTAssertEqual(stats.chartProviders["gpt"], "codex")
+    }
+
     func testCacheHitRateIsTheCachedShareOfInput() {
         let stats = make([row("2026-12-02", "opus", input: 25, cacheRead: 75, output: 1000)], days: 1)
         XCTAssertEqual(stats.cacheHitRate ?? 0, 0.75, accuracy: 0.0001)

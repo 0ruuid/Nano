@@ -32,6 +32,9 @@ struct NanoTokenStatistics: Equatable, Sendable {
     let models: [Share]
     /// The chart's series: the heaviest models by name, the rest as one.
     let chartModels: [String]
+    /// The agent each chart model's tokens mostly came from, so the chart can
+    /// use the colours the rest of the usage page gives that agent.
+    let chartProviders: [String: String]
 
     var activeDays: Int { days.filter { $0.counts.total > 0 }.count }
     var busiestDay: Day? {
@@ -78,6 +81,7 @@ struct NanoTokenStatistics: Equatable, Sendable {
         var cost = 0
         var unpriced: Set<String> = []
         var providers: [String: Share] = [:]
+        var modelProviders: [String: [String: Int]] = [:]
         var models: [String: Share] = [:]
 
         for row in rows {
@@ -91,6 +95,7 @@ struct NanoTokenStatistics: Equatable, Sendable {
             if !row.priced { unpriced.insert(row.model) }
             providers[row.provider, default: Share(name: row.provider)].add(row)
             models[model, default: Share(name: model)].add(row)
+            modelProviders[model, default: [:]][row.provider, default: 0] += row.counts.total
         }
 
         let byWeight: (Share, Share) -> Bool = {
@@ -117,7 +122,10 @@ struct NanoTokenStatistics: Equatable, Sendable {
             unpricedModels: unpriced,
             providers: providers.values.filter { $0.counts.total > 0 }.sorted(by: byWeight),
             models: rankedModels,
-            chartModels: chart
+            chartModels: chart,
+            chartProviders: modelProviders.compactMapValues { tokens in
+                tokens.max { $0.value != $1.value ? $0.value < $1.value : $0.key > $1.key }?.key
+            }
         )
     }
 

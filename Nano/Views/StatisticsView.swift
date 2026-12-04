@@ -77,7 +77,7 @@ struct UsageModelChart: View {
                 .foregroundStyle(by: .value("Model", bar.model))
                 .cornerRadius(2)
             }
-            .chartForegroundStyleScale(domain: stats.chartModels, range: Self.palette(stats.chartModels.count))
+            .chartForegroundStyleScale(domain: stats.chartModels, range: Self.palette(for: stats))
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { _ in
                     AxisValueLabel(format: .dateTime.day().month(.abbreviated))
@@ -96,12 +96,14 @@ struct UsageModelChart: View {
             }
             .chartLegend(.hidden)
             .frame(height: 96)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Self.summary(stats))
             legend
         }
     }
 
     private var legend: some View {
-        let colors = Self.palette(stats.chartModels.count)
+        let colors = Self.palette(for: stats)
         return NanoFlowLayout(spacing: 10) {
             ForEach(Array(stats.chartModels.enumerated()), id: \.element) { index, model in
                 HStack(spacing: 4) {
@@ -114,18 +116,30 @@ struct UsageModelChart: View {
         }
     }
 
-    /// Distinct hues for the chart's models; "Other models", when there is
-    /// one, is grey.
-    static func palette(_ count: Int) -> [Color] {
-        let hues: [Color] = [
-            Color(red: 0.36, green: 0.55, blue: 0.98), Color(red: 0.95, green: 0.55, blue: 0.25),
-            Color(red: 0.30, green: 0.75, blue: 0.55), Color(red: 0.75, green: 0.45, blue: 0.90),
-            Color(red: 0.95, green: 0.75, blue: 0.25), Color(red: 0.90, green: 0.40, blue: 0.50),
-        ]
-        guard count > 0 else { return [] }
-        var colors = (0..<count).map { hues[$0 % hues.count] }
-        if count > 5 { colors[count - 1] = .gray }
-        return colors
+    /// Each model in its agent's colour, as the rest of the usage page draws
+    /// it: the agent's heaviest model brightest, then fainter. "Other models"
+    /// is grey.
+    static func palette(for stats: NanoTokenStatistics) -> [Color] {
+        var shown: [String: Int] = [:]
+        return stats.chartModels.map { model in
+            guard model != NanoTokenStatistics.otherModels,
+                  let provider = stats.chartProviders[model]
+            else { return .gray }
+            let rank = shown[provider, default: 0]
+            shown[provider] = rank + 1
+            let base = AgentProviderID(rawValue: provider)?.accentColor ?? .white
+            return base.opacity([1, 0.62, 0.4, 0.26][min(rank, 3)])
+        }
+    }
+
+    static func summary(_ stats: NanoTokenStatistics) -> String {
+        guard let busiest = stats.busiestDay else { return String(localized: "Tokens by day") }
+        let day = busiest.date.formatted(.dateTime.day().month(.wide))
+        let tokens = AgentModuleView.compact(busiest.counts.total)
+        if let top = stats.models.first {
+            return String(localized: "Tokens by day. Busiest day \(day), \(tokens) tokens. Most used: \(top.name).")
+        }
+        return String(localized: "Tokens by day. Busiest day \(day), \(tokens) tokens.")
     }
 }
 
@@ -133,6 +147,8 @@ struct UsageModelChart: View {
 /// themselves to the width they are given.
 struct StatisticsHeatmap: View {
     let days: [NanoTokenStatistics.Day]
+    /// Off when the page already titles the section.
+    var showsTitle = true
 
     var body: some View {
         let calendar = Calendar.current
@@ -144,9 +160,11 @@ struct StatisticsHeatmap: View {
         let gap: CGFloat = 2
 
         VStack(alignment: .leading, spacing: 6) {
-            Text("Last year")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.5))
+            if showsTitle {
+                Text("Last year")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
             // As wide as the page: square cells, so the height follows the
             // width (a column is a cell and a gap wide, a row likewise).
             GeometryReader { proxy in
@@ -162,7 +180,18 @@ struct StatisticsHeatmap: View {
                 }
             }
             .aspectRatio(CGFloat(max(weeks.count, 1)) / 7, contentMode: .fit)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary)
         }
+    }
+
+    private var summary: String {
+        let active = days.filter { $0.counts.total > 0 }.count
+        guard let busiest = days.max(by: { $0.counts.total < $1.counts.total }), busiest.counts.total > 0 else {
+            return String(localized: "No tokens in the last year")
+        }
+        let day = busiest.date.formatted(.dateTime.day().month(.wide).year())
+        return String(localized: "Last year: \(active) active days. Busiest day \(day), \(AgentModuleView.compact(busiest.counts.total)) tokens.")
     }
 
     @ViewBuilder

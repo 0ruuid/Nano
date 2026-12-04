@@ -3439,6 +3439,15 @@ struct AgentUsageDetailView: View {
                 headline(totals)
                     .nanoRevealRow(0)
                 if window != .today {
+                    // Lifetime's facts cover the last year, as the heatmap
+                    // does, so the pair says so once, above both.
+                    if window == .lifetime {
+                        Text("Last year")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.5))
+                            .padding(.bottom, -8)
+                            .nanoRevealRow(1)
+                    }
                     // A streak runs past the picker's range, so it is counted
                     // over the last year whatever the range.
                     UsageStatTiles(
@@ -3451,7 +3460,7 @@ struct AgentUsageDetailView: View {
                     // A year of days reads better as a calendar than as
                     // 365 thin bars.
                     if window == .lifetime {
-                        StatisticsHeatmap(days: stats.days)
+                        StatisticsHeatmap(days: stats.days, showsTitle: false)
                             .nanoRevealRow(1)
                     } else if stats.counts.total > 0 {
                         UsageModelChart(stats: stats)
