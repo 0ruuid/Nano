@@ -566,8 +566,14 @@ enum VoiceDictationSketchStorage {
 
     /// Only what Nano wrote: `sketch-20261204-100631` folders, and
     /// `recording-<UUID>.mp4` files a sketch left behind.
-    private nonisolated static let ownFolder = #"^sketch-\d{8}-\d{6}$"#
-    private nonisolated static let ownRecording = #"^recording-[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\.mp4$"#
+    /// `\A`, `\z` and `[0-9]`: `$` would allow a trailing newline and
+    /// `\d` any script's digits.
+    private nonisolated static let ownFolder = #"\Asketch-[0-9]{8}-[0-9]{6}\z"#
+    private nonisolated static let ownRecording = #"\Arecording-[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}\.mp4\z"#
+
+    nonisolated static func isOwn(_ name: String, folder: Bool) -> Bool {
+        name.range(of: folder ? ownFolder : ownRecording, options: .regularExpression) != nil
+    }
 
     /// Nano's own folder, with no part of its path a link elsewhere.
     private nonisolated static var directoryIsOwn: Bool {
@@ -584,9 +590,8 @@ enum VoiceDictationSketchStorage {
             guard let values = try? entry.resourceValues(forKeys: keys), values.isSymbolicLink != true,
                   let created = values.creationDate, created < cutoff
             else { continue }
-            let name = entry.lastPathComponent
-            let ours = (values.isDirectory == true && name.range(of: ownFolder, options: .regularExpression) != nil)
-                || (values.isRegularFile == true && name.range(of: ownRecording, options: .regularExpression) != nil)
+            let ours = values.isDirectory == true ? isOwn(entry.lastPathComponent, folder: true)
+                : values.isRegularFile == true && isOwn(entry.lastPathComponent, folder: false)
             // Checked again right before each removal, in case the folder
             // was swapped for a link while this ran.
             if ours, directoryIsOwn { try? manager.removeItem(at: entry) }

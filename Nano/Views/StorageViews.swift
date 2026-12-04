@@ -212,7 +212,7 @@ struct StorageModuleView: View {
         .islandButton(armed ? .danger : .ghost)
         .help(armed
             ? "Click again to move all \(items.count) to the Trash"
-            : "Move every suggestion, \(Self.bytes(items.reduce(0) { $0 + $1.bytes })), to the Trash. You can put them back from there.")
+            : "Move every suggestion with a trash button, \(Self.bytes(items.reduce(0) { $0 + $1.bytes })), to the Trash. You can put them back from there.")
         .accessibilityLabel(armed ? "Confirm moving all \(items.count) suggestions to the Trash" : "Move all suggestions to the Trash")
     }
 

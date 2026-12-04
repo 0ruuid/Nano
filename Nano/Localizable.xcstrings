@@ -10777,12 +10777,12 @@
         }
       }
     },
-    "Move every suggestion, %@, to the Trash. You can put them back from there.": {
+    "Move every suggestion with a trash button, %@, to the Trash. You can put them back from there.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tüm önerileri (%@) Çöp Sepeti'ne taşı. Oradan geri koyabilirsin."
+            "value": "Çöp kutusu düğmesi olan tüm önerileri (%@) Çöp Sepeti'ne taşı. Oradan geri koyabilirsin."
           }
         }
       }

@@ -6124,3 +6124,15 @@ final class StorageTrashAllTests: XCTestCase {
         XCTAssertFalse(StorageSuggestion.isPlain(workspace, home: home), "outside home")
     }
 }
+
+final class SketchPurgeNameTests: XCTestCase {
+    func testOnlyNamesNanoWritesArePurged() {
+        XCTAssertTrue(VoiceDictationSketchStorage.isOwn("sketch-20261204-100631", folder: true))
+        XCTAssertTrue(VoiceDictationSketchStorage.isOwn("recording-\(UUID().uuidString).mp4", folder: false))
+        for name in ["sketch-20261204-100631\n", "sketch-２０２６１２０４-100631", "sketch-notes", "vacation.mp4", "sketch-20261204-100631x"] {
+            XCTAssertFalse(VoiceDictationSketchStorage.isOwn(name, folder: true), name)
+        }
+        XCTAssertFalse(VoiceDictationSketchStorage.isOwn("recording-\(UUID().uuidString).mp4\n", folder: false))
+        XCTAssertFalse(VoiceDictationSketchStorage.isOwn("sketch-notes.txt", folder: false))
+    }
+}

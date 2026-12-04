@@ -210,9 +210,10 @@ final class StorageStore: ObservableObject {
     /// back until it's emptied. Only ever on the user's click.
     func trash(_ suggestion: StorageSuggestion) {
         guard suggestion.canTrash else { return }
-        let failed = suggestion.urls.filter { url in
-            guard StorageSuggestion.isPlain(url) else { return true }
-            return (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) == nil
+        // A folder that became a link since the scan is dropped, not
+        // moved or measured again.
+        let failed = suggestion.urls.filter { StorageSuggestion.isPlain($0) }.filter { url in
+            (try? FileManager.default.trashItem(at: url, resultingItemURL: nil)) == nil
         }
         // What couldn't move stays as the row, so it doesn't look cleared
         // and a retry only tries those.
