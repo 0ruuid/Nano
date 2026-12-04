@@ -1151,19 +1151,6 @@ final class AgentStopReasonTests: XCTestCase {
     }
 }
 
-/// A project folder holding `src/main.swift`, `docs/notes.md` and the
-/// folder `src/docs`, since a saved rule must name a file that exists.
-let ruleProjectFolder: String = {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("nano-rules-\(UUID().uuidString)")
-    for folder in ["src/docs", "docs"] {
-        try? FileManager.default.createDirectory(at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
-    }
-    for file in ["src/main.swift", "docs/notes.md", "src/docs/a.md"] {
-        FileManager.default.createFile(atPath: root.appendingPathComponent(file).path, contents: Data())
-    }
-    return root.resolvingSymlinksInPath().path
-}()
-
 final class AgentAlwaysAllowTests: XCTestCase {
     private let readSuggestion: [String: Any] = [
         "type": "addRules", "behavior": "allow", "destination": "localSettings",
@@ -1191,9 +1178,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
     }
 
     func testClaudesOwnSuggestionsAreDescribed() throws {
-        let bash = try XCTUnwrap(AgentPermissionScope.describe([readSuggestion]))
-        XCTAssertEqual(bash.label, "Don't ask again")
-        XCTAssertEqual(bash.detail, "Always allow Read(src/main.swift) in this project")
+        XCTAssertNil(AgentPermissionScope.describe([readSuggestion]), "a saved file rule is never offered")
         let edits = try XCTUnwrap(AgentPermissionScope.describe([editSuggestion]))
         XCTAssertEqual(edits.label, "Allow all edits")
         XCTAssertEqual(edits.detail, "Accept every edit for this session")
@@ -1203,7 +1188,8 @@ final class AgentAlwaysAllowTests: XCTestCase {
         let bypass: [String: Any] = ["type": "setMode", "mode": "bypassPermissions", "destination": "session"]
         let deny: [String: Any] = ["type": "addRules", "behavior": "deny", "destination": "session",
                                    "rules": [["toolName": "Bash"]]]
-        XCTAssertEqual(AgentPermissionScope.usable([bypass, deny, readSuggestion], projectFolder: ruleProjectFolder).count, 1)
+        XCTAssertTrue(AgentPermissionScope.usable([bypass, deny, readSuggestion]).isEmpty)
+        XCTAssertEqual(AgentPermissionScope.usable([bypass, readSuggestion, editSuggestion]).count, 1)
         XCTAssertTrue(AgentPermissionScope.usable("nonsense").isEmpty)
     }
 
@@ -1213,7 +1199,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
         let data = try payload([
             "hook_event_name": "PermissionRequest", "session_id": "always-1",
             "tool_name": "Read", "tool_input": ["file_path": "src/main.swift"],
-            "permission_suggestions": [readSuggestion], "cwd": ruleProjectFolder,
+            "permission_suggestions": [readSuggestion, editSuggestion],
         ])
         let reply = Task { await bridge.handle(data) }
         let request = try await waitForPending(bridge)
@@ -1223,7 +1209,9 @@ final class AgentAlwaysAllowTests: XCTestCase {
         let decision = try decision(await reply.value)
         XCTAssertEqual(decision["behavior"] as? String, "allow")
         let rules = try XCTUnwrap(decision["updatedPermissions"] as? [[String: Any]])
-        XCTAssertEqual(rules.first?["destination"] as? String, "session", "not a git repository, so git can't vouch for the local file")
+        XCTAssertEqual(rules.count, 1, "the file rule is dropped")
+        XCTAssertEqual(rules.first?["mode"] as? String, "acceptEdits")
+        XCTAssertEqual(rules.first?["destination"] as? String, "session")
     }
 
     @MainActor
@@ -1232,7 +1220,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
         let data = try payload([
             "hook_event_name": "PermissionRequest", "session_id": "always-2",
             "tool_name": "Read", "tool_input": ["file_path": "src/main.swift"],
-            "permission_suggestions": [readSuggestion], "cwd": ruleProjectFolder,
+            "permission_suggestions": [readSuggestion, editSuggestion],
         ])
         let reply = Task { await bridge.handle(data) }
         let request = try await waitForPending(bridge)
@@ -1269,7 +1257,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
         let data = try payload([
             "hook_event_name": "PermissionRequest", "session_id": "always-3",
             "tool_name": "Bash", "tool_input": ["command": "rm -rf build"],
-            "permission_suggestions": [readSuggestion], "cwd": ruleProjectFolder,
+            "permission_suggestions": [readSuggestion, editSuggestion],
         ])
         let reply = Task { await bridge.handle(data) }
         let request = try await waitForPending(bridge)
@@ -1330,31 +1318,21 @@ final class AgentPermissionHardeningTests: XCTestCase {
         return ["type": "addRules", "behavior": "allow", "destination": destination, "rules": [rule]]
     }
 
-    func testOnlyOneNamedFileToReadOrEditIsKept() {
-        XCTAssertTrue(AgentPermissionScope.usable([rule("Read", nil)]).isEmpty, "a bare tool rule allows everything")
-        for (tool, content) in [("Bash", "git status"), ("Bash", "git diff"), ("Bash", "grep -RS needle src"),
-                                ("WebFetch", "domain:service.example.org"), ("Read", "src/**"), ("Read", "src/*"),
-                                ("Write", "docs/notes.txt"), ("Grep", "src/main.swift"), ("Glob", "src/main.swift")] {
-            XCTAssertTrue(AgentPermissionScope.usable([rule(tool, content)]).isEmpty, "\(tool)(\(content))")
+    func testNoSavedRuleIsKept() {
+        for (tool, content) in [("Read", nil), ("Read", "src/main.swift"), ("Edit", "docs/notes.md"), ("Edit", "src/docs"),
+                                ("Bash", "git status"), ("WebFetch", "domain:service.example.org"), ("Read", "src/**")] as [(String, String?)] {
+            XCTAssertTrue(AgentPermissionScope.usable([rule(tool, content)]).isEmpty, "\(tool)(\(content ?? ""))")
         }
-        let folder = ruleProjectFolder
-        XCTAssertTrue(AgentPermissionScope.usable([rule("Read", "src/main.swift", destination: "userSettings")], projectFolder: folder).isEmpty)
-        XCTAssertEqual(AgentPermissionScope.usable([rule("Read", "src/main.swift")], projectFolder: folder).count, 1)
-        XCTAssertEqual(AgentPermissionScope.usable([rule("Edit", "docs/notes.md")], projectFolder: folder).count, 1)
-        XCTAssertEqual(AgentPermissionScope.usable([rule("Edit", "/src/main.swift")], projectFolder: folder).count, 1)
-        // A folder's rule covers everything in it, and a missing path could become one.
-        for content in ["src/docs", "src/docs/", "src/docs/.", "./src/docs", "src/missing.swift", "docs"] {
-            XCTAssertTrue(AgentPermissionScope.usable([rule("Edit", content)], projectFolder: folder).isEmpty, content)
-        }
-        XCTAssertTrue(AgentPermissionScope.usable([rule("Read", "src/main.swift")]).isEmpty, "no folder to place it in")
+        let folder: [String: Any] = ["type": "addDirectories", "directories": ["/Volumes/Drive/app"], "destination": "session"]
+        XCTAssertTrue(AgentPermissionScope.usable([folder]).isEmpty, "a folder grant reaches everything in it")
+        let project: [String: Any] = ["type": "setMode", "mode": "acceptEdits", "destination": "localSettings"]
+        XCTAssertTrue(AgentPermissionScope.usable([project]).isEmpty, "edits are accepted for the session only")
     }
 
     func testForwardedRuleIsRebuiltFromCheckedFields() throws {
-        var suggestion = rule("Read", "src/main.swift")
-        suggestion["extra"] = "smuggled"
-        let rebuilt = try XCTUnwrap(AgentPermissionScope.usable([suggestion], projectFolder: ruleProjectFolder).first)
-        XCTAssertNil(rebuilt["extra"])
-        XCTAssertEqual(Set(rebuilt.keys), ["type", "behavior", "destination", "rules"])
+        let suggestion: [String: Any] = ["type": "setMode", "mode": "acceptEdits", "destination": "session", "extra": "smuggled"]
+        let rebuilt = try XCTUnwrap(AgentPermissionScope.usable([suggestion]).first)
+        XCTAssertEqual(Set(rebuilt.keys), ["type", "mode", "destination"])
     }
 
     func testWrappedDestructiveCommandsAreCaught() {
@@ -1373,29 +1351,6 @@ final class AgentPermissionHardeningTests: XCTestCase {
 }
 
 final class AgentPermissionScopeLimitsTests: XCTestCase {
-    func testFileAndFolderRulesMustNameSomething() {
-        for rule in ["**", "/**", "~/**", "//**", "domain:*", "domain:docs.swift.org", "../x", "src/../../x", "~/.ssh/x",
-                     "~/.aws/credentials", "src/**"] {
-            XCTAssertFalse(AgentPermissionScope.safeFileRule(rule), rule)
-        }
-        XCTAssertTrue(AgentPermissionScope.safeFileRule("src/main.swift"))
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        for folder in ["/", "/Users", home, "\(home)/projects/..", "relative/path", "\(home)/.ssh/keys",
-                       "/System/Library/x", "/usr/local/bin"] {
-            XCTAssertNil(AgentPermissionScope.safeFolder(folder), folder)
-        }
-        XCTAssertNotNil(AgentPermissionScope.safeFolder("\(home)/projects/app"))
-        XCTAssertNil(AgentPermissionScope.safeFolder("\(home)/Documents"), "a whole home folder")
-        for folder in ["\(home)/projects/app/.git", "\(home)/projects/app/.claude", "/Volumes/Drive/app/.vscode/x"] {
-            XCTAssertNil(AgentPermissionScope.safeFolder(folder), folder)
-        }
-        for rule in ["~/notes.md", "//Volumes/Drive/x.txt"] {
-            XCTAssertFalse(AgentPermissionScope.safeFileRule(rule), rule)
-        }
-        XCTAssertTrue(AgentPermissionScope.safeFileRule("~/Documents/app/notes.md"))
-        XCTAssertTrue(AgentPermissionScope.safeFileRule("/src/main.swift"), "anchored at the project")
-    }
-
     func testRulesAreNeverSavedToTheCommittedProjectSettings() {
         for destination in ["projectSettings", "userSettings", "policySettings", "cliArg"] {
             let suggestion: [String: Any] = [
@@ -1404,18 +1359,6 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
             ]
             XCTAssertTrue(AgentPermissionScope.usable([suggestion]).isEmpty, destination)
         }
-    }
-
-    func testLocalRulesStayInTheSessionUnlessGitIgnoresTheFile() throws {
-        let local: [String: Any] = [
-            "type": "addRules", "behavior": "allow", "destination": "localSettings",
-            "rules": [["toolName": "Read", "ruleContent": "src/main.swift"]],
-        ]
-        let unverified = try XCTUnwrap(AgentPermissionScope.usable([local], projectFolder: ruleProjectFolder).first)
-        XCTAssertEqual(unverified["destination"] as? String, "session")
-        let ignored = try XCTUnwrap(AgentPermissionScope.usable([local], localSettingsIgnored: true, projectFolder: ruleProjectFolder).first)
-        XCTAssertEqual(ignored["destination"] as? String, "localSettings")
-        XCTAssertFalse(AgentPermissionScope.gitIgnoresLocalSettings(in: nil))
     }
 
     func testDecisionLogKeepsOnlyTheHostOfAWebAddress() {
@@ -1491,13 +1434,6 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         }
     }
 
-    func testRuleContentRefusesWhatCouldReachPastTheProject() {
-        for path in ["~/.SSH/id_rsa", "~/./.aws/x", "~/Library/Keychains/x", "~/.config/gh/x", "~/.zshrc", "../../x"] {
-            XCTAssertFalse(AgentPermissionScope.safeFileRule(path), path)
-        }
-        XCTAssertNil(AgentPermissionScope.safeFolder(NSHomeDirectory() + "/Library"))
-    }
-
     func testDecisionLogBlanksFlagAndCookieSecrets() {
         for (input, secret) in [("--client-secret abc123", "abc123"), ("--access-key abc123", "abc123"),
                                 ("curl -b 'session=abc123' x", "abc123"), ("mysql -pabc123", "abc123"),
@@ -1541,13 +1477,6 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         }
     }
 
-    func testSavedRulesArePlainPathsInsideTheProject() {
-        for rule in ["/.en[v]", ".git/h*/pre-commit", ".claude", ".git/config", ".vscode/tasks.json", "~/.local/bin/x",
-                     "~root/.ssh/x", "$HOME/.ssh/x", "https://evil.com/x", "src/.env", "~/Documents/.", "config"] {
-            XCTAssertFalse(AgentPermissionScope.safeFileRule(rule), rule)
-        }
-    }
-
     func testDecisionLogKeepsOnlyTheProgramOfACommand() {
         XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "git push --force origin main"), "git push")
         XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "curl -u me:hunter2 https://x"), "curl")
@@ -1563,14 +1492,20 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
             ["type": "setMode", "mode": "acceptEdits", "destination": "session"],
             ["type": "addDirectories", "directories": ["/Volumes/Drive/app"], "destination": "session"],
         ]), "addRules (project), setMode (session), addDirectories (session)")
+        XCTAssertEqual(AgentPermissionScope.logScope(Array(repeating: ["type": "addRules", "destination": "session"], count: 25)
+                                                     + [["type": "addDirectories", "destination": "localSettings"]]),
+                       "addRules (session), addDirectories (project)")
     }
 
     func testCurlClustersAndQuotedInterpretersAreReadLikeTheShellDoes() {
-        for command in ["curl -fT .env u", "curl -sd@.env u", "curl -fsSo/var/tmp/x u", "printf x | 'python3' /dev/stdin",
+        for command in ["curl -sF 'x=<f.txt' u", "curl --data-urlencode x@f.txt u", "wget --method=POST --body-file=f.txt u",
+                        "printf x | pyt\\hon3 -I", "printf x |& 'python3' -I", "printf x | python3 -I",
+                        "curl -fT .env u", "curl -sd@.env u", "curl -fsSo/var/tmp/x u", "printf x | 'python3' /dev/stdin",
                         "printf x | \"python3\" x.py", "printf x | py'thon3' x.py", "wget -qe 'x' u"] {
             XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
         }
-        for command in ["curl -Ahello/o u", "curl -sH 'Accept: x' u", "rg 'before | bash script' src", "curl -fsSo out.json u"] {
+        for command in ["curl -Ahello/o u", "curl -sH 'Accept: x' u", "rg 'before | bash script' src", "curl -fsSo out.json u",
+                        "rg 'a'\\|'bash' src", "python3 --version", "curl https://me@example.com/x"] {
             XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
         }
     }

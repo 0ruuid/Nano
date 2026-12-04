@@ -621,12 +621,7 @@ final class AgentHookBridge: ObservableObject {
             request.shellCommand = Self.shellCommand(tool: tool, input: input)
 
             let offered = event["permission_suggestions"]
-            var suggestions: [[String: Any]] = []
-            if (offered as? [Any])?.isEmpty == false {
-                let cwd = event["cwd"] as? String
-                let ignored = await Task.detached { AgentPermissionScope.gitIgnoresLocalSettings(in: cwd) }.value
-                suggestions = AgentPermissionScope.usable(offered, localSettingsIgnored: ignored, projectFolder: cwd)
-            }
+            let suggestions = AgentPermissionScope.usable(offered)
             if answerable, adapter?.decisionEncoding == .hookSpecificOutput,
                !suggestions.isEmpty, tool != "ExitPlanMode", !request.needsHeldAllow,
                let scope = AgentPermissionScope.describe(suggestions) {

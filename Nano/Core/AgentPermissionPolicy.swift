@@ -1,261 +1,42 @@
 import Foundation
 
 /// Claude's `permission_suggestions`: the rules its own prompt offers with
-/// "Yes, and don't ask again". Each one is rebuilt from fields checked here,
-/// never passed through as received, and only the narrow kinds survive: one
-/// named file to read or edit, edits for one session, or a folder. Shell
-/// command and web rules are dropped: what a saved command runs depends on
-/// settings and links no check here can see, and a host name's spelling
-/// can't show where it resolves. So are globs, which reach files the checks
-/// refuse by name (`src/**` covers `src/.env`), mode switches past
-/// acceptEdits, deny rules, and rules saved anywhere but this session or the
-/// project's own uncommitted settings.
+/// "Yes, and don't ask again". Only one survives: accepting every edit for
+/// this session. It is rebuilt from fixed values, never passed through as
+/// received.
+///
+/// Saved rules are dropped. Claude keeps applying a rule after Nano checked
+/// it, so no check here can prove it stays narrow: a file rule matches like
+/// a gitignore line and covers a folder if that path later becomes one, its
+/// anchor moves with the folder a session starts in, and a symlink can point
+/// anywhere. Shell command and web rules, folder grants, mode switches past
+/// acceptEdits, and deny rules go for the same reason.
 enum AgentPermissionScope {
-    /// `projectSettings` is left out: it is committed, so a rule there
-    /// would apply to everyone who clones the project.
-    private static let destinations: Set<String> = ["session", "localSettings"]
-    /// Claude matches every file read by a `Read` rule and every edit by an
-    /// `Edit` rule; `Write(…)` or `Grep(…)` rules would never match.
-    private static let tools: Set<String> = ["Read", "Edit"]
-
-    /// `localSettingsIgnored` says whether git ignores the project's
-    /// `.claude/settings.local.json`. When it doesn't, or can't say, a rule
-    /// meant for that file is kept for this session only.
-    /// `projectFolder` is the session's working folder, where a rule's
-    /// relative path starts. Without it no file rule is kept.
-    static func usable(_ raw: Any?, localSettingsIgnored: Bool = false, projectFolder: String? = nil) -> [[String: Any]] {
+    static func usable(_ raw: Any?) -> [[String: Any]] {
         guard let list = raw as? [[String: Any]] else { return [] }
-        return list.compactMap { rebuilt($0, localSettingsIgnored: localSettingsIgnored, projectFolder: projectFolder) }
-    }
-
-    /// True when the folder is a git repository that ignores the local
-    /// settings file, or not a repository at all, so the file can't be
-    /// committed.
-    static func gitIgnoresLocalSettings(in folder: String?) -> Bool {
-        guard let folder, FileManager.default.fileExists(atPath: folder) else { return false }
-        // Claude writes the file at the repository's root, so ask there.
-        // A linked worktree's settings belong to another checkout: not
-        // verified here, so session only.
-        // One question per call: a folder name can hold a newline.
-        func answer(_ option: String) -> String? {
-            guard let output = git(["-C", folder, "rev-parse", "--path-format=absolute", option]),
-                  output.hasSuffix("\n")
-            else { return nil }
-            let value = String(output.dropLast())
-            return value.isEmpty ? nil : value
-        }
-        guard let root = answer("--show-toplevel"),
-              let gitDir = answer("--git-dir"), gitDir == answer("--git-common-dir")
-        else { return false }
-        // Exit 0 only: ignored and not tracked.
-        return git(["-C", root, "check-ignore", "-q", ".claude/settings.local.json"]) != nil
-    }
-
-    /// Standard output of a git command that exited 0, or nil.
-    private static func git(_ arguments: [String]) -> String? {
-        let process = Process()
-        let output = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = arguments
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    private static func rebuilt(_ suggestion: [String: Any], localSettingsIgnored: Bool, projectFolder: String?) -> [String: Any]? {
-        guard var destination = suggestion["destination"] as? String, destinations.contains(destination) else {
-            return nil
-        }
-        if destination == "localSettings", !localSettingsIgnored { destination = "session" }
-        switch suggestion["type"] as? String {
-        case "addRules":
-            guard suggestion["behavior"] as? String == "allow",
-                  let raw = suggestion["rules"] as? [[String: Any]], !raw.isEmpty
-            else { return nil }
-            var rules: [[String: String]] = []
-            for rule in raw {
-                guard let tool = rule["toolName"] as? String, tools.contains(tool),
-                      let content = (rule["ruleContent"] as? String)?.trimmingCharacters(in: .whitespaces),
-                      !content.isEmpty
-                else { return nil }
-                guard safeFileRule(content), namesOneFile(content, in: projectFolder) else { return nil }
-                rules.append(["toolName": tool, "ruleContent": content])
-            }
-            return ["type": "addRules", "behavior": "allow", "destination": destination, "rules": rules]
-        case "setMode":
-            guard suggestion["mode"] as? String == "acceptEdits", destination == "session" else { return nil }
-            return ["type": "setMode", "mode": "acceptEdits", "destination": "session"]
-        case "addDirectories":
-            guard let raw = suggestion["directories"] as? [String], !raw.isEmpty else { return nil }
-            var folders: [String] = []
-            for folder in raw {
-                guard let safe = safeFolder(folder) else { return nil }
-                folders.append(safe)
-            }
-            return ["type": "addDirectories", "directories": folders, "destination": destination]
-        default:
-            return nil
-        }
-    }
-
-    /// One named file: no glob, inside the project or two levels under home.
-    static func safeFileRule(_ content: String) -> Bool {
-        guard content.count <= 1_000, !content.hasPrefix("domain:"), !content.contains("*") else { return false }
-        var path = normalized(content)
-        while path.hasSuffix("/.") { path.removeLast(2) }
-        // A bare name matches at any depth: `config` is `.git/config` too.
-        guard !path.isEmpty, !content.hasPrefix("//"), path.contains("/") else { return false }
-        // Plain names only. A glob (`.en[v]`, `hook?`) can match what the
-        // checks below refuse, and a hidden folder anywhere (`.git`,
-        // `.claude`, `.vscode`) holds settings that run code.
-        let named = path.split(separator: "/")
-        guard path.allSatisfy({ $0.isLetter || $0.isNumber || " -_.+@/~".contains($0) }),
-              named.contains(where: { $0 != "~" && $0 != "." }),
-              !named.contains(where: { $0 == ".." || ($0.hasPrefix(".") && $0 != ".") }),
-              !named.dropFirst().contains(where: { $0.hasPrefix("~") }),
-              named.first.map({ !$0.hasPrefix("~") || $0 == "~" }) ?? true,
-              !isPrivate(path)
-        else { return false }
-        // `/src/x` is anchored at the project, so only `~/` reaches out.
-        if path.hasPrefix("~/") {
-            return belowTopLevel(homePath + "/" + named.dropFirst().joined(separator: "/"))
-        }
-        return true
-    }
-
-    /// Claude matches a rule like a gitignore line, so `Edit(src/docs)` or
-    /// `Read(src/docs/)` covers every file in that folder. A rule is kept
-    /// only when its path is a file now. One that isn't there yet, or can't
-    /// be placed, could turn out to be a folder.
-    static func namesOneFile(_ content: String, in projectFolder: String?) -> Bool {
-        guard !content.hasSuffix("/") else { return false }
-        let path = normalized(content)
-        let absolute: String
-        if path.hasPrefix("~/") {
-            absolute = homePath + path.dropFirst()
-        } else {
-            // Claude's project root is the folder the session started in.
-            guard let projectFolder, projectFolder.hasPrefix("/") else { return false }
-            var relative = Substring(path)
-            while relative.hasPrefix("./") { relative = relative.dropFirst(2) }
-            while relative.hasPrefix("/") { relative = relative.dropFirst() }
-            absolute = projectFolder + "/" + relative
-        }
-        let resolved = URL(fileURLWithPath: absolute).resolvingSymlinksInPath().path
-        let type = (try? FileManager.default.attributesOfItem(atPath: resolved))?[.type] as? FileAttributeType
-        return type == .typeRegular
-    }
-
-    private static var homePath: String {
-        FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
-    }
-
-    /// A folder inside one of home's own folders (`~/Documents/app`, not
-    /// `~/Documents`), or at least three levels deep elsewhere
-    /// (`/Volumes/Drive/app`, not the whole drive).
-    private static func belowTopLevel(_ absolute: String) -> Bool {
-        let home = homePath
-        if absolute.lowercased().hasPrefix(home.lowercased() + "/") {
-            return absolute.dropFirst(home.count + 1).split(separator: "/").count >= 2
-        }
-        return absolute.split(separator: "/").count >= 3
-    }
-
-    private static func normalized(_ path: String) -> String {
-        var text = path
-        while text.contains("//") { text = text.replacingOccurrences(of: "//", with: "/") }
-        while text.contains("/./") { text = text.replacingOccurrences(of: "/./", with: "/") }
-        return text
-    }
-
-    /// Folders under home that hold keys, or files that run code at login or
-    /// configure the agent itself. Matched without case: the disk ignores it.
-    private static let privateHomePaths = [
-        ".ssh", ".aws", ".gnupg", ".config", ".kube", ".docker", ".claude", ".codex", ".gemini",
-        ".netrc", ".npmrc", ".pypirc", ".gitconfig", ".git-credentials",
-        ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".bashrc", ".bash_profile", ".profile",
-        "library",
-    ]
-    private static let privateFragments = ["id_rsa", "id_ed25519", "id_ecdsa", ".git/hooks", ".claude/", ".env"]
-
-    private static func isPrivate(_ path: String) -> Bool {
-        let lower = path.lowercased()
-        if privateFragments.contains(where: { lower.contains($0) }) { return true }
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path.lowercased()
-        let underHome: Substring? = lower.hasPrefix("~/") ? lower.dropFirst(2)
-            : lower.hasPrefix(home + "/") ? lower.dropFirst(home.count + 1) : nil
-        guard let rest = underHome else { return false }
-        return privateHomePaths.contains { rest == $0 || rest.hasPrefix($0 + "/") }
-    }
-
-    private static let systemFolders = ["/system/", "/library/", "/usr/", "/bin/", "/sbin/", "/private/", "/etc/", "/var/", "/applications/"]
-
-    static func safeFolder(_ path: String) -> String? {
-        guard path.hasPrefix("/") else { return nil }
-        let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
-        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
-        let lower = resolved.lowercased() + "/"
-        // A hidden folder (`.git`, `.claude`) holds settings that run code.
-        guard belowTopLevel(resolved), resolved != home, !home.hasPrefix(resolved + "/"),
-              !resolved.split(separator: "/").contains(where: { $0.hasPrefix(".") }),
-              !systemFolders.contains(where: { lower.hasPrefix($0) }),
-              !isPrivate(resolved)
-        else { return nil }
-        return resolved
+        return list.contains {
+            $0["type"] as? String == "setMode" && $0["mode"] as? String == "acceptEdits" && $0["destination"] as? String == "session"
+        } ? [["type": "setMode", "mode": "acceptEdits", "destination": "session"]] : []
     }
 
     /// What the decision log keeps of a saved choice: each kind and where
-    /// it lives, never the rule's text.
+    /// it lives, once, never a rule's text.
     static func logScope(_ suggestions: [[String: Any]]) -> String? {
-        let kinds = suggestions.compactMap { suggestion -> String? in
-            guard let type = suggestion["type"] as? String else { return nil }
+        var kinds: [String] = []
+        for suggestion in suggestions {
+            guard let type = suggestion["type"] as? String else { continue }
             let destination = (suggestion["destination"] as? String) == "session" ? "session" : "project"
-            return "\(type) (\(destination))"
+            let kind = "\(type) (\(destination))"
+            if !kinds.contains(kind) { kinds.append(kind) }
         }
         return kinds.isEmpty ? nil : kinds.joined(separator: ", ")
     }
 
     static func describe(_ suggestions: [[String: Any]]) -> (label: String, detail: String)? {
-        guard let first = suggestions.first else { return nil }
-        let details = suggestions.compactMap(detail)
-        guard !details.isEmpty else { return nil }
-        let label: String = switch first["type"] as? String {
-        case "setMode": String(localized: "Allow all edits")
-        case "addDirectories": String(localized: "Allow folder")
-        default: String(localized: "Don't ask again")
-        }
-        return (label, details.joined(separator: "; "))
-    }
-
-    private static func detail(_ suggestion: [String: Any]) -> String? {
-        let place = placement(suggestion["destination"] as? String)
-        switch suggestion["type"] as? String {
-        case "addRules":
-            let rules = ((suggestion["rules"] as? [[String: String]]) ?? []).compactMap { rule -> String? in
-                guard let tool = rule["toolName"], let content = rule["ruleContent"] else { return nil }
-                return "\(tool)(\(content))"
-            }
-            guard !rules.isEmpty else { return nil }
-            return String(localized: "Always allow \(rules.joined(separator: ", ")) \(place)")
-        case "setMode":
-            return String(localized: "Accept every edit \(place)")
-        case "addDirectories":
-            let folders = (suggestion["directories"] as? [String]) ?? []
-            return String(localized: "Allow work in \(folders.joined(separator: ", ")) \(place)")
-        default:
+        guard suggestions.contains(where: { $0["type"] as? String == "setMode" && $0["mode"] as? String == "acceptEdits" }) else {
             return nil
         }
-    }
-
-    private static func placement(_ destination: String?) -> String {
-        switch destination {
-        case "session": String(localized: "for this session")
-        default: String(localized: "in this project")
-        }
+        return (String(localized: "Allow all edits"), String(localized: "Accept every edit for this session"))
     }
 }
 
@@ -324,10 +105,14 @@ enum AgentCommandRisk {
         for marker in ["$(", "`", "<(", ">("] where expanding.contains(marker) { return true }
         // `| 'python3' x` is still python3: a quoted plain word keeps its
         // text, while quoted phrases (`rg 'a | bash b'`) go.
+        // `\|` is text, `|&` pipes stderr too, and `pyt\hon3` is python3.
         let bare = withoutQuotes(
             command.replacingOccurrences(of: #"(['"])([^\s'"|;&]*)\1"#, with: "$2", options: .regularExpression),
             double: true
         )
+        .replacingOccurrences(of: "\\|", with: " ")
+        .replacingOccurrences(of: "|&", with: "|")
+        .replacingOccurrences(of: "\\", with: "")
         if pipedIntoInterpreter.firstMatch(in: bare, range: NSRange(bare.startIndex..., in: bare)) != nil {
             return true
         }
@@ -681,7 +466,10 @@ enum AgentCommandRisk {
                 return flag.dropFirst().contains { "ceEpr".contains($0) }
             }
             let subcommandRuns = (program == "deno" || program == "bun") && ["eval", "x", "-e"].contains(args.first ?? "")
-            return args.isEmpty || readsInput || inline || subcommandRuns
+            // With no script named, it reads code from input: `| python3 -I`.
+            let namesNoScript = args.allSatisfy { $0.hasPrefix("-") }
+                && !args.contains { ["--version", "-V", "--help", "-h"].contains($0) }
+            return namesNoScript || readsInput || inline || subcommandRuns
         }
         if program == "xcrun", let tool = args.first, !tool.hasPrefix("-") {
             return isDestructive(args.joined(separator: " "), depth: depth + 1)
@@ -705,8 +493,13 @@ enum AgentCommandRisk {
         case "sudo", "doas", "su", "dd", "shred", "diskutil", "truncate", "srm", "mkfs", "killall", "pkill": return true
         case "curl", "wget":
             // Sending a local file out, or a wget command, holds wherever.
-            if args.contains(where: { ["-T", "--upload-file", "--post-file", "--body-file", "-e", "--execute"].contains($0)
-                || $0.hasPrefix("@") || $0.contains("=@") || $0.hasPrefix("--upload-file=") || $0.hasPrefix("--post-file=") }) {
+            // Outside an address, `@` and `<` read a file into the request
+            // (`-d @f`, `-F x=<f`, `--data-urlencode x@f`).
+            let sends = ["-T", "--upload-file", "--post-file", "--body-file", "-e", "--execute"]
+            if args.contains(where: { arg in
+                sends.contains(arg) || sends.contains { arg.hasPrefix($0 + "=") }
+                    || (!arg.contains("://") && (arg.contains("@") || arg.contains("<")))
+            }) {
                 return true
             }
             let takesValue = program == "curl" ? "AbcCdDeEFHKmoPQrtTuUwxXyYz" : "OPaoeiUTtwQlARDIXB"

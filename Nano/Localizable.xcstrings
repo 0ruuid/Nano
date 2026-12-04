@@ -2395,12 +2395,12 @@
         }
       }
     },
-    "Accept every edit %@": {
+    "Accept every edit for this session": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ tüm düzenlemeleri kabul et"
+            "value": "Bu oturum boyunca tüm düzenlemeleri kabul et"
           }
         }
       }
@@ -3275,16 +3275,6 @@
         }
       }
     },
-    "Allow folder": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klasöre izin ver"
-          }
-        }
-      }
-    },
     "Allow once": {
       "localizations": {
         "tr": {
@@ -3301,16 +3291,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mikrofona izin ver"
-          }
-        }
-      }
-    },
-    "Allow work in %@ %@": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%2$@ %1$@ içinde çalışmaya izin ver"
           }
         }
       }
@@ -3381,16 +3361,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yanlış duyulan hâli (isteğe bağlı)"
-          }
-        }
-      }
-    },
-    "Always allow %@ %@": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%2$@ %1$@ için hep izin ver"
           }
         }
       }
@@ -6691,16 +6661,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Üstten uzaklık"
-          }
-        }
-      }
-    },
-    "Don't ask again": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bir daha sorma"
           }
         }
       }
@@ -21617,16 +21577,6 @@
         }
       }
     },
-    "for this session": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "bu oturum boyunca"
-          }
-        }
-      }
-    },
     "free of %@": {
       "localizations": {
         "tr": {
@@ -21703,16 +21653,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld dk sonra"
-          }
-        }
-      }
-    },
-    "in this project": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "bu projede"
           }
         }
       }
