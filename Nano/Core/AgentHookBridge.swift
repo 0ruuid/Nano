@@ -316,6 +316,7 @@ final class AgentHookBridge: ObservableObject {
         watchSocket()
         guard !isListening else { return }
         token = Self.loadOrCreateToken()
+        Self.refreshClaudeHooks()
 
         guard let socketPath = try? Self.socketPath() else { return }
 
@@ -1692,6 +1693,17 @@ final class AgentHookBridge: ObservableObject {
             changed = true
         }
         return changed
+    }
+
+    /// Hooks added in a later Nano (such as `StopFailure`) reach people who
+    /// connected Claude before it. Only where Claude is already connected;
+    /// the merge writes nothing when every hook is in place.
+    private static func refreshClaudeHooks() {
+        let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
+        guard let text = try? String(contentsOf: url, encoding: .utf8), text.contains(bridgeMarker),
+              let bridge = try? bridgeURL()
+        else { return }
+        installClaudeHooks(bridge: bridge.path)
     }
 
     private static func installClaudeHooks(bridge: String) {

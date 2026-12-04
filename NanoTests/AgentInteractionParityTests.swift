@@ -1120,10 +1120,11 @@ final class AgentStopReasonTests: XCTestCase {
     }
 
     func testRateLimitDetailNamesTheResetTime() {
-        let now = Date()
+        // Noon, so the reset half an hour later is always the same day.
+        let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date())!
         let reset = now.addingTimeInterval(30 * 60)
         let detail = AgentStopReason.detail(error: "rate_limit", limitResetsAt: reset, now: now)
-        XCTAssertTrue(detail.contains(reset.formatted(.dateTime.hour().minute())) || !Calendar.current.isDate(reset, inSameDayAs: now), detail)
+        XCTAssertTrue(detail.contains(reset.formatted(.dateTime.hour().minute())), detail)
         XCTAssertEqual(AgentStopReason.detail(error: "rate_limit", limitResetsAt: nil, now: now), "Usage limit reached.")
         XCTAssertEqual(AgentStopReason.detail(error: "rate_limit", limitResetsAt: now.addingTimeInterval(-60), now: now),
                        "Usage limit reached.", "a reset in the past says nothing about when")
