@@ -3,6 +3,7 @@
   "strings": {
     "": {},
     " ": {},
+    "  %@": {},
     " %lld times. Leave it out from now on?": {
       "localizations": {
         "tr": {
@@ -212,6 +213,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ ve %lld tane daha.zip"
+          }
+        }
+      }
+    },
+    "%@ asks": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ soruyor"
           }
         }
       }
@@ -5749,16 +5760,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple Music'i veya Spotify'ı Nano'dan kontrol et."
-          }
-        }
-      }
-    },
-    "Control Option %lld": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Control Option %lld"
           }
         }
       }
@@ -16265,16 +16266,6 @@
         }
       }
     },
-    "Send": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gönder"
-          }
-        }
-      }
-    },
     "Send %@ to a different output": {
       "localizations": {
         "tr": {
@@ -20495,6 +20486,16 @@
         }
       }
     },
+    "Waiting for approval": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onay bekliyor"
+          }
+        }
+      }
+    },
     "Waiting for the next Claude Code response": {
       "localizations": {
         "tr": {
@@ -21905,16 +21906,6 @@
         }
       }
     },
-    "just started": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yeni başladı"
-          }
-        }
-      }
-    },
     "layouts": {
       "localizations": {
         "tr": {
@@ -22348,6 +22339,16 @@
     "}": {},
     "·": {},
     "· %@": {},
+    "· %@ · worktree": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· %@ · worktree"
+          }
+        }
+      }
+    },
     "· allowed from Nano": {
       "localizations": {
         "tr": {
@@ -22364,16 +22365,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "· Nano'dan reddedildi"
-          }
-        }
-      }
-    },
-    "· worktree": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "· worktree"
           }
         }
       }
@@ -22440,6 +22431,7 @@
       }
     },
     "↩": {},
+    "−": {},
     "−%lld": {
       "localizations": {
         "tr": {
