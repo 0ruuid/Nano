@@ -20,7 +20,7 @@ enum AgentPermissionScope {
         "git", "ls", "pwd", "wc", "cat", "head", "tail", "rg", "grep", "which",
     ]
     private static let readOnlyGit: Set<String> = [
-        "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog", "fetch",
+        "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog",
     ]
 
     /// `localSettingsIgnored` says whether git ignores the project's
@@ -112,8 +112,9 @@ enum AgentPermissionScope {
     static func safeCommandRule(_ content: String) -> Bool {
         let wildcard = content.hasSuffix(":*")
         let prefix = wildcard ? String(content.dropLast(2)) : content
-        guard !prefix.isEmpty, !prefix.contains("*"), !prefix.contains("$"),
-              !prefix.contains(where: { ">|<;&`\\\n\r".contains($0) }),
+        // Braces, `=(…)` and zsh's `?(e:…)` expand or run something.
+        guard !prefix.isEmpty, prefix.count <= 1_000, !prefix.contains("*"), !prefix.contains("$"),
+              !prefix.contains(where: { ">|<;&`\\\n\r{}()?[]!".contains($0) }),
               !AgentCommandRisk.isDestructive(prefix),
               let command = AgentCommandRisk.Command(prefix), !command.wrapped,
               // `./git` would match a program the project ships, not git.
@@ -124,7 +125,7 @@ enum AgentPermissionScope {
         var subcommand = command.args.first ?? ""
         if command.program == "git" {
             guard let git = AgentCommandRisk.gitSubcommand(command.args), git.index == 0,
-                  readOnlyGit.contains(git.name),
+                  readOnlyGit.contains(git.name), command.args.first == git.name,
                   // Git accepts any start of an option (`--upl` is
                   // `--upload-pack`), so only whole options known to read.
                   command.args.dropFirst().allSatisfy({ !$0.hasPrefix("--") || readingGitOptions.contains(String($0.prefix { $0 != "=" })) })
@@ -133,8 +134,12 @@ enum AgentPermissionScope {
         } else if command.args.contains(where: { arg in
             // Options that write a file, run another program, or open
             // compressed files with one.
-            arg.hasPrefix("-") && ["pre", "bin", "exec", "pager", "output", "command", "cmd", "hook", "config", "zip", "follow"]
+            arg.hasPrefix("-") && ["pre", "bin", "exec", "pager", "output", "command", "cmd", "hook", "config", "zip", "follow",
+                                   "hidden", "ignore"]
                 .contains { arg.lowercased().contains($0) } || arg == "-z"
+                // rg `-u` searches hidden and ignored files; `-L` follows links.
+                || (["rg", "grep"].contains(command.program) && arg.hasPrefix("-") && !arg.hasPrefix("--")
+                    && arg.dropFirst().contains { $0 == "u" || $0 == "L" })
         }) {
             return false
         }
@@ -157,7 +162,10 @@ enum AgentPermissionScope {
     /// A word of a saved command: no home, absolute path, climb or hidden
     /// file, in the word itself or an option's value.
     private static func staysInProject(_ word: String) -> Bool {
-        let value = word.hasPrefix("-") ? String(word.drop { $0 != "=" }.dropFirst()) : word
+        // `--file=x` and `-fx` both carry a value.
+        let value = !word.hasPrefix("-") ? word
+            : word.contains("=") ? String(word.drop { $0 != "=" }.dropFirst())
+            : word.hasPrefix("--") ? "" : String(word.dropFirst(2))
         if value.isEmpty { return true }
         if value.hasPrefix("/") || value.hasPrefix("~") || value.contains("$") { return false }
         return !value.split(separator: "/").contains { $0 == ".." || ($0.hasPrefix(".") && $0 != ".") }
@@ -169,7 +177,7 @@ enum AgentPermissionScope {
     /// an exact-command rule where the program allows one.
     private static let wildcardAllowed: [String: Set<String>] = [
         "git": ["status"],
-        "ls": [""], "pwd": [""], "wc": [""],
+        "pwd": [""],
     ]
 
     static func safePathOrDomainRule(_ content: String) -> Bool {
@@ -177,8 +185,11 @@ enum AgentPermissionScope {
             let host = content.dropFirst("domain:".count).lowercased()
             return isPublicHostName(host)
         }
-        let path = normalized(content)
-        guard !path.isEmpty, !content.hasPrefix("//") else { return false }
+        guard content.count <= 1_000 else { return false }
+        var path = normalized(content)
+        while path.hasSuffix("/.") { path.removeLast(2) }
+        // A bare name matches at any depth: `config` is `.git/config` too.
+        guard !path.isEmpty, !content.hasPrefix("//"), path.contains("/") else { return false }
         // Plain names only, with `/**` or `/*` at the end at most. Any other
         // glob (`.en[v]`, `hook?`) can match what the checks below refuse,
         // and a hidden folder anywhere (`.git`, `.claude`, `.vscode`) holds
@@ -234,11 +245,14 @@ enum AgentPermissionScope {
         let labels = host.split(separator: ".", omittingEmptySubsequences: false)
         guard labels.count >= 2, !labels.contains(where: \.isEmpty),
               let tld = labels.last, tld.count >= 2, tld.allSatisfy(\.isLetter),
-              !labels.contains(where: { $0.allSatisfy(\.isNumber) || $0.hasPrefix("0x") || $0.hasPrefix("-") })
+              labels.filter({ $0.allSatisfy(\.isNumber) }).count < 2,
+              !labels.contains(where: { $0.hasPrefix("0x") || $0.hasPrefix("-") })
         else { return false }
         let local = [
             "localhost", "local", "internal", "lan", "home", "arpa", "localdomain", "corp", "intranet", "private",
             "test", "invalid", "example", "box", "svc", "cluster", "nip.io", "sslip.io", "xip.io", "localtest.me", "lvh.me",
+            "ts.net", "local.gd", "vcap.me", "traefik.me", "nip.direct", "mshome.net", "docker", "consul", "gateway",
+            "router", "workgroup", "intra",
         ]
         return !local.contains { host == $0 || host.hasSuffix("." + $0) }
     }
@@ -378,14 +392,14 @@ enum AgentCommandRisk {
 
     private static func isDestructive(_ command: String, depth: Int) -> Bool {
         guard depth < 4, command.count <= maxLength else { return true }
-        // A quoted heredoc expands nothing, so `"$(cat <<'EOF' … EOF)"` is
-        // literal text: the usual way agents write a commit message.
-        // A handful at most: each try scans to the end of the command.
-        let command = command.components(separatedBy: "$(cat <<").count > 4 ? command
-            : literalHeredoc.stringByReplacingMatches(
-                in: command, range: NSRange(command.startIndex..., in: command), withTemplate: "text"
-            )
-        for marker in ["$(", "`", "<(", ">("] where command.contains(marker) { return true }
+        let command = withoutHeredocBodies(command)
+        // `$'…'` reads `\'` as a quote where the splitter below doesn't, and
+        // zsh runs `=(cmd)` and glob qualifiers like `*(e:'cmd':)`.
+        if command.contains("$'") { return true }
+        if ["=(", "*(", "?("].contains(where: { withoutQuotes(command, double: true).contains($0) }) { return true }
+        // Single quotes keep a backtick or `$(` as text.
+        let expanding = withoutQuotes(command, double: false)
+        for marker in ["$(", "`", "<(", ">("] where expanding.contains(marker) { return true }
         if pipedIntoInterpreter.firstMatch(in: command, range: NSRange(command.startIndex..., in: command)) != nil {
             return true
         }
@@ -394,19 +408,89 @@ enum AgentCommandRisk {
         // After `cd ~`, every relative path below points outside the project.
         if parts.count > 1, parts.contains(where: { part in
             guard let step = read(part), ["cd", "pushd"].contains(step.program) else { return false }
-            return step.args.first.map { $0 == "-" || writesOutside($0) } ?? true
+            return step.args.first(where: { !$0.hasPrefix("-") || $0 == "-" }).map { $0 == "-" || writesOutside($0) } ?? true
         }) { return true }
         return parts.contains { segmentIsDestructive($0, depth: depth) }
     }
 
-    private static let literalHeredoc = try! NSRegularExpression(
-        pattern: #"\$\(cat <<-?'(\w+)'\n[\s\S]*?\n\s*\1\s*\n?\s*\)"#
-    )
+    /// Heredoc bodies are input, not commands. A body with a quoted
+    /// delimiter expands nothing, so it goes; so does an unquoted one with
+    /// no substitution in it. `"$(cat <<'EOF' … EOF)"`, the usual way agents
+    /// write a commit message, becomes plain text. Walked by hand: a regex
+    /// here was quadratic on blank lines.
+    static func withoutHeredocBodies(_ command: String) -> String {
+        var text = command
+        var from = text.startIndex
+        for _ in 0..<20 {
+            guard let start = text.range(of: "<<", range: from..<text.endIndex) else { break }
+            var cursor = start.upperBound
+            if cursor < text.endIndex, text[cursor] == "<" { from = text.index(after: cursor); continue }
+            let tabs = cursor < text.endIndex && text[cursor] == "-"
+            if tabs { cursor = text.index(after: cursor) }
+            while cursor < text.endIndex, text[cursor] == " " { cursor = text.index(after: cursor) }
+            let quoted = cursor < text.endIndex && (text[cursor] == "'" || text[cursor] == "\"")
+            if quoted { cursor = text.index(after: cursor) }
+            let nameStart = cursor
+            while cursor < text.endIndex, text[cursor].isLetter || text[cursor].isNumber || text[cursor] == "_" {
+                cursor = text.index(after: cursor)
+            }
+            let name = text[nameStart..<cursor]
+            guard !name.isEmpty, let lineEnd = text[cursor...].firstIndex(of: "\n") else { break }
+            let bodyStart = text.index(after: lineEnd)
+            var lineStart = bodyStart
+            var close: Range<String.Index>?
+            while true {
+                let end = text[lineStart...].firstIndex(of: "\n") ?? text.endIndex
+                let line = text[lineStart..<end]
+                if (tabs ? line.drop { $0 == "\t" } : line) == name { close = lineStart..<end; break }
+                guard end < text.endIndex else { break }
+                lineStart = text.index(after: end)
+            }
+            guard let close else { break }
+            let body = text[bodyStart..<close.lowerBound]
+            if !quoted, body.contains("$(") || body.contains("`") || body.contains("<(") {
+                from = close.upperBound
+                continue
+            }
+            var replaced = bodyStart..<close.upperBound
+            var replacement = ""
+            // The whole `$(cat <<'X' … X)` is literal text.
+            if quoted, text[..<start.lowerBound].hasSuffix("$(cat ") {
+                var after = close.upperBound
+                while after < text.endIndex, text[after].isWhitespace { after = text.index(after: after) }
+                if after < text.endIndex, text[after] == ")" {
+                    replaced = text.index(start.lowerBound, offsetBy: -6)..<text.index(after: after)
+                    replacement = "text"
+                }
+            }
+            let offset = text.distance(from: text.startIndex, to: replaced.lowerBound) + replacement.count
+            text.replaceSubrange(replaced, with: replacement)
+            from = text.index(text.startIndex, offsetBy: offset)
+        }
+        return text
+    }
+
+    /// The command with single-quoted text removed, and double-quoted text
+    /// too when `double` is set.
+    private static func withoutQuotes(_ command: String, double: Bool) -> String {
+        var result = ""
+        var inSingle = false
+        var inDouble = false
+        var escaped = false
+        for character in command {
+            if escaped { escaped = false; if !inSingle { result.append(character) }; continue }
+            if character == "\\", !inSingle { escaped = true; result.append(character); continue }
+            if character == "'", !inDouble { inSingle.toggle(); continue }
+            if character == "\"", !inSingle { inDouble.toggle(); if double { continue } }
+            if !inSingle, !(double && inDouble) { result.append(character) }
+        }
+        return result
+    }
 
     /// `curl … | python3 /dev/stdin` runs whatever arrives, whatever the
     /// interpreter's options say.
     private static let pipedIntoInterpreter = try! NSRegularExpression(
-        pattern: #"(?<!\|)\|(?!\|)\s*(?:(?:env|command|exec|nohup|nice|time|sudo)\s+(?:-[^\s|;&]+\s+)*)*(?:[^\s|;&]*/)?(?:python[\d.]*|node|ruby|perl|php|deno|bun|lua|osascript|swift|awk|gawk|nawk|mawk|sh|bash|zsh|dash|fish|ksh|pwsh)(?:\s|$)"#,
+        pattern: #"(?<!\|)\|(?!\|)\s*(?:(?:env|command|exec|nohup|nice|time|sudo)\s+(?:-[^\s|;&]+\s+)*)*(?:[^\s|;&]*/)?(?:python[\d.]*|node|ruby|perl|php|deno|bun|lua|osascript|swift|sh|bash|zsh|dash|fish|ksh|pwsh)(?!\s+-m\s)(?:\s|$)"#,
         options: [.caseInsensitive]
     )
 
@@ -569,7 +653,7 @@ enum AgentCommandRisk {
             return Command(program: "", args: [], wrapped: wrapped, environment: environment)
         }
         // A glob, brace or `=cmd` in the program name hides which program runs.
-        guard !first.contains(where: { "[]?*{}=$~".contains($0) }) else { return nil }
+        guard first == "[" || !first.contains(where: { "[]?*{}=$~".contains($0) }) else { return nil }
         return Command(
             // `URL` would read `.` as the current folder's name.
             program: first == "." ? "." : URL(fileURLWithPath: first).lastPathComponent.lowercased(),
@@ -606,8 +690,17 @@ enum AgentCommandRisk {
     private static func writesOutside(_ target: String) -> Bool {
         if target == "<<" { return false }
         let climbs = target.split(separator: "/").contains("..")
-        // A brace can expand to any path: `{~/.zshrc,b}`.
-        if target.contains("{") { return true }
+        // A brace can expand to any path: `{~/.zshrc,b}`. Each choice is
+        // read as its own path; `src/{a,b}` and `x.json{,.bak}` stay in.
+        if let open = target.firstIndex(of: "{") {
+            guard let shut = target[open...].firstIndex(of: "}"),
+                  !target[target.index(after: open)...].dropFirst().contains("{")
+            else { return true }
+            let head = target[..<open]
+            let tail = target[target.index(after: shut)...]
+            return target[target.index(after: open)..<shut].split(separator: ",", omittingEmptySubsequences: false)
+                .contains { writesOutside(String(head + $0 + tail)) }
+        }
         if !climbs, ["/dev/null", "/dev/std", "/tmp/", "$TMPDIR/", "${TMPDIR}/"].contains(where: { target.hasPrefix($0) }) {
             return false
         }
@@ -620,10 +713,11 @@ enum AgentCommandRisk {
         if writes.contains(where: writesOutside) { return true }
         // `GIT_PAGER`, `PATH`, `NODE_OPTIONS`, `DYLD_*` and many more run
         // code of their choosing. Only names known to be inert pass.
-        if command.environment.contains(where: { !inertEnvironment.contains($0) && !$0.hasPrefix("LC_") }) { return true }
+        if command.environment.contains(where: runsCode) { return true }
         let program = command.program
         guard !program.isEmpty else { return false }
-        if databaseClients.contains(program), sqlDestroys(segment) { return true }
+        if databaseClients.contains(program) || command.args.contains(where: { databaseClients.contains($0.lowercased()) }),
+           sqlDestroys(segment) { return true }
         let args = command.args
         let flags = args.filter { $0.hasPrefix("-") }
         func shortFlag(_ letter: Character) -> Bool {
@@ -641,7 +735,7 @@ enum AgentCommandRisk {
         }
         // `swift build -c release`: a SwiftPM subcommand, where `-c` is the
         // configuration, not code.
-        if ["npm", "pnpm", "yarn", "bun"].contains(program), args.contains(where: { ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("g"))
+        if ["npm", "pnpm", "yarn", "bun"].contains(program), args.prefix(while: { $0 != "--" }).contains(where: { ($0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("g"))
             || $0 == "--global" || $0.hasPrefix("--prefix") || $0.hasPrefix("--location") || $0 == "global" || $0 == "prefix" }) {
             return true
         }
@@ -649,12 +743,21 @@ enum AgentCommandRisk {
         if interpreters.contains(program), !swiftSubcommand {
             // Inline code in any spelling (`-c`, `-Sc`, `-c'…'`, `-ne`,
             // `--eval=…`), code from input, or the bare REPL.
-            let inline = flags.contains { flag in
+            // Only the interpreter's own options: the script's (`x.py -c a`)
+            // and a module's (`-m pytest -rA`) come after.
+            let own = args.prefix { $0.hasPrefix("-") && $0 != "-m" && $0 != "-" }
+            let inline = own.contains { flag in
                 if flag.hasPrefix("--") { return flag.hasPrefix("--eval") || flag.hasPrefix("--print") || flag.hasPrefix("--command") }
                 return flag.dropFirst().contains { "ceEpr".contains($0) }
             }
             let subcommandRuns = (program == "deno" || program == "bun") && ["eval", "x", "-e"].contains(args.first ?? "")
             return args.isEmpty || readsInput || inline || subcommandRuns
+        }
+        if program == "xcrun", let tool = args.first, !tool.hasPrefix("-") {
+            return isDestructive(args.joined(separator: " "), depth: depth + 1)
+        }
+        if program == "open", !args.isEmpty, args.allSatisfy({ $0.hasPrefix("https://") || $0.hasPrefix("http://") }) {
+            return false
         }
         if launchers.contains(program) { return true }
         switch program {
@@ -666,7 +769,10 @@ enum AgentCommandRisk {
             // unreadable here; only a plain `xargs <command>` is checked.
             guard args.first.map({ !$0.hasPrefix("-") }) == true else { return true }
             return isDestructive(args.joined(separator: " "), depth: depth + 1)
-        case "sudo", "doas", "su", "dd", "shred", "diskutil", "truncate", "srm", "mkfs", "kill", "killall", "pkill": return true
+        case "kill":
+            // `kill -0` only asks whether a process exists.
+            return args.first != "-0"
+        case "sudo", "doas", "su", "dd", "shred", "diskutil", "truncate", "srm", "mkfs", "killall", "pkill": return true
         case "curl", "wget":
             // Sending a local file out, or a wget command, holds wherever.
             if args.contains(where: { ["-T", "--upload-file", "--post-file", "--body-file", "-e", "--execute"].contains($0)
@@ -706,6 +812,16 @@ enum AgentCommandRisk {
                    || (!$0.hasPrefix("-") && !$0.hasPrefix("/") && !$0.hasPrefix(".") && $0.contains(":")) }) {
                 return true
             }
+            // A link points anywhere; only where it's made is written.
+            if program == "ln" { return args.last(where: { !$0.hasPrefix("-") }).map(writesOutside) ?? true }
+            if program == "sort" {
+                return args.indices.contains { index in
+                    let arg = args[index]
+                    if arg == "-o" || arg == "--output" { return index + 1 < args.count && writesOutside(args[index + 1]) }
+                    if arg.hasPrefix("--output=") { return writesOutside(String(arg.dropFirst(9))) }
+                    return arg.hasPrefix("-o") && arg.count > 2 && writesOutside(String(arg.dropFirst(2)))
+                }
+            }
             // Any path or option value outside the project may be written.
             return args.contains { arg in
                 if !arg.hasPrefix("-") { return writesOutside(arg) }
@@ -729,6 +845,7 @@ enum AgentCommandRisk {
         "stash", "tag", "init", "clone", "restore", "rm", "mv", "gc", "worktree", "reflog", "update-ref",
         "config", "bisect", "cherry-pick", "revert", "grep", "remote", "submodule", "ls-remote", "rev-list",
         "cat-file", "help", "version", "notes", "format-patch", "am", "apply", "range-diff", "show-ref", "for-each-ref",
+        "merge-base", "symbolic-ref", "ls-tree", "check-ignore", "var", "count-objects", "lfs",
     ]
 
     private static func gitDestroys(_ args: [String]) -> Bool {
@@ -780,7 +897,10 @@ enum AgentCommandRisk {
                 || (paths.first == "add" && paths.dropFirst().contains(where: writesOutside))
         case "update-ref": return true
         case "rebase": return short("x")
-        case "fetch", "pull": return paths.contains { $0.hasPrefix("+") || $0.contains(":+") }
+        case "fetch", "pull":
+            return short("f") || long("--force") || paths.contains { $0.hasPrefix("+") || $0.contains(":+") }
+        case "remote": return ["remove", "rm", "set-url", "prune"].contains(paths.first ?? "")
+        case "symbolic-ref": return paths.count > 1 || short("d") || long("--delete")
         case "clone", "ls-remote":
             return short("u") || paths.dropFirst().contains(where: writesOutside)
         case "grep": return short("O") || long("--open-files-in-pager")
@@ -789,7 +909,11 @@ enum AgentCommandRisk {
         case "format-patch":
             return short("o") || long("--output-directory")
         // Settings can point hooks, pagers and editors at any program.
-        case "config", "bisect", "submodule", "am", "apply": return true
+        case "config":
+            // Reading a value is fine; anything that sets one is not.
+            let reads: Set<String> = ["--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin", "--local", "--global", "--null", "-z"]
+            return !(flags.contains { ["--get", "--get-all", "--get-regexp", "--list", "-l"].contains($0) } && flags.allSatisfy(reads.contains))
+        case "bisect", "submodule", "am", "apply": return true
         default: return false
         }
     }
@@ -809,6 +933,18 @@ enum AgentCommandRisk {
         return words.contains { text.contains($0) }
     }
 
+    /// A variable some program reads as code, a program to run, or where
+    /// to find either. Inert names (`NODE_ENV`, `CI`) and plain settings
+    /// (`API_URL`, `NEXT_PUBLIC_X`) pass.
+    private static func runsCode(_ name: String) -> Bool {
+        let name = name.uppercased()
+        if inertEnvironment.contains(name) || name.hasPrefix("LC_") { return false }
+        if ["GIT_", "DYLD_", "LD_", "NPM_CONFIG_", "PYTHON", "RUBY", "PERL", "NODE_", "BASH_", "ZDOTDIR", "JAVA_", "CARGO_",
+            "RUSTC", "GOROOT", "GOPATH", "ENV"].contains(where: { name.hasPrefix($0) }) { return true }
+        return ["PATH", "OPTION", "OPT", "COMMAND", "CMD", "EDITOR", "PAGER", "VISUAL", "SHELL", "ASKPASS", "BROWSER",
+                "HOME", "PRELOAD", "HOOK", "EXEC", "PROMPT", "PLUGIN", "LIB", "INCLUDE", "SSH"].contains { name.contains($0) }
+    }
+
     private static let inertEnvironment: Set<String> = [
         "CI", "NODE_ENV", "RAILS_ENV", "RACK_ENV", "RUST_LOG", "RUST_BACKTRACE", "DEBUG", "LANG", "LANGUAGE", "TZ",
         "FORCE_COLOR", "NO_COLOR", "TERM", "COLUMNS", "LINES", "PORT", "HOST", "VERBOSE", "LOG_LEVEL",
@@ -818,18 +954,24 @@ enum AgentCommandRisk {
     /// Programs whose named subcommands delete, publish or tear down.
     /// `aws s3 rm`, `kubectl delete`, `terraform destroy`, `npm publish`.
     private static let destructiveSubcommands: [String: Set<String>] = [
-        "docker": ["rm", "rmi", "prune", "kill"], "podman": ["rm", "rmi", "prune", "kill"],
+        "docker": ["rm", "rmi", "prune", "kill", "down"], "podman": ["rm", "rmi", "prune", "kill", "down"],
+        // Runners: the tool they start is named in their arguments.
+        "npx": runnerWords, "bunx": runnerWords, "uvx": runnerWords, "bundle": runnerWords,
         "kubectl": ["delete", "drain", "replace"], "helm": ["uninstall", "delete"],
-        "terraform": ["destroy"], "tofu": ["destroy"], "pulumi": ["destroy"],
-        "aws": ["rm", "rb", "delete", "terminate"], "gcloud": ["delete"], "az": ["delete"],
+        "terraform": ["destroy", "-destroy"], "tofu": ["destroy", "-destroy"], "pulumi": ["destroy"],
+        "aws": ["rm", "rb", "delete", "terminate", "--delete"], "gcloud": ["delete"], "az": ["delete"],
         "gh": ["delete", "merge", "close", "archive", "transfer"],
-        "npm": ["publish", "unpublish", "deprecate"], "pnpm": ["publish"], "yarn": ["publish"], "bun": ["publish"],
+        "npm": ["publish", "unpublish", "deprecate"], "pnpm": runnerWords, "yarn": runnerWords, "bun": runnerWords,
         "cargo": ["publish", "yank"], "vercel": ["rm", "remove"], "netlify": ["delete"],
         "fly": ["destroy"], "flyctl": ["destroy"],
         "brew": ["uninstall", "remove", "rm"], "pip": ["uninstall"], "pip3": ["uninstall"], "pipx": ["uninstall"],
         "rails": ["db:drop", "db:reset"], "rake": ["db:drop", "db:reset"], "prisma": ["reset"], "supabase": ["reset"],
         "crontab": ["-r"], "security": ["delete"], "tmutil": ["delete"], "dscl": ["-delete"],
         "defaults": ["delete", "write"], "xattr": ["-c", "-d", "-cr", "-rc", "-dr", "-rd"], "zip": ["-m"],
+    ]
+
+    private static let runnerWords: Set<String> = [
+        "publish", "rimraf", "reset", "--force-reset", "db:drop", "db:reset", "migrate:fresh", "flush", "destroy",
     ]
 
     /// `delete-stack` counts as `delete`.
@@ -883,16 +1025,30 @@ enum AgentDecisionLog {
     /// subcommand of a program known to have them (`git push`, `npm test`).
     /// Arguments can be passwords no pattern recognises, so none are kept.
     static func summary(ofCommand command: String) -> String {
+        let command = String(command.prefix(2_000))
         let first = command.split(whereSeparator: { ";|&\n".contains($0) }).first.map(String.init) ?? command
-        guard let read = AgentCommandRisk.Command(first), !read.program.isEmpty else { return "command" }
+        // A program name that isn't a program on this Mac may be a secret.
+        guard let read = AgentCommandRisk.Command(first), !read.program.isEmpty,
+              subcommandPrograms.contains(read.program) || isInstalledProgram(read.program)
+        else { return "command" }
         var summary = read.program
-        if subcommandPrograms.contains(read.program),
-           let word = read.args.first(where: { !$0.hasPrefix("-") }),
+        // Only a word in the subcommand's own place: after an option it may
+        // be that option's value (`--token abc deploy`).
+        let word = read.program == "git"
+            ? AgentCommandRisk.gitSubcommand(read.args).flatMap { $0.index == 0 ? $0.name : nil }
+            : read.args.first
+        if subcommandPrograms.contains(read.program), let word, !word.hasPrefix("-"),
            word.count <= 24, word.allSatisfy({ $0.isLetter || $0 == "-" || $0 == ":" }) {
             summary += " " + word
         }
         let more = command.count > first.count
         return more ? summary + " …" : summary
+    }
+
+    private static func isInstalledProgram(_ name: String) -> Bool {
+        guard name.allSatisfy({ $0.isLetter || $0.isNumber || "-_.+".contains($0) }) else { return false }
+        let folders = ["/usr/bin", "/bin", "/usr/sbin", "/sbin", "/usr/local/bin", "/opt/homebrew/bin"]
+        return folders.contains { FileManager.default.isExecutableFile(atPath: $0 + "/" + name) }
     }
 
     private static let subcommandPrograms: Set<String> = [

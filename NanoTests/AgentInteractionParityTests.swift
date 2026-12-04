@@ -1563,7 +1563,27 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
 
     func testDecisionLogKeepsOnlyTheProgramOfACommand() {
         XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "git push --force origin main"), "git push")
-        XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "redis-cli -a hunter2"), "redis-cli")
+        XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "curl -u me:hunter2 https://x"), "curl")
+        XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "vercel --token abcdefgh deploy"), "vercel")
+        XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "hunter2"), "command")
         XCTAssertEqual(AgentDecisionLog.summary(ofCommand: "echo hunter2 && ls"), "echo …")
+    }
+
+    func testZshExpansionBracesAndRunnersHold() {
+        for command in ["cat =(rm -rf ~)", "ls *(e:'rm -rf ~':)", "cd -P ~ && echo x > .zshrc", "npx rimraf node_modules",
+                        "docker exec db psql -c \"DROP DATABASE x\"", "git fetch -f origin a:main", "cat > x <<EOF\n$(rm -rf ~)\nEOF"] {
+            XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
+        }
+        for command in ["python3 -m pytest -rA", "mkdir -p src/{components,hooks}", "curl -s u | python3 -m json.tool",
+                        "git commit -m 'use `foo` here'", "API_URL=http://x npm run dev", "kill -0 123",
+                        "cat > package.json <<'EOF'\n{\n  \"a\": 1\n}\nEOF"] {
+            XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
+        }
+        for rule in ["cat {~,x}/{.ssh,y}/id_rsa", "cat =(touch x)", "ls ?(e:'touch x':)", "grep -f~/.ssh/id_rsa x", "ls:*", "rg -uuu x ."] {
+            XCTAssertFalse(AgentPermissionScope.safeCommandRule(rule), rule)
+        }
+        for rule in ["~/Documents/.", "config", "domain:mac.tail1234.ts.net"] {
+            XCTAssertFalse(AgentPermissionScope.safePathOrDomainRule(rule), rule)
+        }
     }
 }
