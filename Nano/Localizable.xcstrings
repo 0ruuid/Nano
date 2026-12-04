@@ -3,6 +3,7 @@
   "strings": {
     "": {},
     " ": {},
+    "  %@": {},
     " %lld times. Leave it out from now on?": {
       "localizations": {
         "tr": {
@@ -5340,16 +5341,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apple Music'i veya Spotify'ı Nano'dan kontrol et."
-          }
-        }
-      }
-    },
-    "Control Option %lld": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Control Option %lld"
           }
         }
       }
@@ -15276,16 +15267,6 @@
         }
       }
     },
-    "Send": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gönder"
-          }
-        }
-      }
-    },
     "Send %@ to a different output": {
       "localizations": {
         "tr": {
@@ -20522,16 +20503,6 @@
         }
       }
     },
-    "just started": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "yeni başladı"
-          }
-        }
-      }
-    },
     "ko-fi.com/valenxi": {
       "localizations": {
         "tr": {
@@ -20925,6 +20896,16 @@
     "}": {},
     "·": {},
     "· %@": {},
+    "· %@ · worktree": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· %@ · worktree"
+          }
+        }
+      }
+    },
     "· allowed from Nano": {
       "localizations": {
         "tr": {
@@ -20941,16 +20922,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "· Nano'dan reddedildi"
-          }
-        }
-      }
-    },
-    "· worktree": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "· worktree"
           }
         }
       }
@@ -21017,6 +20988,7 @@
       }
     },
     "↩": {},
+    "−": {},
     "−%lld": {
       "localizations": {
         "tr": {
