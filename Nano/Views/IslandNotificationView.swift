@@ -872,11 +872,24 @@ private struct AgentNotificationCard: View {
 
             HStack(spacing: 6) {
                 waitingCount
-                providerMark
-                Text(attention.providerName)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.4))
-                    .lineLimit(1)
+                // A real button, so the keyboard and VoiceOver reach the
+                // session too; the rest of the header is a mouse shortcut.
+                Button { viewModel.openAgentSession(attention) } label: {
+                    HStack(spacing: 5) {
+                        providerMark
+                        Text(attention.providerName)
+                            .font(.system(size: 11, weight: .medium))
+                            .lineLimit(1)
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .foregroundStyle(.white.opacity(0.5))
+                    .frame(minHeight: 24)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.nanoPress)
+                .help(String(localized: "Open session"))
+                .accessibilityLabel(String(localized: "Open \(attention.providerName) session"))
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -939,7 +952,7 @@ private struct AgentNotificationCard: View {
             }
             if attention.answersInPlace {
                 choices
-                    .padding(.top, 10)
+                    .padding(.top, 10 - IslandAgentAttention.choiceHitInset)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -956,7 +969,7 @@ private struct AgentNotificationCard: View {
                     Text(line.number.map(String.init) ?? "")
                         .foregroundStyle(.white.opacity(0.28))
                         .frame(width: 24, alignment: .trailing)
-                    Text(line.kind == .removed ? "\u{2212}" : line.kind == .added ? "+" : " ")
+                    Text(verbatim: line.kind == .removed ? "\u{2212}" : line.kind == .added ? "+" : " ")
                         .foregroundStyle(line.kind == .removed ? Color(red: 1, green: 0.45, blue: 0.42) : Color(red: 0.4, green: 0.85, blue: 0.5))
                     Text(line.text)
                         .foregroundStyle(.white.opacity(0.85))
@@ -993,7 +1006,7 @@ private struct AgentNotificationCard: View {
     private var headline: some View {
         let text: Text = if let tool = attention.toolHeadline {
             Text(tool.tool).foregroundStyle(providerTint)
-                + Text(tool.target.isEmpty ? "" : "  \(tool.target)")
+                + Text(verbatim: tool.target.isEmpty ? "" : "  \(tool.target)")
                     .font(.system(size: IslandAgentAttention.headlineSize - 1, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.9))
         } else {
@@ -1023,12 +1036,12 @@ private struct AgentNotificationCard: View {
     /// ⌃⌥ shortcut when it works, the row number otherwise.
     private var choices: some View {
         let keyed = viewModel.optionHotkeyRequestID == attention.requestID
-        return VStack(alignment: .leading, spacing: 3) {
+        return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(attention.options.enumerated()), id: \.element.id) { index, option in
+                // A tap picks; Send answers. A stray click never reaches the agent.
                 Button {
                     guard outcome == nil else { return }
                     selectedOptionID = option.id
-                    viewModel.hookBridge.respond(to: attention.requestID, choice: option.id)
                 } label: {
                     HStack(spacing: 8) {
                         Text(keyed && viewModel.optionHotkeyIndices.contains(index)
@@ -1042,16 +1055,24 @@ private struct AgentNotificationCard: View {
                             .foregroundStyle(.white.opacity(0.9))
                             .lineLimit(2)
                         Spacer(minLength: 0)
+                        // Colour is not the only sign of the pick.
+                        if selectedOptionID == option.id {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(providerTint)
+                                .accessibilityHidden(true)
+                        }
                     }
                     .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity, minHeight: IslandAgentAttention.choiceRowHeight, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(AgentNotificationChoiceStyle(
-                    selected: selectedOptionID == option.id && outcome != nil,
+                    selected: selectedOptionID == option.id,
                     tint: providerTint
                 ))
                 .accessibilityLabel(option.label)
+                .accessibilityAddTraits(selectedOptionID == option.id ? .isSelected : [])
                 .help(option.detail ?? option.label)
             }
             if attention.takesWrittenReply {
@@ -1065,9 +1086,15 @@ private struct AgentNotificationCard: View {
                 }
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, minHeight: IslandAgentAttention.choiceRowHeight, maxHeight: IslandAgentAttention.choiceRowHeight, alignment: .leading)
-                .background(.white.opacity(writing ? 0.08 : 0.04), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(
+                    selectedOptionID == AgentHookBridge.writtenChoice ? providerTint.opacity(0.18)
+                        : .white.opacity(writing ? 0.08 : 0.04),
+                    in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                )
+                .padding(.vertical, IslandAgentAttention.choiceHitInset)
                 .contentShape(Rectangle())
                 .onTapGesture { startWriting() }
+                .accessibilityAddTraits(selectedOptionID == AgentHookBridge.writtenChoice ? .isSelected : [])
             }
         }
     }
@@ -1167,6 +1194,18 @@ private struct AgentNotificationCard: View {
                         }
                     }
                 }
+
+            case .question where attention.respondsThroughBridge:
+                actionButton(String(localized: "Send"), prominent: true, symbol: "arrow.right") {
+                    guard let selectedOptionID else { return }
+                    if selectedOptionID == AgentHookBridge.writtenChoice {
+                        sendWritten()
+                        return
+                    }
+                    viewModel.hookBridge.respond(to: attention.requestID, choice: selectedOptionID)
+                }
+                .disabled(selectedOptionID == nil
+                    || (selectedOptionID == AgentHookBridge.writtenChoice && !hasWrittenText))
 
             case .permission, .question:
                 actionButton(
@@ -1374,6 +1413,8 @@ private struct AgentNotificationChoiceStyle: ButtonStyle {
                     : Color.white.opacity(configuration.isPressed ? 0.12 : hovering ? 0.08 : 0.04),
                 in: RoundedRectangle(cornerRadius: 7, style: .continuous)
             )
+            // Rows look 34pt tall; the click target is 40pt.
+            .padding(.vertical, IslandAgentAttention.choiceHitInset)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: NanoMotion.control), value: configuration.isPressed)

@@ -383,13 +383,14 @@ struct IslandAgentAttention: Equatable, Sendable {
             content += 4 + Self.textHeight(detail, size: 11, weight: .regular, width: textWidth, maxLines: 2)
         }
         if answersInPlace {
-            // Each choice: 8pt insets, a 30pt key badge, 8pt spacing, then its label.
+            // Each choice: 8pt insets, a 30pt key badge, 8pt spacing, then its
+            // label, and 3pt above and below that still take the click.
             let labelWidth = textWidth - 16 - 30 - 8
             var rows = options.map { option in
                 max(Self.choiceRowHeight, Self.textHeight(option.label, size: 12, weight: .regular, width: labelWidth, maxLines: 2) + 12)
             }
             if takesWrittenReply { rows.append(Self.choiceRowHeight) }
-            content += 10 + rows.reduce(0, +) + CGFloat(rows.count - 1) * 3
+            content += 10 - Self.choiceHitInset + rows.reduce(0, +) + CGFloat(rows.count) * Self.choiceHitInset * 2
         }
         let footer: CGFloat = showsCardFooter ? 10 + Self.buttonHeight : 0
         return (Self.cardInset + content + footer + 4 + Self.cardInset).rounded(.up)
@@ -398,7 +399,9 @@ struct IslandAgentAttention: Equatable, Sendable {
     /// The card's outer inset; every height here counts it.
     static let cardInset: CGFloat = 14
     static let headlineSize: CGFloat = 14
-    static let choiceRowHeight: CGFloat = 28
+    /// Visible choice rows are 34pt; the hit target is 40pt.
+    static let choiceRowHeight: CGFloat = 34
+    static let choiceHitInset: CGFloat = 3
     static let buttonHeight: CGFloat = 28
     static let previewLineHeight: CGFloat = 15
     static let previewVisibleLines = 6
@@ -408,21 +411,25 @@ struct IslandAgentAttention: Equatable, Sendable {
         kind == .question && respondsThroughBridge && !options.isEmpty
     }
 
-    /// Buttons along the bottom. A question answers from its own rows, and a
-    /// plain notice has nothing to press.
+    /// Buttons along the bottom. A question's choice is sent from here, so a
+    /// stray click on a row never answers the agent. A plain notice has
+    /// nothing to press.
     var showsCardFooter: Bool {
-        if answersInPlace { return false }
-        return kind != .notification || isFailure
+        kind != .notification || isFailure
     }
 
-    /// "Edit" and "…/src/auth/middleware.ts": what is asked, in one line. A
-    /// command shows in its own box, so its headline is the tool alone.
+    /// "Wants to edit …/src/auth/middleware.ts": what is asked, in one
+    /// translated line, with a long path cut to its last three parts. A
+    /// command shows in its own box, so its headline is the action alone.
     var toolHeadline: (tool: String, target: String)? {
         guard kind == .permission, respondsThroughBridge, plan == nil else { return nil }
-        if commandPreview != nil { return (title, "") }
-        if let detail, !detail.isEmpty { return (title, Self.shortPath(detail)) }
-        if case let .diff(path, _, _, _) = preview { return (title, path) }
-        return (title, "")
+        if case let .diff(path, removed, added, startLine) = preview {
+            let short = AgentHookBridge.Preview.diff(path: Self.shortPath(path), removed: removed, added: added, startLine: startLine)
+            return (AgentApprovalCopy.shortHeadline(tool: title, preview: short), "")
+        }
+        let action = AgentApprovalCopy.shortHeadline(tool: title, preview: preview)
+        if commandPreview == nil, let detail, !detail.isEmpty { return (action, Self.shortPath(detail)) }
+        return (action, "")
     }
 
     var cardHeadlineText: String {

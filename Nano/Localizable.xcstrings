@@ -3,7 +3,6 @@
   "strings": {
     "": {},
     " ": {},
-    "  %@": {},
     " %lld times. Leave it out from now on?": {
       "localizations": {
         "tr": {
@@ -2274,6 +2273,16 @@
         }
       }
     },
+    "A moving outline in the agent's color around approvals and questions. Off keeps the cards quieter.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onayların ve soruların çevresinde agent'ın renginde hareketli bir çerçeve. Kapalıyken kartlar daha sade olur."
+          }
+        }
+      }
+    },
     "A name or word Quill should hear and spell your way. Add what it mishears it as, if you know.": {
       "localizations": {
         "tr": {
@@ -2860,6 +2869,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Agent Hook'ları…"
+          }
+        }
+      }
+    },
+    "Agent approvals and questions, a moving outline in the agent's color": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent onayları ve soruları, agent'ın renginde hareketli bir çerçeve"
           }
         }
       }
@@ -4540,6 +4559,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kartlar"
+          }
+        }
+      }
+    },
+    "Cards for finished turns, approvals and questions.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biten turlar, onaylar ve sorular için kartlar."
           }
         }
       }
@@ -9716,6 +9745,16 @@
         }
       }
     },
+    "Last year: %lld active days. Busiest day %@, %@ tokens.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son bir yıl: %1$lld aktif gün. En yoğun gün %2$@, %3$@ token."
+          }
+        }
+      }
+    },
     "Latest notification: %@, %@": {
       "localizations": {
         "tr": {
@@ -12146,6 +12185,16 @@
         }
       }
     },
+    "No tokens in the last year": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son bir yılda token yok"
+          }
+        }
+      }
+    },
     "No updates published yet": {
       "localizations": {
         "tr": {
@@ -12936,6 +12985,16 @@
         }
       }
     },
+    "Open %@ session": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ oturumunu aç"
+          }
+        }
+      }
+    },
     "Open Apple Music or Spotify": {
       "localizations": {
         "tr": {
@@ -13472,6 +13531,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yardım etmenin diğer yolları"
+          }
+        }
+      }
+    },
+    "Outline cards that need you": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seni bekleyen kartların çevresinde çerçeve"
           }
         }
       }
@@ -16262,6 +16331,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tümünü seç"
+          }
+        }
+      }
+    },
+    "Send": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönder"
           }
         }
       }
@@ -19366,6 +19445,26 @@
         }
       }
     },
+    "Tokens by day. Busiest day %@, %@ tokens.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlük token. En yoğun gün %1$@, %2$@ token."
+          }
+        }
+      }
+    },
+    "Tokens by day. Busiest day %@, %@ tokens. Most used: %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlük token. En yoğun gün %1$@, %2$@ token. En çok kullanılan: %3$@."
+          }
+        }
+      }
+    },
     "Tomorrow": {
       "localizations": {
         "tr": {
@@ -22431,7 +22530,6 @@
       }
     },
     "↩": {},
-    "−": {},
     "−%lld": {
       "localizations": {
         "tr": {

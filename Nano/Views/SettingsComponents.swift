@@ -865,6 +865,7 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .localized("Dashboard layout", "Drag features into slots, widgets, sizes", .dashboard, anchor: "dashboard.editor"),
             .localized("Restore default dashboard", "Put the original layout back", .dashboard),
             .localized("Buttons under the island", "Choose and order the buttons under the open island", .dashboard, anchor: "dashboard.buttons"),
+            .localized("Outline cards that need you", "Agent approvals and questions, a moving outline in the agent's color", .notifications, anchor: "notif.agentOutline"),
             .localized("Replace the macOS HUD", "Media keys, volume and brightness keys go to Nano", .notifications, anchor: "notif.mediaKeys"),
             .localized("Notification access", "Full Disk Access lets Nano read macOS notifications", .notifications, anchor: "notif.system.access"),
             .localized("Show message text", "The body of each macOS notification", .notifications, anchor: "notif.system.body"),

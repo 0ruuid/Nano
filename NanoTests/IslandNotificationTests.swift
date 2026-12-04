@@ -590,9 +590,9 @@ final class IslandNotificationTests: XCTestCase {
         XCTAssertFalse(passive.respondsThroughBridge)
 
         XCTAssertEqual(question.statusLabel, "Needs you")
-        // Measured: the rows are the answer, with no footer under them.
+        // Measured, with Send under the rows: a tap on a row only picks.
         XCTAssertEqual(question.cardHeight, question.measuredCardHeight)
-        XCTAssertFalse(question.showsCardFooter)
+        XCTAssertTrue(question.showsCardFooter)
         XCTAssertEqual(question.options.map(\.label), ["Exact session", "Project"])
         XCTAssertEqual(claudeQuestion.contentSize.width, 640)
     }
@@ -627,7 +627,8 @@ final class IslandNotificationTests: XCTestCase {
         let plain = IslandAgentAttention(question)
         question.takesWrittenReply = true
         let written = IslandAgentAttention(question)
-        XCTAssertEqual(written.measuredCardHeight, plain.measuredCardHeight + IslandAgentAttention.choiceRowHeight + 3)
+        XCTAssertEqual(written.measuredCardHeight,
+                       plain.measuredCardHeight + IslandAgentAttention.choiceRowHeight + 2 * IslandAgentAttention.choiceHitInset)
         XCTAssertGreaterThan(written.cardHeight, plain.cardHeight)
 
         var plan = AgentHookBridge.PendingRequest(
@@ -2089,6 +2090,16 @@ final class AgentQuestionHeadlineTests: XCTestCase {
     func testApprovalHeadlinesKeepTwoLines() {
         XCTAssertEqual(question("x", kind: .permission).headlineMaxLines, 2)
         XCTAssertEqual(question("x").headlineMaxLines, IslandAgentAttention.questionHeadlineVisibleLines)
+    }
+
+    func testPermissionHeadlineIsTheTranslatedActionWithAShortTarget() {
+        let edit = IslandAgentAttention(AgentHookBridge.PendingRequest(
+            id: "edit", source: "claude", kind: .permission, title: "Edit", detail: nil,
+            options: [.init(id: 0, label: "Deny"), .init(id: 1, label: "Allow")],
+            sessionID: "s", receivedAt: Date(), respondsThroughBridge: true,
+            preview: .diff(path: "/Users/me/projects/app/src/auth/middleware.ts", removed: ["a"], added: ["b"])
+        ))
+        XCTAssertEqual(edit.cardHeadlineText, "Wants to edit \u{2026}/src/auth/middleware.ts")
     }
 
     func testShortPathNeverHidesWhereAnActionGoes() {

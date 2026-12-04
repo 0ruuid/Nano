@@ -337,6 +337,7 @@ final class NanoSettings: ObservableObject {
         static let miniSideZone = "island.miniSideZone"
         static let floatingTopOffset = "island.floatingTopOffset"
         static let miniFitsMenuBar = "island.miniFitsMenuBar"
+        static let agentCardOutline = "notifications.agentCardOutline"
         static let blackOpacity = "appearance.blackOpacity"
         static let blurIntensity = "appearance.blurIntensity"
         static let gradientMidpoint = "appearance.gradientMidpoint"
@@ -498,6 +499,13 @@ final class NanoSettings: ObservableObject {
     /// island to sit inside the menu bar instead of hanging past it.
     @Published var miniFitsMenuBar: Bool {
         didSet { defaults.set(miniFitsMenuBar, forKey: Key.miniFitsMenuBar) }
+    }
+
+    /// The moving outline in the agent's colour around an approval or a
+    /// question. On by default: it is the island's sign that something
+    /// needs you.
+    @Published var agentCardOutline: Bool {
+        didSet { defaults.set(agentCardOutline, forKey: Key.agentCardOutline) }
     }
 
     @Published var blackOpacity: Double {
@@ -1133,6 +1141,7 @@ final class NanoSettings: ObservableObject {
             ?? (hasNotch ? .attached : .floating)
         clickToOpen = defaults.bool(forKey: Key.clickToOpen)
         miniFitsMenuBar = defaults.bool(forKey: Key.miniFitsMenuBar)
+        agentCardOutline = defaults.object(forKey: Key.agentCardOutline) as? Bool ?? true
         showsMenuBarIcon = defaults.object(forKey: Key.showsMenuBarIcon) as? Bool ?? true
         autoHide = defaults.bool(forKey: Key.autoHide)
         appearance = defaults.string(forKey: Key.appearance)

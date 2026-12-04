@@ -2380,6 +2380,16 @@ struct AgentSessionRow: View {
                     }
                 }
 
+                // Your last prompt, on its own dimmer line so it does not
+                // compete with the title. It is how two sessions in one
+                // project tell apart.
+                if !compact, let prompt = session.lastUserPrompt, prompt != session.displayName {
+                    Text(prompt)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.36))
+                        .lineLimit(1)
+                }
+
                 // Plan progress, only while it is moving.
                 if session.isActive, !session.todos.isEmpty {
                     let total = min(session.todos.count, 10)
@@ -2431,7 +2441,10 @@ struct AgentSessionRow: View {
                         }
                         .help("How full the model's context window is")
                     }
-                    AgentTurnRuntimeLabel(session: session, size: size(11, 10))
+                    // The detail names the runtime; a widget keeps it.
+                    if compact {
+                        AgentTurnRuntimeLabel(session: session, size: size(11, 10))
+                    }
                 }
             }
         }

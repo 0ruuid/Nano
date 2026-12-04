@@ -1799,7 +1799,7 @@ private struct ChromeButtonDrop: DropDelegate {
 
 /// The pages Notifications drills into, for events with their own settings.
 private enum NotificationDrill {
-    case system, mediaKeys
+    case agents, system, mediaKeys
 }
 
 private struct NotificationSettingsPane: View {
@@ -1827,6 +1827,8 @@ private struct NotificationSettingsPane: View {
     private var drillContent: some View {
         Group {
             switch drill {
+            case .agents:
+                AgentNotificationSettingsPage(settings: settings) { go(nil) }
             case .system:
                 SystemNotificationSettingsPage(settings: settings, viewModel: viewModel) { go(nil) }
             case .mediaKeys:
@@ -1842,6 +1844,7 @@ private struct NotificationSettingsPane: View {
         .onChange(of: highlight, initial: true) { _, target in
             guard let target, target.hasPrefix("notif.") else { return }
             drill = target == "notif.mediaKeys" ? .mediaKeys
+                : target == "notif.agentOutline" ? .agents
                 : target.hasPrefix("notif.system.") ? .system : nil
         }
     }
@@ -1921,6 +1924,7 @@ private struct NotificationSettingsPane: View {
 
     private func drillPage(_ source: IslandNotificationSource) -> NotificationDrill? {
         switch source {
+        case .agent: .agents
         case .system: .system
         case .volume, .brightness: .mediaKeys
         default: nil
@@ -1928,7 +1932,11 @@ private struct NotificationSettingsPane: View {
     }
 
     private func drillTitle(_ page: NotificationDrill) -> String {
-        page == .system ? "macOS notifications" : "Media keys"
+        switch page {
+        case .agents: IslandNotificationSource.agent.title
+        case .system: "macOS notifications"
+        case .mediaKeys: "Media keys"
+        }
     }
 
     private func summary(_ source: IslandNotificationSource) -> String {
@@ -2111,6 +2119,42 @@ private struct NotificationDrillPage<Trailing: View, Content: View>: View {
             .accessibilityLabel("Back to Notifications")
             SettingsPage(title: title, subtitle: subtitle, trailing: AnyView(trailing), plainHeader: true) {
                 content
+            }
+        }
+    }
+}
+
+private struct AgentNotificationSettingsPage: View {
+    @ObservedObject var settings: NanoSettings
+    let back: () -> Void
+
+    var body: some View {
+        NotificationDrillPage(
+            title: "Agents",
+            subtitle: "Cards for finished turns, approvals and questions.",
+            back: back
+        ) {
+            EmptyView()
+        } content: {
+            SettingsSection("Events") {
+                SettingsToggleRow(
+                    verbatim: IslandNotificationSource.agent.title,
+                    symbol: IslandNotificationSource.agent.symbol,
+                    subtitle: String(localized: "Finished, needs approval, or has a question"),
+                    isOn: Binding(
+                        get: { settings.isNotificationEnabled(.agent) },
+                        set: { settings.setNotificationEnabled($0, for: .agent) }
+                    )
+                )
+            }
+
+            SettingsSection("Cards") {
+                SettingsToggleRow(
+                    "Outline cards that need you",
+                    subtitle: "A moving outline in the agent's color around approvals and questions. Off keeps the cards quieter.",
+                    isOn: $settings.agentCardOutline
+                )
+                .settingsAnchor("notif.agentOutline")
             }
         }
     }

@@ -54,8 +54,8 @@ struct IslandRootView: View {
         GeometryReader { proxy in
             ZStack {
                 IslandSurfaceBackground(
-                    appearance: showsAgentCard ? .solidBlack : settings.appearance,
-                    blackOpacity: showsAgentCard ? 1 : settings.blackOpacity,
+                    appearance: settings.appearance,
+                    blackOpacity: settings.blackOpacity,
                     glassIntensity: settings.blurIntensity,
                     gradientMidpoint: settings.gradientMidpoint,
                     surfaceColor: settings.surfaceColor,
@@ -155,6 +155,22 @@ struct IslandRootView: View {
                 )
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            }
+            if viewModel.phase == .transientHUD,
+               settings.agentCardOutline,
+               case let .agent(attention) = viewModel.notificationCenter.current?.payload,
+               !reduceMotion && (attention.kind == .permission || attention.kind == .question) {
+                ProviderNotificationStroke(
+                    tint: NSColor(attention.provider?.notificationColor ?? .gray),
+                    animated: true,
+                    attached: settings.placement == .attached,
+                    cornerRadius: cornerRadius,
+                    flare: notchFlare,
+                    showsBase: false
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .transition(.identity)
             }
         }
         .shadow(
@@ -274,12 +290,7 @@ struct IslandRootView: View {
         )
         .id(notification.coalesceKey)
         .frame(width: size.width, height: size.height)
-        .background {
-            chromeSurface(
-                cornerRadius: IslandChromeMetrics.dockedCornerRadius,
-                solid: Self.isAgentCard(notification)
-            )
-        }
+        .background { chromeSurface(cornerRadius: IslandChromeMetrics.dockedCornerRadius) }
         .clipShape(RoundedRectangle(cornerRadius: IslandChromeMetrics.dockedCornerRadius, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: IslandChromeMetrics.dockedCornerRadius, style: .continuous)
@@ -289,24 +300,10 @@ struct IslandRootView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// An agent card is read, often a diff or a command, so it sits on solid
-    /// black whatever the island's translucency. The idle island keeps it.
-    static func isAgentCard(_ notification: IslandNotification?) -> Bool {
-        if case .agent = notification?.payload { return true }
-        return false
-    }
-
-    /// The open panel and an agent card are read, not glanced at, so both
-    /// sit on solid black. The closed island keeps the chosen look.
-    private var showsAgentCard: Bool {
-        viewModel.phase.showsDashboard
-            || (viewModel.phase == .transientHUD && Self.isAgentCard(viewModel.notificationCenter.current))
-    }
-
-    private func chromeSurface(cornerRadius: CGFloat, solid: Bool = false) -> some View {
+    private func chromeSurface(cornerRadius: CGFloat) -> some View {
         IslandSurfaceBackground(
-            appearance: solid ? .solidBlack : settings.appearance,
-            blackOpacity: solid ? 1 : settings.blackOpacity,
+            appearance: settings.appearance,
+            blackOpacity: settings.blackOpacity,
             glassIntensity: settings.blurIntensity,
             gradientMidpoint: settings.gradientMidpoint,
             surfaceColor: settings.surfaceColor,
@@ -366,7 +363,11 @@ struct IslandRootView: View {
     }
 
     private var islandBorderColor: Color {
-        .white.opacity(borderOpacity)
+        if viewModel.phase == .transientHUD, settings.agentCardOutline,
+           case let .agent(attention) = viewModel.notificationCenter.current?.payload {
+            return (attention.provider?.notificationColor ?? .gray).opacity(0.25)
+        }
+        return .white.opacity(borderOpacity)
     }
 }
 
