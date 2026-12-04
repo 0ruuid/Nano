@@ -39,12 +39,17 @@ enum AgentPermissionScope {
         // Claude writes the file at the repository's root, so ask there.
         // A linked worktree's settings belong to another checkout: not
         // verified here, so session only.
-        guard let lines = git(["-C", folder, "rev-parse", "--path-format=absolute",
-                               "--show-toplevel", "--git-dir", "--git-common-dir"])?
-                .split(separator: "\n", omittingEmptySubsequences: false).map(String.init),
-              lines.count >= 3, !lines[0].isEmpty, lines[1] == lines[2]
+        // One question per call: a folder name can hold a newline.
+        func answer(_ option: String) -> String? {
+            guard let output = git(["-C", folder, "rev-parse", "--path-format=absolute", option]),
+                  output.hasSuffix("\n")
+            else { return nil }
+            let value = String(output.dropLast())
+            return value.isEmpty ? nil : value
+        }
+        guard let root = answer("--show-toplevel"),
+              let gitDir = answer("--git-dir"), gitDir == answer("--git-common-dir")
         else { return false }
-        let root = lines[0]
         // Exit 0 only: ignored and not tracked.
         return git(["-C", root, "check-ignore", "-q", ".claude/settings.local.json"]) != nil
     }
@@ -596,9 +601,12 @@ enum AgentCommandRisk {
             // A name can be a branch or a path, and a path discards edits.
             // Only creating a branch is known not to; `git switch` changes
             // branches without the hold.
-            if short("f") || short("B") || flags.contains("--force") { return true }
-            if short("b") { return false }
-            return !paths.isEmpty || rest.contains("--")
+            // Any option beyond these may name paths (`--pathspec-from-file`)
+            // or discard edits.
+            let known: Set<String> = ["-b", "-q", "--quiet", "-t", "--track", "--no-track", "--detach", "-"]
+            if flags.contains(where: { !known.contains($0) }) || rest.contains("--") { return true }
+            if flags.contains("-b") { return false }
+            return !paths.isEmpty
         case "switch": return short("f") || flags.contains { $0 == "--force" || $0 == "--discard-changes" }
         case "restore": return true
         case "rm": return short("r") || short("f") || flags.contains { $0 == "--force" || $0 == "--recursive" }
@@ -666,8 +674,17 @@ enum AgentDecisionLog {
         return "\(scheme)://\(host)"
     }
 
+    /// Blanks before the log cuts to length, so a cut can't separate a
+    /// secret from the part that marks it. Past the cap, the last word is
+    /// dropped too: it may be a secret cut in half.
     static func redacted(_ text: String) -> String {
-        var result = String(text.prefix(1_000))
+        let cap = 20_000
+        var result = String(text.prefix(cap))
+        if text.count > cap, let space = result.lastIndex(where: \.isWhitespace) {
+            result = String(result[..<space]) + " •••"
+        } else if text.count > cap {
+            return "•••"
+        }
         for pattern in redactions {
             result = pattern.stringByReplacingMatches(
                 in: result, range: NSRange(result.startIndex..., in: result), withTemplate: "$1•••"

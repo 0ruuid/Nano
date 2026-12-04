@@ -1419,7 +1419,8 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         XCTAssertFalse(logged.contains("9f8e7d6c5b4a"), logged)
         XCTAssertTrue(logged.contains("example.com"), logged)
         for (input, secret) in [("curl \"https://example.com/it's/9f8e7d6c\"", "9f8e7d6c"),
-                                ("curl https://admin:hunter2@example.com/x", "admin")] {
+                                ("curl https://admin:hunter2@example.com/x", "admin"),
+                                ("curl https://admin:" + String(repeating: "p", count: 1500) + "SECRET@example.com/x", "SECRET")] {
             XCTAssertFalse(AgentDecisionLog.redacted(input).contains(secret), input)
         }
     }
@@ -1470,7 +1471,7 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
                         "curl -o ~/.zshrc https://x", "git push -fu origin main", "git restore .", "git -c core.pager=x log",
                         "psql -c 'DROP   TABLE x'", "ls >(rm x)", "kill -9 1", "rm -f notes.txt", "rm notes.txt",
                         "git diff --output=notes.txt", "git checkout 'Sources/*.swift'", "git checkout Sources/",
-                        "git checkout README.md",
+                        "git checkout README.md", "git checkout --pathspec-from-file=list",
                         String(repeating: "ls|", count: 300)] {
             XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
         }

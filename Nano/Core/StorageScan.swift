@@ -577,9 +577,8 @@ enum StorageRescueSkill {
     }
 
     static func isInstalled(for agent: StorageCleanupAgent, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
-        var isFolder: ObjCBool = false
         let skill = folder(for: agent, home: home).appendingPathComponent("SKILL.md").path
-        return FileManager.default.fileExists(atPath: skill, isDirectory: &isFolder) && !isFolder.boolValue
+        return (try? FileManager.default.attributesOfItem(atPath: skill)[.type] as? FileAttributeType) == .typeRegular
     }
 
     /// Downloads every file before anything lands in the skills folder, so a
