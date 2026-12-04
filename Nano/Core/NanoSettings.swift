@@ -1121,7 +1121,7 @@ final class NanoSettings: ObservableObject {
             .flatMap(IslandPlacement.init(rawValue:))
             ?? (hasNotch ? .attached : .floating)
         clickToOpen = defaults.bool(forKey: Key.clickToOpen)
-        showsMenuBarIcon = defaults.bool(forKey: Key.showsMenuBarIcon)
+        showsMenuBarIcon = defaults.object(forKey: Key.showsMenuBarIcon) as? Bool ?? true
         autoHide = defaults.bool(forKey: Key.autoHide)
         appearance = defaults.string(forKey: Key.appearance)
             .flatMap(IslandAppearance.init(rawValue:))

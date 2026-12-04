@@ -732,7 +732,7 @@ final class IslandViewModel: ObservableObject {
     /// Where the pointer counts as on the closed island. Tucked, that stays
     /// the compact island's footprint, so the reveal spot doesn't shrink.
     var hoverSize: CGSize {
-        isTucked ? compactSize : preferredSize
+        isTucked || restsAtNotch ? compactSize : preferredSize
     }
 
     /// Auto-hide would hide the closed island when the pointer isn't on it.
@@ -747,29 +747,35 @@ final class IslandViewModel: ObservableObject {
     }
 
     /// Nothing to show on a notched display: the closed island is the
-    /// notch itself, and widens once something starts.
-    @Published private(set) var restsAtNotch = false
-
-    private func refreshRestingAtNotch() {
-        let rests = phase == .idleCompact
+    /// notch itself, and widens once something starts. Read live, so the
+    /// frame and the view agree with `phase` on the same pass.
+    var restsAtNotch: Bool {
+        phase == .idleCompact
+            && notchWidth > 0
             && onboardingIsland == nil
             && mediaPeek == nil
-            && notchWidth > 0
-            && !restingNeedsSides
+            && !closedIslandNeedsSides
             && !showsRestingCounts
-        if rests != restsAtNotch { restsAtNotch = rests }
     }
 
-    /// What still opens the closed island's sides. An agent merely working
-    /// does not: the island stays at the notch until it is pointed at. One
-    /// waiting on an answer does, so the request stays in view after its
-    /// card is dismissed.
-    private var restingNeedsSides: Bool {
+    /// Music and provider status are not forwarded to this model, yet they
+    /// change `restsAtNotch`. This copy publishes only when it flips.
+    @Published private var restedAtNotch = false
+
+    /// Everything `compactShowsActivity` counts except an agent that is
+    /// merely working, which rests at the notch with a line instead. An
+    /// agent waiting on you, in a card or in its own window, opens the sides.
+    private var closedIslandNeedsSides: Bool {
         if settings.isEnabled(.voiceDictation), voiceDictation.phase != .idle { return true }
         if timerStore.state != .idle { return true }
-        if settings.isEnabled(.agents), !hookBridge.pending.isEmpty { return true }
+        if settings.isEnabled(.agents) {
+            if !hookBridge.pending.isEmpty { return true }
+            if sessionStore.sessions.contains(where: {
+                $0.needsAttention && $0.isActive && settings.enabledAgentProviders.contains($0.provider)
+            }) { return true }
+        }
         guard settings.isEnabled(.music), let track = mediaController.nowPlaying else { return false }
-        return track.isPlaying || holdsPausedMusic
+        return track.isPlaying || holdsPausedMusic || mediaPeek != nil
     }
 
     /// The quiet tray and cue counts the closed island shows at rest. They
@@ -783,12 +789,19 @@ final class IslandViewModel: ObservableObject {
     }
 
     /// The agent working while the island rests at the notch, for the thin
-    /// line along its bottom edge. Nil when nothing is working.
+    /// line along its bottom edge. Follows the same sessions and provider
+    /// snapshots as the compact island. Nil when nothing is working.
     var restingWorkProvider: AgentProviderID? {
         guard restsAtNotch, settings.isEnabled(.agents) else { return nil }
-        return sessionStore.sessions.first {
-            $0.phase == .working && settings.enabledAgentProviders.contains($0.provider)
-        }?.provider
+        return activeAgentSnapshot?.id
+    }
+
+    private var activeAgentSnapshot: AgentProviderSnapshot? {
+        CompactAgentActivitySummary.singleActiveSnapshot(
+            snapshots: agentService.snapshots,
+            sessions: sessionStore.sessions,
+            enabledProviders: settings.enabledAgentProviders
+        )
     }
 
     /// The notch's own outline, plus the flare an attached island draws at
@@ -809,21 +822,7 @@ final class IslandViewModel: ObservableObject {
     /// working agents, an agent waiting for an answer, or music. Auto-hide
     /// keeps the island up while this is true. Mirrors `CompactIslandView`.
     var compactShowsActivity: Bool {
-        if settings.isEnabled(.voiceDictation), voiceDictation.phase != .idle { return true }
-        if timerStore.state != .idle { return true }
-        if settings.isEnabled(.agents), !hookBridge.pending.isEmpty { return true }
-        if CompactAgentActivitySummary.singleActiveSnapshot(
-            snapshots: agentService.snapshots,
-            sessions: sessionStore.sessions,
-            enabledProviders: settings.enabledAgentProviders
-        ) != nil { return true }
-        if let activity = CompactAgentActivitySummary.make(
-            snapshots: agentService.snapshots,
-            sessions: sessionStore.sessions,
-            enabledProviders: settings.enabledAgentProviders
-        ), activity.totalSessions > 1 { return true }
-        guard settings.isEnabled(.music), let track = mediaController.nowPlaying else { return false }
-        return track.isPlaying || holdsPausedMusic || mediaPeek != nil
+        closedIslandNeedsSides || activeAgentSnapshot != nil
     }
 
     /// Mini applies to the closed island and to the small HUDs (volume,
@@ -891,16 +890,16 @@ final class IslandViewModel: ObservableObject {
                 Task { @MainActor in self?.objectWillChange.send() }
             }
             .store(in: &cancellables)
-        // Music and provider status are not forwarded to this model, yet they
-        // decide whether the closed island has anything to show. Re-read it
-        // after any of them changes; it only publishes when the answer flips.
         Publishers.Merge3(
             mediaController.objectWillChange,
             agentService.objectWillChange,
             objectWillChange
         )
         .receive(on: RunLoop.main)
-        .sink { [weak self] _ in self?.refreshRestingAtNotch() }
+        .sink { [weak self] _ in
+            guard let self, restsAtNotch != restedAtNotch else { return }
+            restedAtNotch = restsAtNotch
+        }
         .store(in: &cancellables)
         agentOptionHotkeys.onChoose = { [weak self] requestID, index in
             self?.answerQuestion(requestID, optionAt: index)

@@ -463,9 +463,14 @@ private struct RestingWorkOutline: View {
             }
         }
         .padding([.horizontal, .bottom], 1)
-        .onAppear {
-            guard animates else { return }
-            withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { run = true }
+        // Starts whenever motion is allowed again, and stops while it isn't,
+        // so a hidden island doesn't keep the loop running.
+        .onChange(of: animates, initial: true) { _, on in
+            if on {
+                withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) { run = true }
+            } else {
+                withTransaction(Transaction(animation: nil)) { run = false }
+            }
         }
         .accessibilityLabel(String(localized: "Agent working"))
     }

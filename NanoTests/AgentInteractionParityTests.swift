@@ -1046,11 +1046,35 @@ final class NanoRestingIslandTests: XCTestCase {
                        CGSize(width: 185, height: 32))
     }
 
-    func testMenuBarIconIsOffUntilTurnedOn() throws {
+    func testAgentWaitingOnYouOpensTheSidesAndAWorkingOneRests() throws {
+        let suite = "NanoTests.rest.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = NanoSettings(defaults: defaults)
+        settings.completeOnboarding()
+        settings.cueShowsCompactCount = false
+        let model = IslandViewModel(settings: settings, trayStorageURL: nil)
+        model.notchWidth = 185
+        model.notchHeight = 32
+        XCTAssertTrue(model.restsAtNotch)
+
+        var session = AgentSession(id: "rest", provider: .claude, projectName: "Nano", lastActivityAt: Date())
+        session.isActive = true
+        model.sessionStore.applyIncrementalSessions([session])
+        XCTAssertTrue(model.restsAtNotch, "a working agent stays at the notch")
+        XCTAssertEqual(model.restingWorkProvider, .claude)
+        XCTAssertTrue(model.compactShowsActivity)
+
+        model.sessionStore.applyLiveSignals([:], waiting: ["rest"])
+        XCTAssertFalse(model.restsAtNotch, "an agent waiting on you opens the sides")
+        XCTAssertNil(model.restingWorkProvider)
+    }
+
+    func testMenuBarIconStaysOnUntilTurnedOff() throws {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "menubar-\(UUID().uuidString)"))
-        XCTAssertFalse(NanoSettings(defaults: defaults).showsMenuBarIcon)
-        defaults.set(true, forKey: "app.showsMenuBarIcon")
         XCTAssertTrue(NanoSettings(defaults: defaults).showsMenuBarIcon)
+        defaults.set(false, forKey: "app.showsMenuBarIcon")
+        XCTAssertFalse(NanoSettings(defaults: defaults).showsMenuBarIcon)
     }
 }
 
