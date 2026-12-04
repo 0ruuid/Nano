@@ -3,10 +3,10 @@ import Foundation
 /// Claude's `permission_suggestions`: the rules its own prompt offers with
 /// "Yes, and don't ask again". Each one is rebuilt from fields checked here,
 /// never passed through as received, and only the narrow kinds survive: a
-/// rule with content (a bare `Bash` would allow every command), edits for
-/// one session, or a folder. Mode switches past acceptEdits, deny rules,
-/// rules that could match a destructive command, and rules saved anywhere
-/// but this session or the project's own uncommitted settings are dropped.
+/// rule for a known tool, edits for one session, or a folder. Mode switches
+/// past acceptEdits, deny rules, rules that could match a destructive
+/// command, and rules saved anywhere but this session or the project's own
+/// uncommitted settings are dropped.
 enum AgentPermissionScope {
     /// `projectSettings` is left out: it is committed, so a rule there
     /// would apply to everyone who clones the project.
@@ -14,16 +14,19 @@ enum AgentPermissionScope {
     /// Tools a rule may name. Anything else, including unknown spellings,
     /// gets no "don't ask again".
     private static let tools: Set<String> = ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "Read", "Glob", "Grep", "WebFetch"]
-    /// Programs a rule must not start with: they run other code, or a later
-    /// argument can make them destroy work.
-    private static let unsafePrograms: Set<String> = AgentCommandRisk.interpreters.union([
-        "env", "command", "builtin", "exec", "eval", "source", ".",
-        "xargs", "parallel", "time", "nice", "nohup", "timeout", "gtimeout", "caffeinate", "sudo", "doas", "su",
-        "npx", "bunx",
-        "rm", "rmdir", "mv", "cp", "dd", "chmod", "chown", "chgrp", "find", "truncate", "shred", "diskutil",
-        "curl", "wget", "ssh", "scp", "rsync", "kill", "killall", "pkill", "launchctl", "defaults",
-    ])
-    private static let unsafeGitSubcommands: Set<String> = ["push", "reset", "clean", "branch", "checkout", "restore", "rebase", "filter-branch", "gc", "reflog", "update-ref", "config"]
+
+    /// The only programs a saved Bash rule may start with: tools that read,
+    /// or build and test the project's own code. A saved rule outlives the
+    /// card, so anything not known to be harmless is left to ask each time.
+    private static let ruleablePrograms: Set<String> = [
+        "npm", "pnpm", "yarn", "swift", "xcodebuild", "make", "git",
+        "ls", "pwd", "wc", "cat", "head", "tail", "rg", "grep", "echo", "which",
+        "pytest", "tsc", "eslint", "prettier", "jest", "vitest",
+    ]
+    /// Git subcommands that only read.
+    private static let readOnlyGit: Set<String> = [
+        "status", "log", "diff", "show", "blame", "describe", "rev-parse", "ls-files", "shortlog", "remote", "fetch",
+    ]
 
     static func usable(_ raw: Any?) -> [[String: Any]] {
         guard let list = raw as? [[String: Any]] else { return [] }
@@ -69,39 +72,40 @@ enum AgentPermissionScope {
         }
     }
 
-    /// `npm test` or `npm test:*`: a plain command, read the same way the
-    /// destructive check reads it, whose program can't run other code or
-    /// destroy work whatever follows it.
+    /// `npm test` or `npm test:*`: one plain command, read the same way the
+    /// destructive check reads it, from a known tool. Git is limited to
+    /// subcommands that only read.
     static func safeCommandRule(_ content: String) -> Bool {
         let wildcard = content.hasSuffix(":*")
         let prefix = wildcard ? String(content.dropLast(2)) : content
         guard !prefix.isEmpty, !prefix.contains("*"), !prefix.contains("$"),
+              !prefix.contains(where: { ">|<;&`\\\n\r".contains($0) }),
               !AgentCommandRisk.isDestructive(prefix),
               let command = AgentCommandRisk.Command(prefix), !command.wrapped,
-              command.program.allSatisfy({ $0.isLetter || $0.isNumber || "-_.".contains($0) }),
-              !unsafePrograms.contains(command.program.lowercased())
+              // `./git` would match a program the project ships, not git.
+              command.program == prefix.split(separator: " ").first.map(String.init),
+              ruleablePrograms.contains(command.program)
         else { return false }
         var subcommand = command.args.first ?? ""
         if command.program == "git" {
             // `git -C dir` and `git -c key=value` are options to git itself;
             // a rule with them is not one a person would recognise.
-            guard let git = AgentCommandRisk.gitSubcommand(command.args), git.index == 0, !git.name.isEmpty,
-                  !unsafeGitSubcommands.contains(git.name)
+            guard let git = AgentCommandRisk.gitSubcommand(command.args), git.index == 0,
+                  readOnlyGit.contains(git.name)
             else { return false }
             subcommand = git.name
         }
         // An exact command matches only itself. A `prefix:*` rule matches
-        // whatever follows, so it needs a program and subcommand known to
-        // only read or build.
+        // whatever follows, so it needs a program and subcommand with no
+        // option that runs another program or writes a file.
         guard wildcard else { return true }
         return command.args.count <= 1 && wildcardAllowed[command.program]?.contains(subcommand) == true
     }
 
     /// Program → subcommands a `prefix:*` rule may cover. "" is the program
-    /// on its own. Only tools with no option that runs another program or
-    /// writes a file. `go test -exec`, `go vet -vettool`, `cargo --config
-    /// …runner`, `rg --pre` and `git log --ext-diff` rule those out; they
-    /// still get an exact-command rule.
+    /// on its own. `go test -exec`, `cargo --config …runner`, `rg --pre` and
+    /// `git log --ext-diff` are why the list is this short; they still get
+    /// an exact-command rule where the program allows one.
     private static let wildcardAllowed: [String: Set<String>] = [
         "npm": ["test"],
         "pnpm": ["test"],
@@ -112,22 +116,56 @@ enum AgentPermissionScope {
     ]
 
     /// A file pattern or a fetch domain that names something, not everything,
-    /// and not the folders that hold this Mac's keys.
+    /// and not a file that holds keys or runs at login.
     static func safePathOrDomainRule(_ content: String) -> Bool {
-        let broad: Set<String> = ["*", "**", "/**", "//**", "~/**", "~/*", "/*", "./**", "domain:*"]
-        guard !broad.contains(content), !content.hasPrefix("//"), !content.hasPrefix("~/") || content.count > 4,
-              !content.split(separator: "/").contains(".."),
-              !privateFolders.contains(where: { content.hasPrefix($0) })
-        else { return false }
         if content.hasPrefix("domain:") {
-            let host = content.dropFirst("domain:".count)
-            return !host.isEmpty && !host.contains("*")
+            let host = content.dropFirst("domain:".count).lowercased()
+            return !host.isEmpty && !host.contains("*") && !localHosts.contains(where: { host.hasPrefix($0) })
         }
+        let path = normalized(content)
+        guard !path.isEmpty, !content.hasPrefix("//") else { return false }
+        // The first named folder must be a real name: `**/x`, `~/*/x` and
+        // `/**` reach everywhere.
+        let segments = path.split(separator: "/").map(String.init)
+        guard let first = segments.first(where: { $0 != "~" && $0 != "." }), !first.contains("*"),
+              !segments.contains(".."),
+              !isPrivate(path)
+        else { return false }
         return true
     }
 
-    private static let systemFolders = ["/System/", "/Library/", "/usr/", "/bin/", "/sbin/", "/private/", "/etc/", "/var/", "/Applications/"]
-    private static let privateFolders = ["~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh", "~/Library/Keychains"]
+    private static let localHosts = ["localhost", "127.", "0.0.0.0", "169.254.", "[::1]", "::1"]
+
+    /// Collapses `//` and `/./`, so `~//.ssh` and `~/./.ssh` read as `~/.ssh`.
+    private static func normalized(_ path: String) -> String {
+        var text = path
+        while text.contains("//") { text = text.replacingOccurrences(of: "//", with: "/") }
+        while text.contains("/./") { text = text.replacingOccurrences(of: "/./", with: "/") }
+        return text
+    }
+
+    /// Folders under home that hold keys, or files that run code at login or
+    /// configure the agent itself. Matched without case: the disk ignores it.
+    private static let privateHomePaths = [
+        ".ssh", ".aws", ".gnupg", ".config", ".kube", ".docker", ".claude", ".codex", ".gemini",
+        ".netrc", ".npmrc", ".pypirc", ".gitconfig", ".git-credentials",
+        ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".bashrc", ".bash_profile", ".profile",
+        "library",
+    ]
+    /// Anywhere in a path: key files, git hooks, and the agent's own settings.
+    private static let privateFragments = ["id_rsa", "id_ed25519", "id_ecdsa", ".git/hooks", ".claude/", ".env"]
+
+    private static func isPrivate(_ path: String) -> Bool {
+        let lower = path.lowercased()
+        if privateFragments.contains(where: { lower.contains($0) }) { return true }
+        let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path.lowercased()
+        let underHome: Substring? = lower.hasPrefix("~/") ? lower.dropFirst(2)
+            : lower.hasPrefix(home + "/") ? lower.dropFirst(home.count + 1) : nil
+        guard let rest = underHome else { return false }
+        return privateHomePaths.contains { rest == $0 || rest.hasPrefix($0 + "/") }
+    }
+
+    private static let systemFolders = ["/system/", "/library/", "/usr/", "/bin/", "/sbin/", "/private/", "/etc/", "/var/", "/applications/"]
 
     /// A folder below the home folder's own level: not `/`, `~`, `/Users`,
     /// a system folder, or a folder of keys, after `..` and symlinks are
@@ -136,10 +174,10 @@ enum AgentPermissionScope {
         guard path.hasPrefix("/") else { return nil }
         let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
-        let parts = resolved.split(separator: "/")
-        guard parts.count >= 3, resolved != home, !home.hasPrefix(resolved + "/"),
-              !systemFolders.contains(where: { resolved.hasPrefix($0) }),
-              !privateFolders.contains(where: { resolved.hasPrefix(home + $0.dropFirst()) })
+        let lower = resolved.lowercased() + "/"
+        guard resolved.split(separator: "/").count >= 3, resolved != home, !home.hasPrefix(resolved + "/"),
+              !systemFolders.contains(where: { lower.hasPrefix($0) }),
+              !isPrivate(resolved)
         else { return nil }
         return resolved
     }
@@ -186,30 +224,43 @@ enum AgentPermissionScope {
 }
 
 /// Commands that destroy work or reach past the project: these take a held
-/// press to allow, and are never offered "don't ask again". Wrappers are
-/// unwrapped and checked inside; anything that runs code it can't see
-/// (eval, a substitution, a shell reading its input, inline interpreter
-/// code) counts as destructive.
+/// press to allow, and are never offered "don't ask again".
+///
+/// It fails closed. A command counts as destructive unless every part of it
+/// can be read as a plain program and its words: shell grammar (`( )`,
+/// `{ }`, `if`, `for`), a program name with a glob or odd case, a launcher
+/// it doesn't know, inline interpreter code, a substitution, or a write
+/// outside the project all take the hold. Within readable commands it
+/// knows which git, find, rm and SQL forms destroy work.
 enum AgentCommandRisk {
-    static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "ksh"]
-    /// Programs that run code given to them. Inline code (`python3 -c`,
-    /// `node -e`) can't be read here.
+    static let shells: Set<String> = ["sh", "bash", "zsh", "dash", "fish", "ksh", "tcsh", "csh"]
+    /// Programs that run code given to them.
     static let interpreters: Set<String> = shells.union([
-        "python", "python3", "node", "ruby", "perl", "php", "osascript", "deno", "bun",
+        "python", "python3", "node", "ruby", "perl", "php", "osascript", "deno", "bun", "lua", "rscript", "swift", "irb",
     ])
-    private static let inlineCodeFlags: Set<String> = ["-c", "-e", "-E", "--eval", "-p", "--print", "-r"]
+    /// Programs that start another program from their arguments. Ones not
+    /// read below are destructive outright, since what they run is unknown.
+    private static let launchers: Set<String> = [
+        "stdbuf", "arch", "xcrun", "setsid", "ionice", "taskpolicy", "busybox", "watch", "chroot", "unbuffer",
+        "script", "sandbox-exec", "open", "launchctl", "nsenter", "flock", "parallel", "ssh",
+    ]
+    private static let shellWords: Set<String> = [
+        "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac",
+        "function", "select", "!", "{", "}", "(", ")", "((", "))", "[[", "]]", "noglob", "nocorrect",
+    ]
+    private static let maxLength = 64_000
 
     /// One segment of a command line, read the way a shell would: quotes
     /// removed, leading assignments and wrappers (`env`, `timeout 10`, …)
-    /// stepped over. Nil when it can't be read: an unclosed quote, or a
-    /// wrapper option this file doesn't know.
+    /// stepped over. Nil when it can't be read, or for more than one
+    /// segment (`;`, `&&`, `|`).
     struct Command {
+        /// Lowercased: the disk and the shell's lookup ignore case.
         let program: String
         let args: [String]
         /// A wrapper or assignment stood in front of the program.
         let wrapped: Bool
 
-        /// Nil for more than one segment (`;`, `&&`, `|`) too.
         init?(_ text: String) {
             let segments = AgentCommandRisk.segments(text)
             guard segments.count == 1, let command = AgentCommandRisk.read(segments[0]) else { return nil }
@@ -228,18 +279,33 @@ enum AgentCommandRisk {
     }
 
     private static func isDestructive(_ command: String, depth: Int) -> Bool {
-        guard depth < 4 else { return true }
+        guard depth < 4, command.count <= maxLength else { return true }
         // Code that runs before the command is known.
-        if command.contains("$(") || command.contains("`") || command.contains("<(") { return true }
-        return segments(command).contains { segmentIsDestructive($0, depth: depth) }
+        for marker in ["$(", "`", "<(", ">("] where command.contains(marker) { return true }
+        let parts = segments(command)
+        guard parts.count <= 200 else { return true }
+        return parts.contains { segmentIsDestructive($0, depth: depth) }
     }
 
+    /// Splits on the shell's separators, by unicode scalar so `\r\n` is two
+    /// breaks and not one character the split never sees. `2>&1` and `>&2`
+    /// are redirections, not background jobs.
     private static func segments(_ command: String) -> [String] {
         var text = command
-        for separator in ["&&", "||", "|&"] { text = text.replacingOccurrences(of: separator, with: "\n") }
-        return text.split(whereSeparator: { ";|&\n".contains($0) })
-            .map(String.init)
-            .filter { !$0.allSatisfy(\.isWhitespace) }
+        for redirect in [">&", "<&"] { text = text.replacingOccurrences(of: redirect, with: redirect.dropLast() + "") }
+        let breaks = Set(";|&\n\r".unicodeScalars)
+        var parts: [String] = []
+        var current = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if breaks.contains(scalar) {
+                parts.append(String(current))
+                current = String.UnicodeScalarView()
+            } else {
+                current.append(scalar)
+            }
+        }
+        parts.append(String(current))
+        return parts.filter { !$0.allSatisfy(\.isWhitespace) }
     }
 
     /// Words of a segment with quotes removed: `"rm" -rf` is still `rm`.
@@ -261,6 +327,12 @@ enum AgentCommandRisk {
                 started = false
             } else if character == "\\" {
                 continue
+            } else if (character == ">" || character == "<"), !current.isEmpty,
+                      !current.allSatisfy({ $0.isNumber || $0 == "&" || $0 == ">" || $0 == "<" }) {
+                // `x>~/.zshrc` is the word `x` and a redirection.
+                words.append(current)
+                current = String(character)
+                started = true
             } else {
                 current.append(character)
                 started = true
@@ -294,62 +366,99 @@ enum AgentCommandRisk {
                           valued: ["-s", "-k", "--signal", "--kill-after"], takesDuration: true),
     ]
 
-    /// The program a segment runs and its arguments. Each wrapper's options
-    /// are read by its own rules; an option it doesn't know makes the
-    /// segment unreadable.
+    /// A redirection word: `>`, `>>`, `2>`, `&>`, `<`, `<<<`, or one with its
+    /// target attached (`>out.txt`).
+    private static func redirection(_ word: String) -> (operator: String, target: String?)? {
+        let digits = word.drop { $0.isNumber || $0 == "&" }
+        guard let first = digits.first, first == ">" || first == "<" else { return nil }
+        let op = digits.prefix { $0 == ">" || $0 == "<" }
+        let target = digits.dropFirst(op.count)
+        return (String(op), target.isEmpty ? nil : String(target))
+    }
+
+    /// The program a segment runs, its arguments, and the files it writes
+    /// through redirections. Nil when the segment can't be read: an
+    /// unclosed quote, shell grammar, or a wrapper option this file doesn't
+    /// know.
     private static func read(_ segment: String) -> Command? {
-        guard var words = words(segment) else { return nil }
+        read(segment, writes: nil)
+    }
+
+    private static func read(_ segment: String, writes: UnsafeMutablePointer<[String]>?) -> Command? {
+        guard var raw = words(segment) else { return nil }
+        // Redirections can sit anywhere, including before the program.
+        var words: [String] = []
+        var index = 0
+        while index < raw.count {
+            if let redirect = redirection(raw[index]) {
+                var target = redirect.target
+                if target == nil, index + 1 < raw.count {
+                    target = raw[index + 1]
+                    index += 1
+                }
+                if redirect.operator.hasPrefix(">"), let target { writes?.pointee.append(target) }
+                if redirect.operator.hasPrefix("<<") { writes?.pointee.append("<<") }
+                index += 1
+                continue
+            }
+            words.append(raw[index])
+            index += 1
+        }
+        raw = words
         var wrapped = false
-        while let first = words.first {
-            if first.contains("=") && !first.hasPrefix("-") {
-                words.removeFirst()
+        while let first = raw.first {
+            if shellWords.contains(first) || first.hasPrefix("(") || first.hasPrefix("{") { return nil }
+            if first.range(of: #"^[A-Za-z_][A-Za-z0-9_]*=.*$"#, options: .regularExpression) != nil {
+                raw.removeFirst()
                 wrapped = true
                 continue
             }
-            guard let options = wrapperOptions[URL(fileURLWithPath: first).lastPathComponent] else { break }
-            words.removeFirst()
+            guard let options = wrapperOptions[URL(fileURLWithPath: first).lastPathComponent.lowercased()] else { break }
+            raw.removeFirst()
             wrapped = true
-            while let next = words.first, next.hasPrefix("-") {
-                words.removeFirst()
+            while let next = raw.first, next.hasPrefix("-") {
+                raw.removeFirst()
                 if next == "--" { break }
                 if options.flags.contains(next) { continue }
                 if options.valued.contains(next) {
-                    guard !words.isEmpty else { return nil }
-                    words.removeFirst()
+                    guard !raw.isEmpty else { return nil }
+                    raw.removeFirst()
                     continue
                 }
                 return nil
             }
-            // `timeout 10 cmd`: the duration before the command.
             if options.takesDuration {
-                guard let duration = words.first,
+                guard let duration = raw.first,
                       Double(duration.trimmingCharacters(in: CharacterSet(charactersIn: "smhd"))) != nil
                 else { return nil }
-                words.removeFirst()
+                raw.removeFirst()
             }
         }
-        guard let first = words.first else {
+        guard let first = raw.first else {
             return Command(program: "", args: [], wrapped: wrapped)
         }
+        // A glob, brace or `=cmd` in the program name hides which program runs.
+        guard !first.contains(where: { "[]?*{}=$~".contains($0) }) else { return nil }
         return Command(
-            program: URL(fileURLWithPath: first).lastPathComponent,
-            args: Array(words.dropFirst()),
+            program: URL(fileURLWithPath: first).lastPathComponent.lowercased(),
+            args: Array(raw.dropFirst()),
             wrapped: wrapped
         )
     }
 
-    /// Git's subcommand after git's own options (`-C dir`, `-c key=value`,
-    /// `--no-pager`), and where it sits in the arguments: "" when there is
-    /// none (`git --version`). Nil when an option isn't known.
+    /// Git's subcommand after git's own options (`-C dir`, `--no-pager`), and
+    /// where it sits in the arguments: "" when there is none
+    /// (`git --version`). Nil when an option isn't known. `-c` is left out
+    /// on purpose: `-c alias.x='!cmd'` and `-c core.fsmonitor=cmd` run code.
     static func gitSubcommand(_ args: [String]) -> (name: String, index: Int)? {
-        let valued: Set<String> = ["-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env"]
+        let valued: Set<String> = ["-C", "--git-dir", "--work-tree", "--namespace"]
         let flags: Set<String> = ["--no-pager", "-P", "--paginate", "-p", "--no-replace-objects", "--bare",
                                   "--literal-pathspecs", "--no-optional-locks", "--no-advice",
                                   "--version", "--help", "-h", "--html-path", "--man-path", "--info-path"]
         var index = 0
         while index < args.count {
             let arg = args[index]
-            if !arg.hasPrefix("-") { return (arg, index) }
+            if !arg.hasPrefix("-") { return (arg.lowercased(), index) }
             if valued.contains(arg) {
                 index += 2
             } else if flags.contains(arg) || valued.contains(where: { arg.hasPrefix($0 + "=") }) {
@@ -361,70 +470,134 @@ enum AgentCommandRisk {
         return ("", args.count)
     }
 
+    /// A write that reaches past the project: an absolute or home path, or
+    /// one that climbs out with `..`. `/dev/null` and `/tmp` are fine.
+    private static func writesOutside(_ target: String) -> Bool {
+        if target == "<<" { return false }
+        if target.hasPrefix("/dev/null") || target.hasPrefix("/dev/std") || target.hasPrefix("/tmp/") { return false }
+        return target.hasPrefix("/") || target.hasPrefix("~") || target.hasPrefix("$")
+            || target.split(separator: "/").contains("..")
+    }
+
     private static func segmentIsDestructive(_ segment: String, depth: Int) -> Bool {
-        guard let command = read(segment) else { return true }
+        var writes: [String] = []
+        guard let command = withUnsafeMutablePointer(to: &writes, { read(segment, writes: $0) }) else { return true }
+        if writes.contains(where: writesOutside) { return true }
+        if sqlDestroys(segment) { return true }
         let program = command.program
         guard !program.isEmpty else { return false }
-        // `$CMD`, `${…}`: the program isn't known until the shell runs it.
-        guard !program.contains("$") else { return true }
         let args = command.args
         let flags = args.filter { $0.hasPrefix("-") }
         func shortFlag(_ letter: Character) -> Bool {
             flags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
         }
+        let readsInput = writes.contains("<<") || args.contains("-")
         if shells.contains(program) {
             // `bash -c "…"` runs the string: check it. A shell reading its
             // input (`curl … | sh`) or a script file can't be read here.
-            guard let index = args.firstIndex(where: { $0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("c") }),
+            guard !readsInput,
+                  let index = args.firstIndex(where: { $0.hasPrefix("-") && !$0.hasPrefix("--") && $0.contains("c") }),
                   index + 1 < args.count
             else { return true }
             return isDestructive(args[index + 1], depth: depth + 1)
         }
         if interpreters.contains(program) {
-            return args.isEmpty || args.contains(where: inlineCodeFlags.contains)
+            // Inline code in any spelling (`-c`, `-Sc`, `-c'…'`, `-ne`,
+            // `--eval=…`), code from input, or the bare REPL.
+            let inline = flags.contains { flag in
+                if flag.hasPrefix("--") { return flag.hasPrefix("--eval") || flag.hasPrefix("--print") || flag.hasPrefix("--command") }
+                return flag.dropFirst().contains { "ceEpr".contains($0) }
+            }
+            let subcommandRuns = (program == "deno" || program == "bun") && ["eval", "x", "-e"].contains(args.first ?? "")
+            return args.isEmpty || readsInput || inline || subcommandRuns
         }
+        if launchers.contains(program) { return true }
         switch program {
-        case "eval", "source", ".": return true
-        case "xargs", "parallel":
+        case "eval", "source", ".", "exec": return true
+        case "awk", "gawk", "nawk", "mawk":
+            return args.contains { $0.contains("system") || $0.contains("|") || $0.contains(">") } || readsInput
+        case "xargs":
             // Options with values (`-I {}`, `-n 1`) make the inner command
             // unreadable here; only a plain `xargs <command>` is checked.
             guard args.first.map({ !$0.hasPrefix("-") }) == true else { return true }
             return isDestructive(args.joined(separator: " "), depth: depth + 1)
-        case "sudo", "doas", "su", "dd", "shred", "diskutil", "truncate", "srm": return true
+        case "sudo", "doas", "su", "dd", "shred", "diskutil", "truncate", "srm", "mkfs", "kill", "killall", "pkill": return true
+        case "curl", "wget":
+            // Downloads named by the command land wherever it says.
+            let output: Set<String> = ["-o", "--output", "-O", "--output-document", "-P", "--directory-prefix"]
+            return args.indices.contains { index in
+                let arg = args[index]
+                if output.contains(arg) { return index + 1 < args.count && writesOutside(args[index + 1]) }
+                if let equals = arg.firstIndex(of: "="), output.contains(String(arg[..<equals])) {
+                    return writesOutside(String(arg[arg.index(after: equals)...]))
+                }
+                return arg.hasPrefix("-o") && arg.count > 2 && writesOutside(String(arg.dropFirst(2)))
+            }
         case "rm":
             return shortFlag("r") || shortFlag("R") || flags.contains("--recursive")
         case "chmod", "chown", "chgrp":
             return shortFlag("R") || flags.contains("--recursive")
         case "find":
-            return args.contains("-delete") || args.contains("-exec") || args.contains("-execdir")
+            return args.contains { ["-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls"].contains($0) }
+        case "rsync":
+            return args.contains { $0.hasPrefix("--delete") || $0 == "--remove-source-files" }
+        case "sed":
+            return shortFlag("i") || flags.contains { $0.hasPrefix("--in-place") }
+        case "tee":
+            return args.contains { !$0.hasPrefix("-") && writesOutside($0) }
+        case "mv", "cp", "ln":
+            return args.contains { !$0.hasPrefix("-") && writesOutside($0) }
         case "git":
-            guard let git = gitSubcommand(args) else { return true }
-            let rest = Array(args.dropFirst(git.index + 1))
-            let subFlags = rest.filter { $0.hasPrefix("-") }
-            func subShort(_ letter: Character) -> Bool {
-                subFlags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
-            }
-            switch git.name {
-            case "push":
-                return subFlags.contains { $0 == "-f" || $0 == "--force" || $0.hasPrefix("--force-with-lease") || $0 == "--mirror" || $0 == "--delete" || $0 == "-d" }
-                    || rest.contains { $0.hasPrefix(":") || $0.hasPrefix("+") }
-            case "reset": return subFlags.contains("--hard")
-            case "clean": return subShort("f") || subFlags.contains("--force")
-            case "branch": return subShort("D")
-            case "checkout", "restore": return rest.contains(".") || rest.contains("--")
-            default: return false
-            }
+            return gitDestroys(args)
         default:
-            if program.hasPrefix("mkfs") { return true }
+            return program.hasPrefix("mkfs")
         }
-        let upper = segment.uppercased()
-        return upper.contains("DROP TABLE") || upper.contains("DROP DATABASE")
-            || upper.contains("DROP SCHEMA") || upper.contains("TRUNCATE TABLE")
+    }
+
+    private static func gitDestroys(_ args: [String]) -> Bool {
+        guard let git = gitSubcommand(args) else { return true }
+        let rest = Array(args.dropFirst(git.index + 1))
+        let flags = rest.filter { $0.hasPrefix("-") }
+        let paths = rest.filter { !$0.hasPrefix("-") }
+        func short(_ letter: Character) -> Bool {
+            flags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
+        }
+        switch git.name {
+        case "push":
+            return short("f") || short("d")
+                || flags.contains { $0.hasPrefix("--force") || $0 == "--mirror" || $0 == "--delete" || $0 == "--prune" }
+                || paths.contains { $0.hasPrefix(":") || $0.hasPrefix("+") }
+        case "reset": return flags.contains { ["--hard", "--merge", "--keep"].contains($0) }
+        case "clean": return short("f") || flags.contains("--force")
+        case "branch":
+            return short("D") || short("f") || flags.contains("--force")
+                || (flags.contains { $0 == "-d" || $0 == "--delete" } && flags.contains("--force"))
+        case "checkout":
+            return short("f") || short("B") || flags.contains("--force") || rest.contains(".") || rest.contains("--") || paths.count >= 2
+        case "switch": return short("f") || flags.contains { $0 == "--force" || $0 == "--discard-changes" }
+        case "restore": return true
+        case "rm": return short("r") || short("f") || flags.contains { $0 == "--force" || $0 == "--recursive" }
+        case "stash": return ["drop", "clear"].contains(paths.first ?? "")
+        case "reflog": return ["expire", "delete"].contains(paths.first ?? "")
+        case "gc": return flags.contains { $0.hasPrefix("--prune") }
+        case "worktree": return paths.first == "remove" && (short("f") || flags.contains("--force"))
+        case "update-ref": return short("d") || flags.contains("--delete")
+        case "filter-branch", "filter-repo": return true
+        default: return false
+        }
+    }
+
+    /// SQL and key-value commands that throw data away, in any spacing or case.
+    private static func sqlDestroys(_ segment: String) -> Bool {
+        let text = segment.uppercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let phrases = ["DROP TABLE", "DROP DATABASE", "DROP SCHEMA", "DROP VIEW", "DROP INDEX", "DROP ROLE", "DROP USER",
+                       "TRUNCATE ", "DELETE FROM", "FLUSHALL", "FLUSHDB"]
+        return phrases.contains { text.contains($0) }
     }
 }
 
 /// Every answer Nano gives a permission card, one JSON line each, kept on
-/// this Mac only and readable by this account alone. Tokens are blanked
+/// this Mac only and readable by this account alone. Credentials are blanked
 /// before writing, and the file is started over once it passes 1 MB.
 /// Off with `agents.decisionLog` set to false.
 enum AgentDecisionLog {
@@ -465,11 +638,11 @@ enum AgentDecisionLog {
         try? handle.write(contentsOf: line)
     }
 
-    /// Blanks what looks like a credential: `Authorization:` and `Bearer`
-    /// values, `--token x` and `KEY=value` where the name says secret, and
-    /// well-known token shapes.
+    /// Blanks what looks like a credential. Only the first 1,000 characters
+    /// are read: the log keeps 200, and a long input must not stall the
+    /// card's answer.
     static func redacted(_ text: String) -> String {
-        var result = text
+        var result = String(text.prefix(1_000))
         for pattern in redactions {
             result = pattern.stringByReplacingMatches(
                 in: result, range: NSRange(result.startIndex..., in: result), withTemplate: "$1•••"
@@ -478,11 +651,20 @@ enum AgentDecisionLog {
         return result
     }
 
+    /// Each pattern keeps group 1 (the label) and blanks the rest of the match.
     private static let redactions: [NSRegularExpression] = [
-        #"(?i)((?:authorization|x-api-key|api-key|cookie)\s*[:=]\s*(?:bearer\s+|basic\s+|token\s+)?)[^\s"']+"#,
+        // `https://user:pass@host`, `postgres://:pass@host`
+        #"(://[^\s/:@"']*:)[^\s/@"']+(?=@)"#,
+        // Quoted values after a secret-sounding name, spaces included.
+        #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|auth|cookie|credential)[\w-]{0,40}["']?\s*[:=]\s*)("[^"]*"|'[^']*')"#,
+        #"(?i)((?:authorization|x-api-key|api-key|cookie)["']?\s*[:=]\s*["']?(?:bearer\s+|basic\s+|token\s+)?)[^"'\n]+"#,
         #"(?i)(bearer\s+)[^\s"']+"#,
-        #"(?i)(\b[\w-]*(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key)[\w-]*\s*[=:]\s*["']?)[^\s"']+"#,
-        #"(?i)(--?(?:token|password|secret|api-key|key)[ =]["']?)[^\s"']+"#,
-        #"()\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,})"#,
+        #"(?i)((?<![\w-])[\w-]{0,40}(?:token|secret|password|passwd|pwd|api[_-]?key|access[_-]?key|private[_-]?key|credential)[\w-]{0,40}["']?\s*[:=]\s*["']?)[^\s"',}]+"#,
+        // `--password x`, `--client-secret=x`, `--user user:pass`
+        #"(?i)((?:^|\s)--?[\w-]{0,40}(?:token|password|passwd|secret|key|cookie|credential|user)[\w-]{0,20}[ =])("[^"]*"|'[^']*'|[^\s"']+)"#,
+        // `-u user:pass`, `-psecret`, `-b 'session=abc'`
+        #"((?:^|\s)-[upb](?: +|(?=[^\s-])))("[^"]*"|'[^']*'|[^\s"']+)"#,
+        // Well-known token shapes, and JWTs.
+        #"()(?:sk-[A-Za-z0-9_-]{16,}|[sr]k_(?:live|test)_[A-Za-z0-9]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}|npm_[A-Za-z0-9]{30,}|xox[abprs]-[A-Za-z0-9-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*|hooks\.slack\.com/services/[\w/]+)"#,
     ].map { try! NSRegularExpression(pattern: $0) }
 }

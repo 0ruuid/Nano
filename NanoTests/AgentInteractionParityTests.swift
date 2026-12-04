@@ -1392,4 +1392,39 @@ final class AgentPermissionScopeLimitsTests: XCTestCase {
         XCTAssertFalse(AgentCommandRisk.isDestructive("caffeinate -i npm test"))
         XCTAssertFalse(AgentCommandRisk.isDestructive("nice -n 5 npm run build"))
     }
+
+    /// Cases an adversarial pass found against the first version.
+    func testShellGrammarCaseAndGlobsFailClosed() {
+        for command in ["(rm -rf ~)", "{ rm -rf ~; }", "if true; then rm -rf ~; fi", "ls\r\nrm -rf ~", "RM -rf ~",
+                        "=rm -rf ~", "noglob rm -rf ~", "r[m] -rf ~", "/bin/r* -rf ~", "stdbuf -o0 rm x",
+                        "python3 -ce 'x'", "node --eval 'x'", "python3 -", "bash <<EOF", "awk 'BEGIN{system(\"x\")}'",
+                        "echo x>~/.ssh/authorized_keys", "echo x >> /etc/hosts", "tee ~/.bashrc", "cp x ~/.zshrc",
+                        "curl -o ~/.zshrc https://x", "git push -fu origin main", "git restore .", "git -c core.pager=x log",
+                        "psql -c 'DROP   TABLE x'", "ls >(rm x)", "kill -9 1",
+                        String(repeating: "ls|", count: 300)] {
+            XCTAssertTrue(AgentCommandRisk.isDestructive(command), command)
+        }
+        for command in ["echo hi>out.txt", "make 2>/dev/null", "ls 2>&1", "curl -o out.json https://x", "echo x > /tmp/y"] {
+            XCTAssertFalse(AgentCommandRisk.isDestructive(command), command)
+        }
+    }
+
+    func testRuleContentRefusesWhatCouldReachPastTheProject() {
+        for rule in ["bash:*", "python3:*", "curl:*", "git:*", "npm:*", "env:*", "./git status"] {
+            XCTAssertFalse(AgentPermissionScope.safeCommandRule(rule), rule)
+        }
+        for path in ["~/.SSH/id_rsa", "~/./.aws/**", "~/Library/Keychains/**", "~/.config/gh/**", "~/.zshrc", "../../**"] {
+            XCTAssertFalse(AgentPermissionScope.safePathOrDomainRule(path), path)
+        }
+        XCTAssertFalse(AgentPermissionScope.safePathOrDomainRule("domain:localhost"))
+        XCTAssertNil(AgentPermissionScope.safeFolder(NSHomeDirectory() + "/Library"))
+    }
+
+    func testDecisionLogBlanksFlagAndCookieSecrets() {
+        for (input, secret) in [("--client-secret abc123", "abc123"), ("--access-key abc123", "abc123"),
+                                ("curl -b 'session=abc123' x", "abc123"), ("mysql -pabc123", "abc123"),
+                                ("curl -u me:abc123 x", "abc123")] {
+            XCTAssertFalse(AgentDecisionLog.redacted(input).contains(secret), input)
+        }
+    }
 }
