@@ -1688,6 +1688,174 @@ final class IslandStateTests: XCTestCase {
     }
 
     @MainActor
+    func testUpdateCheckerFallsBackToWebReleaseWhenGitHubAPIRateLimits() async throws {
+        let suiteName = "NanoTests.updatesRateLimit.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer {
+            StubUpdateFeedProtocol.handler = nil
+            defaults.removePersistentDomain(forName: suiteName)
+        }
+        let settings = NanoSettings(defaults: defaults)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubUpdateFeedProtocol.self]
+        let checker = NanoUpdateChecker(settings: settings, defaults: defaults, session: URLSession(configuration: configuration))
+
+        func check(
+            _ handler: @escaping @Sendable (URLRequest) -> StubUpdateFeedProtocol.StubResponse
+        ) async -> NanoUpdateChecker.Status {
+            StubUpdateFeedProtocol.handler = handler
+            checker.checkNow()
+            for _ in 0..<200 where checker.status == .checking {
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return checker.status
+        }
+
+        let availableWithDMG = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"):
+                return .init(status: 200)
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/download/v99.0.0/Nano-99.0.0.dmg"):
+                return .init(status: 302, headers: ["Location": "https://release-assets.githubusercontent.com/signed-temp-url"])
+            case ("HEAD", "https://release-assets.githubusercontent.com/signed-temp-url"):
+                return .init(status: 200, headers: ["Content-Length": "38507144"])
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .available(update) = availableWithDMG else {
+            return XCTFail("expected an update, got \(availableWithDMG)")
+        }
+        XCTAssertEqual(update.version, "99.0.0")
+        XCTAssertEqual(
+            update.downloadURL.absoluteString,
+            "https://github.com/valenxi0/Nano/releases/download/v99.0.0/Nano-99.0.0.dmg"
+        )
+        XCTAssertEqual(update.pageURL.absoluteString, "https://github.com/valenxi0/Nano/releases/tag/v99.0.0")
+        XCTAssertEqual(update.downloadSize, 38_507_144)
+        XCTAssertNil(update.notes)
+        XCTAssertNotNil(checker.lastCheckedAt)
+
+        let pageOnly = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 429)
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v99.1.0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v99.1.0"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .available(pageUpdate) = pageOnly else {
+            return XCTFail("expected an update, got \(pageOnly)")
+        }
+        XCTAssertEqual(pageUpdate.version, "99.1.0")
+        XCTAssertEqual(pageUpdate.downloadURL, pageUpdate.pageURL)
+        XCTAssertNil(pageUpdate.downloadSize)
+
+        let noReleases = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .noReleases = noReleases else {
+            return XCTFail("expected noReleases, got \(noReleases)")
+        }
+
+        let offHost = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://evil.example/valenxi0/Nano/releases/tag/v99.0.0"])
+            case ("HEAD", "https://evil.example/valenxi0/Nano/releases/tag/v99.0.0"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .failed = offHost else {
+            return XCTFail("expected off-host redirect to fail, got \(offHost)")
+        }
+
+        let webUnavailable = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 503)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .failed(rateLimitMessage) = webUnavailable else {
+            return XCTFail("expected failure, got \(webUnavailable)")
+        }
+        XCTAssertEqual(rateLimitMessage, "GitHub rate-limited update checks")
+
+        let current = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403)
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v0.0.1"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v0.0.1"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case .current = current else {
+            return XCTFail("expected up to date, got \(current)")
+        }
+
+        let apiBody = """
+        {"tag_name": "v99.0.0", "html_url": "https://github.com/valenxi0/Nano/releases/tag/v99.0.0",
+         "body": "Faster tray\\n", "draft": false, "prerelease": false,
+         "assets": [
+           {"name": "Nano-99.0.0.dmg", "size": 12400000, "browser_download_url": "https://github.com/valenxi0/Nano/releases/download/v99.0.0/Nano-99.0.0.dmg"}
+         ]}
+        """
+        let seeded = await check { _ in .init(status: 200, body: Data(apiBody.utf8)) }
+        guard case .available = seeded else {
+            return XCTFail("expected initial update, got \(seeded)")
+        }
+
+        let rechecked = await check { request in
+            switch (request.httpMethod, request.url?.absoluteString) {
+            case ("GET", "https://api.github.com/repos/valenxi0/Nano/releases/latest"):
+                return .init(status: 403, headers: ["X-RateLimit-Remaining": "0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/latest"):
+                return .init(status: 302, headers: ["Location": "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"])
+            case ("HEAD", "https://github.com/valenxi0/Nano/releases/tag/v99.0.0"):
+                return .init(status: 200)
+            default:
+                return .init(status: 404)
+            }
+        }
+        guard case let .available(preserved) = rechecked else {
+            return XCTFail("expected preserved update, got \(rechecked)")
+        }
+        XCTAssertEqual(preserved.version, "99.0.0")
+        XCTAssertEqual(preserved.notes, "Faster tray")
+        XCTAssertEqual(preserved.downloadSize, 12_400_000)
+        XCTAssertEqual(preserved.downloadURL.lastPathComponent, "Nano-99.0.0.dmg")
+    }
+
+    @MainActor
     func testUpdateCardShowsOncePerReleaseEvenWithNotificationsOff() {
         let suiteName = "NanoTests.updateCard.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -5709,18 +5877,43 @@ private struct NanoLayoutProbe: Layout {
     }
 }
 
-/// Answers every request with `response`, standing in for the update feed.
 final class StubUpdateFeedProtocol: URLProtocol {
+    struct StubResponse: Sendable {
+        var status: Int
+        var body: Data = Data()
+        var headers: [String: String]? = nil
+    }
+
     nonisolated(unsafe) static var response: (Int, Data) = (404, Data())
+    nonisolated(unsafe) static var handler: (@Sendable (URLRequest) -> StubResponse)? = nil
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
-        let (status, body) = Self.response
-        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        let stub: StubResponse
+        if let handler = Self.handler {
+            stub = handler(request)
+        } else {
+            let (status, body) = Self.response
+            stub = StubResponse(status: status, body: body)
+        }
+        let response = HTTPURLResponse(
+            url: request.url!,
+            statusCode: stub.status,
+            httpVersion: "HTTP/1.1",
+            headerFields: stub.headers
+        )!
+        if (300..<400).contains(stub.status),
+           let location = response.value(forHTTPHeaderField: "Location"),
+           let target = URL(string: location, relativeTo: request.url)?.absoluteURL {
+            var redirected = request
+            redirected.url = target
+            client?.urlProtocol(self, wasRedirectedTo: redirected, redirectResponse: response)
+            return
+        }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: body)
+        client?.urlProtocol(self, didLoad: stub.body)
         client?.urlProtocolDidFinishLoading(self)
     }
 
