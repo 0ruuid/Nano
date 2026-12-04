@@ -714,14 +714,21 @@ final class IslandViewModel: ObservableObject {
         return size
     }
 
-    /// The gap above and below Mini when it sits inside the menu bar.
-    static let menuBarInset: CGFloat = 2
+    /// The gap above and below Mini when it sits inside the menu bar, big
+    /// enough to read as floating rather than pressed against an edge.
+    static let menuBarInset: CGFloat = 3
+
+    /// Mini's icons shrink with its height, so the fitted island keeps the
+    /// same look: 0.8 in a 30pt menu bar, 0.6 in a 24pt one.
+    var miniContentScale: CGFloat {
+        fitsMenuBar ? idleIslandSize.height / IslandGeometry.miniHeight : 1
+    }
 
     /// Mini drawn inside the menu bar: asked for, floating, no notch, and a
     /// menu bar tall enough to hold it.
     var fitsMenuBar: Bool {
         settings.miniFitsMenuBar && settings.islandGeometry.isMini && settings.placement == .floating
-            && notchWidth == 0 && menuBarHeight >= 20
+            && notchWidth == 0 && menuBarHeight >= 22
     }
 
     /// The closed island as drawn when it isn't tucked.

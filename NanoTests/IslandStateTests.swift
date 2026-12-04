@@ -6136,3 +6136,39 @@ final class SketchPurgeNameTests: XCTestCase {
         XCTAssertFalse(VoiceDictationSketchStorage.isOwn("sketch-notes.txt", folder: false))
     }
 }
+
+final class MiniMenuBarFitTests: XCTestCase {
+    @MainActor
+    func testMiniFitsInsideTheMenuBarOnlyWhenAskedFloatingAndWithoutANotch() {
+        let suiteName = "NanoTests.menuBarFit.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        settings.placement = .floating
+        settings.islandGeometry.size = .mini
+        let viewModel = IslandViewModel(settings: settings)
+        viewModel.menuBarHeight = 24
+
+        XCTAssertEqual(viewModel.idleIslandSize.height, IslandGeometry.miniHeight, "off by default")
+        settings.miniFitsMenuBar = true
+        XCTAssertEqual(viewModel.idleIslandSize.height, 18, "3pt above and below a 24pt menu bar")
+        XCTAssertEqual(viewModel.miniContentScale, 0.6, accuracy: 0.001)
+        viewModel.menuBarHeight = 30
+        XCTAssertEqual(viewModel.idleIslandSize.height, 24)
+        XCTAssertEqual(viewModel.idleIslandSize.width, settings.islandGeometry.idleSize(notchWidth: 0, notchHeight: 0, attached: false).width,
+                       "the width stays Mini's")
+
+        viewModel.notchWidth = 180
+        XCTAssertFalse(viewModel.fitsMenuBar, "a notch sets the height")
+        viewModel.notchWidth = 0
+        viewModel.menuBarHeight = 0
+        XCTAssertFalse(viewModel.fitsMenuBar, "a hidden menu bar has nothing to fit inside")
+        viewModel.menuBarHeight = 30
+        settings.placement = .attached
+        XCTAssertFalse(viewModel.fitsMenuBar)
+        settings.placement = .floating
+        settings.islandGeometry.size = .regular
+        XCTAssertFalse(viewModel.fitsMenuBar)
+        XCTAssertEqual(viewModel.miniContentScale, 1)
+    }
+}
