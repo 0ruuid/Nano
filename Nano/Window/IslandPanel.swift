@@ -859,8 +859,17 @@ final class IslandPanelController {
         // Only the floating gap moves the panel. A new size reaches the hit
         // path through the view model's objectWillChange.
         settings.$islandGeometry
-            .map(\.floatingTopOffset)
+            .map { [$0.floatingTopOffset, $0.isMini ? 1 : 0] }
             .removeDuplicates()
+            .sink { [weak self] _ in
+                DispatchQueue.main.async {
+                    self?.reposition()
+                }
+            }
+            .store(in: &cancellables)
+
+        settings.$miniFitsMenuBar
+            .dropFirst()
             .sink { [weak self] _ in
                 DispatchQueue.main.async {
                     self?.reposition()
@@ -1327,20 +1336,20 @@ final class IslandPanelController {
     private func reposition() {
         let screen = targetScreen()
         let obstruction = NanoDisplayObstruction.measure(screen: screen)
-        let topGap: CGFloat = settings.placement == .floating
-            ? settings.islandGeometry.floatingTopOffset
-            : 0
-        let origin = NSPoint(
-            x: (screen.frame.midX - stageSize.width / 2).rounded(),
-            y: (screen.frame.maxY - topGap - stageSize.height).rounded()
-        )
-
         if obstruction != lastObstruction {
             lastObstruction = obstruction
             displayLog.notice("\(NanoDisplayObstruction.describe(screen: screen), privacy: .public)")
         }
         viewModel.notchWidth = obstruction.width
         viewModel.notchHeight = obstruction.height
+        viewModel.menuBarHeight = max(0, screen.frame.maxY - screen.visibleFrame.maxY)
+        let topGap: CGFloat = settings.placement != .floating ? 0
+            : viewModel.fitsMenuBar ? IslandViewModel.menuBarInset
+            : settings.islandGeometry.floatingTopOffset
+        let origin = NSPoint(
+            x: (screen.frame.midX - stageSize.width / 2).rounded(),
+            y: (screen.frame.maxY - topGap - stageSize.height).rounded()
+        )
         panel.setFrame(NSRect(origin: origin, size: stageSize), display: true)
         updateIslandHitTarget()
     }

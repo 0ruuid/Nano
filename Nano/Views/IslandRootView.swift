@@ -640,13 +640,17 @@ private struct CompactIslandView: View {
     /// has a fixed zone beside the notch, so nothing here widens the island.
     private var miniBody: some View {
         let zone = viewModel.miniSideZoneWidth
+        // Inside the menu bar the 20pt orb and 22pt art come down to 14 to 15.
+        let scale: CGFloat = viewModel.fitsMenuBar ? 0.7 : 1
         return HStack(spacing: 0) {
             HStack(spacing: 5) { miniLeading }
+                .scaleEffect(scale, anchor: .leading)
                 .frame(width: zone, alignment: .leading)
                 .clipped()
             Color.clear
                 .frame(width: viewModel.notchWidth)
             HStack(spacing: 5) { miniTrailing }
+                .scaleEffect(scale, anchor: .trailing)
                 .frame(width: zone, alignment: .trailing)
                 .clipped()
         }

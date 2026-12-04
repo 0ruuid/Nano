@@ -336,6 +336,7 @@ final class NanoSettings: ObservableObject {
         static let regularSideZone = "island.regularSideZone"
         static let miniSideZone = "island.miniSideZone"
         static let floatingTopOffset = "island.floatingTopOffset"
+        static let miniFitsMenuBar = "island.miniFitsMenuBar"
         static let blackOpacity = "appearance.blackOpacity"
         static let blurIntensity = "appearance.blurIntensity"
         static let gradientMidpoint = "appearance.gradientMidpoint"
@@ -491,6 +492,12 @@ final class NanoSettings: ObservableObject {
             defaults.set(Double(islandGeometry.miniSideZone), forKey: Key.miniSideZone)
             defaults.set(Double(islandGeometry.floatingTopOffset), forKey: Key.floatingTopOffset)
         }
+    }
+
+    /// Mini, floating, on a display without a notch: shrink the closed
+    /// island to sit inside the menu bar instead of hanging past it.
+    @Published var miniFitsMenuBar: Bool {
+        didSet { defaults.set(miniFitsMenuBar, forKey: Key.miniFitsMenuBar) }
     }
 
     @Published var blackOpacity: Double {
@@ -1125,6 +1132,7 @@ final class NanoSettings: ObservableObject {
             .flatMap(IslandPlacement.init(rawValue:))
             ?? (hasNotch ? .attached : .floating)
         clickToOpen = defaults.bool(forKey: Key.clickToOpen)
+        miniFitsMenuBar = defaults.bool(forKey: Key.miniFitsMenuBar)
         showsMenuBarIcon = defaults.object(forKey: Key.showsMenuBarIcon) as? Bool ?? true
         autoHide = defaults.bool(forKey: Key.autoHide)
         appearance = defaults.string(forKey: Key.appearance)

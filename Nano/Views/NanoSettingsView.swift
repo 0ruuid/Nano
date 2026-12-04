@@ -1129,7 +1129,7 @@ private struct IslandSettingsPane: View {
     @Environment(\.settingsHighlight) private var highlight
 
     /// Rows inside Advanced, which search has to open before it can show them.
-    private static let advancedAnchors: Set<String> = ["island.width", "island.topOffset", "island.resetSize"]
+    private static let advancedAnchors: Set<String> = ["island.width", "island.topOffset", "island.fitsMenuBar", "island.resetSize"]
 
     var body: some View {
         SettingsPage(
@@ -1196,7 +1196,16 @@ private struct IslandSettingsPane: View {
                                 .onHover { if $0 { focus = .width } }
                                 .settingsAnchor("island.width")
 
-                                if settings.placement == .floating {
+                                if settings.placement == .floating, settings.islandGeometry.isMini, viewModel.notchWidth == 0 {
+                                    SettingsToggleRow(
+                                        "Fit inside the menu bar",
+                                        subtitle: "Mini shrinks to the menu bar's height, so it never covers a window.",
+                                        isOn: $settings.miniFitsMenuBar
+                                    )
+                                    .settingsAnchor("island.fitsMenuBar")
+                                }
+
+                                if settings.placement == .floating, !viewModel.fitsMenuBar {
                                     pointSliderRow(
                                         String(localized: "Distance from top"),
                                         value: $settings.islandGeometry.floatingTopOffset,

@@ -860,6 +860,7 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .localized("Size", "Regular or Mini, which keeps the icons and drops the words", .island, anchor: "island.size"),
             .localized("Width", "How wide the closed island is", .island, anchor: "island.width"),
             .localized("Distance from top", "How far a floating island sits below the top edge", .island, anchor: "island.topOffset"),
+            .localized("Fit inside the menu bar", "Mini floats inside the menu bar on a display without a notch", .island, anchor: "island.fitsMenuBar"),
             .localized("Reset size and position", "Back to the default width and gap", .island, anchor: "island.resetSize"),
             .localized("Dashboard layout", "Drag features into slots, widgets, sizes", .dashboard, anchor: "dashboard.editor"),
             .localized("Restore default dashboard", "Put the original layout back", .dashboard),
@@ -917,6 +918,8 @@ struct SettingsSearchItem: Identifiable, Hashable {
                 return settings.appearance != .hybrid
             case "island.topOffset":
                 return settings.placement != .floating
+            case "island.fitsMenuBar":
+                return settings.placement != .floating || !settings.islandGeometry.isMini
             case let anchor where anchor.hasPrefix("notif.system."):
                 return !settings.isNotificationSourceAvailable(.system)
             default:

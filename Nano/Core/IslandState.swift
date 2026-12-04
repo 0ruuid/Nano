@@ -84,6 +84,8 @@ final class IslandViewModel: ObservableObject {
     @Published private(set) var isTucked = false
     @Published var notchWidth: CGFloat = 0
     @Published var notchHeight: CGFloat = 0
+    /// The menu bar's height on the island's display, 0 when it hides.
+    @Published var menuBarHeight: CGFloat = 0
 
     /// False when the island is occluded by another window or the display has
     /// slept. Drives the motion budget — see `motionBudget`.
@@ -703,11 +705,23 @@ final class IslandViewModel: ObservableObject {
 
     /// The closed island's size on this display, from Settings › Island.
     var idleIslandSize: CGSize {
-        settings.islandGeometry.idleSize(
+        var size = settings.islandGeometry.idleSize(
             notchWidth: notchWidth,
             notchHeight: notchHeight,
             attached: settings.placement == .attached
         )
+        if fitsMenuBar { size.height = menuBarHeight - 2 * Self.menuBarInset }
+        return size
+    }
+
+    /// The gap above and below Mini when it sits inside the menu bar.
+    static let menuBarInset: CGFloat = 2
+
+    /// Mini drawn inside the menu bar: asked for, floating, no notch, and a
+    /// menu bar tall enough to hold it.
+    var fitsMenuBar: Bool {
+        settings.miniFitsMenuBar && settings.islandGeometry.isMini && settings.placement == .floating
+            && notchWidth == 0 && menuBarHeight >= 20
     }
 
     /// The closed island as drawn when it isn't tucked.
