@@ -1099,6 +1099,8 @@ final class AgentStopReasonTests: XCTestCase {
         XCTAssertEqual(AgentStopReason.limitReset(in: [fiveHour, roomy], now: now), fiveHour.resetsAt)
         XCTAssertEqual(AgentStopReason.limitReset(in: [fiveHour, weekly], now: now), weekly.resetsAt)
         XCTAssertNil(AgentStopReason.limitReset(in: [roomy], now: now))
+    }
+}
 
 final class AgentAlwaysAllowTests: XCTestCase {
     private let bashSuggestion: [String: Any] = [
