@@ -21,9 +21,11 @@ enum AgentPermissionScope {
     /// `localSettingsIgnored` says whether git ignores the project's
     /// `.claude/settings.local.json`. When it doesn't, or can't say, a rule
     /// meant for that file is kept for this session only.
-    static func usable(_ raw: Any?, localSettingsIgnored: Bool = false) -> [[String: Any]] {
+    /// `projectFolder` is the session's working folder, where a rule's
+    /// relative path starts. Without it no file rule is kept.
+    static func usable(_ raw: Any?, localSettingsIgnored: Bool = false, projectFolder: String? = nil) -> [[String: Any]] {
         guard let list = raw as? [[String: Any]] else { return [] }
-        return list.compactMap { rebuilt($0, localSettingsIgnored: localSettingsIgnored) }
+        return list.compactMap { rebuilt($0, localSettingsIgnored: localSettingsIgnored, projectFolder: projectFolder) }
     }
 
     /// True when the folder is a git repository that ignores the local
@@ -64,7 +66,7 @@ enum AgentPermissionScope {
         return String(decoding: data, as: UTF8.self)
     }
 
-    private static func rebuilt(_ suggestion: [String: Any], localSettingsIgnored: Bool) -> [String: Any]? {
+    private static func rebuilt(_ suggestion: [String: Any], localSettingsIgnored: Bool, projectFolder: String?) -> [String: Any]? {
         guard var destination = suggestion["destination"] as? String, destinations.contains(destination) else {
             return nil
         }
@@ -80,7 +82,7 @@ enum AgentPermissionScope {
                       let content = (rule["ruleContent"] as? String)?.trimmingCharacters(in: .whitespaces),
                       !content.isEmpty
                 else { return nil }
-                guard safeFileRule(content) else { return nil }
+                guard safeFileRule(content), namesOneFile(content, in: projectFolder) else { return nil }
                 rules.append(["toolName": tool, "ruleContent": content])
             }
             return ["type": "addRules", "behavior": "allow", "destination": destination, "rules": rules]
@@ -107,32 +109,45 @@ enum AgentPermissionScope {
         while path.hasSuffix("/.") { path.removeLast(2) }
         // A bare name matches at any depth: `config` is `.git/config` too.
         guard !path.isEmpty, !content.hasPrefix("//"), path.contains("/") else { return false }
-        // Plain names only, with `/**` or `/*` at the end at most. Any other
-        // glob (`.en[v]`, `hook?`) can match what the checks below refuse,
-        // and a hidden folder anywhere (`.git`, `.claude`, `.vscode`) holds
-        // settings that run code.
-        var plain = Substring(path)
-        for tail in ["/**", "/*"] where plain.hasSuffix(tail) {
-            plain = plain.dropLast(tail.count)
-            break
-        }
-        let named = plain.split(separator: "/")
-        guard plain.allSatisfy({ $0.isLetter || $0.isNumber || " -_.+@/~".contains($0) }),
+        // Plain names only. A glob (`.en[v]`, `hook?`) can match what the
+        // checks below refuse, and a hidden folder anywhere (`.git`,
+        // `.claude`, `.vscode`) holds settings that run code.
+        let named = path.split(separator: "/")
+        guard path.allSatisfy({ $0.isLetter || $0.isNumber || " -_.+@/~".contains($0) }),
+              named.contains(where: { $0 != "~" && $0 != "." }),
               !named.contains(where: { $0 == ".." || ($0.hasPrefix(".") && $0 != ".") }),
               !named.dropFirst().contains(where: { $0.hasPrefix("~") }),
-              named.first.map({ !$0.hasPrefix("~") || $0 == "~" }) ?? true
-        else { return false }
-        let segments = path.split(separator: "/").map(String.init)
-        guard let first = segments.first(where: { $0 != "~" && $0 != "." }), !first.contains("*"),
-              !segments.contains(".."),
+              named.first.map({ !$0.hasPrefix("~") || $0 == "~" }) ?? true,
               !isPrivate(path)
         else { return false }
-        // `/src/**` is anchored at the project, so only `~/` reaches out.
+        // `/src/x` is anchored at the project, so only `~/` reaches out.
         if path.hasPrefix("~/") {
-            let named = path.split(separator: "/").map(String.init).prefix { !$0.contains("*") }
             return belowTopLevel(homePath + "/" + named.dropFirst().joined(separator: "/"))
         }
         return true
+    }
+
+    /// Claude matches a rule like a gitignore line, so `Edit(src/docs)` or
+    /// `Read(src/docs/)` covers every file in that folder. A rule is kept
+    /// only when its path is a file now. One that isn't there yet, or can't
+    /// be placed, could turn out to be a folder.
+    static func namesOneFile(_ content: String, in projectFolder: String?) -> Bool {
+        guard !content.hasSuffix("/") else { return false }
+        let path = normalized(content)
+        let absolute: String
+        if path.hasPrefix("~/") {
+            absolute = homePath + path.dropFirst()
+        } else {
+            // Claude's project root is the folder the session started in.
+            guard let projectFolder, projectFolder.hasPrefix("/") else { return false }
+            var relative = Substring(path)
+            while relative.hasPrefix("./") { relative = relative.dropFirst(2) }
+            while relative.hasPrefix("/") { relative = relative.dropFirst() }
+            absolute = projectFolder + "/" + relative
+        }
+        let resolved = URL(fileURLWithPath: absolute).resolvingSymlinksInPath().path
+        let type = (try? FileManager.default.attributesOfItem(atPath: resolved))?[.type] as? FileAttributeType
+        return type == .typeRegular
     }
 
     private static var homePath: String {
@@ -184,19 +199,24 @@ enum AgentPermissionScope {
         let resolved = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.resolvingSymlinksInPath().path
         let lower = resolved.lowercased() + "/"
+        // A hidden folder (`.git`, `.claude`) holds settings that run code.
         guard belowTopLevel(resolved), resolved != home, !home.hasPrefix(resolved + "/"),
+              !resolved.split(separator: "/").contains(where: { $0.hasPrefix(".") }),
               !systemFolders.contains(where: { lower.hasPrefix($0) }),
               !isPrivate(resolved)
         else { return nil }
         return resolved
     }
 
-    /// What the decision log keeps of a saved choice: its kind and where it
-    /// lives, never the rule's text.
+    /// What the decision log keeps of a saved choice: each kind and where
+    /// it lives, never the rule's text.
     static func logScope(_ suggestions: [[String: Any]]) -> String? {
-        guard let first = suggestions.first, let type = first["type"] as? String else { return nil }
-        let destination = (first["destination"] as? String) == "session" ? "session" : "project"
-        return "\(type) (\(destination))"
+        let kinds = suggestions.compactMap { suggestion -> String? in
+            guard let type = suggestion["type"] as? String else { return nil }
+            let destination = (suggestion["destination"] as? String) == "session" ? "session" : "project"
+            return "\(type) (\(destination))"
+        }
+        return kinds.isEmpty ? nil : kinds.joined(separator: ", ")
     }
 
     static func describe(_ suggestions: [[String: Any]]) -> (label: String, detail: String)? {
@@ -302,7 +322,12 @@ enum AgentCommandRisk {
         // Single quotes keep a backtick or `$(` as text.
         let expanding = withoutQuotes(command, double: false)
         for marker in ["$(", "`", "<(", ">("] where expanding.contains(marker) { return true }
-        let bare = withoutQuotes(command, double: true)
+        // `| 'python3' x` is still python3: a quoted plain word keeps its
+        // text, while quoted phrases (`rg 'a | bash b'`) go.
+        let bare = withoutQuotes(
+            command.replacingOccurrences(of: #"(['"])([^\s'"|;&]*)\1"#, with: "$2", options: .regularExpression),
+            double: true
+        )
         if pipedIntoInterpreter.firstMatch(in: bare, range: NSRange(bare.startIndex..., in: bare)) != nil {
             return true
         }
@@ -628,7 +653,7 @@ enum AgentCommandRisk {
         func shortFlag(_ letter: Character) -> Bool {
             flags.contains { !$0.hasPrefix("--") && $0.dropFirst().contains(letter) }
         }
-        let readsInput = writes.contains("<<") || args.contains("-")
+        let readsInput = writes.contains("<<") || args.contains { ["-", "/dev/stdin", "/dev/fd/0"].contains($0) }
         if shells.contains(program) {
             // `bash -c "…"` runs the string: check it. A shell reading its
             // input (`curl … | sh`) or a script file can't be read here.
@@ -684,6 +709,8 @@ enum AgentCommandRisk {
                 || $0.hasPrefix("@") || $0.contains("=@") || $0.hasPrefix("--upload-file=") || $0.hasPrefix("--post-file=") }) {
                 return true
             }
+            let takesValue = program == "curl" ? "AbcCdDeEFHKmoPQrtTuUwxXyYz" : "OPaoeiUTtwQlARDIXB"
+            let outputLetters = program == "curl" ? "oDc" : "OPao"
             let output: Set<String> = [
                 "-o", "--output", "-O", "--output-document", "-P", "--directory-prefix", "--output-dir", "-D", "--dump-header",
                 "-c", "--cookie-jar", "--trace", "--trace-ascii", "--stderr", "--libcurl", "--etag-save", "--hsts", "--alt-svc",
@@ -695,13 +722,19 @@ enum AgentCommandRisk {
                 if let equals = arg.firstIndex(of: "="), output.contains(String(arg[..<equals])) {
                     return writesOutside(String(arg[arg.index(after: equals)...]))
                 }
-                // `-fsSo/path`: a letter that takes a value ends the cluster.
-                guard arg.hasPrefix("-"), !arg.hasPrefix("--") else { return false }
-                let letters = program == "curl" ? "oDc" : "OPao"
-                guard let at = arg.dropFirst().firstIndex(where: { letters.contains($0) }) else { return false }
-                let rest = arg[arg.index(after: at)...]
-                if !rest.isEmpty { return writesOutside(String(rest)) }
-                return index + 1 < args.count && writesOutside(args[index + 1])
+                // `-fsSo/path`: the first letter that takes a value ends the
+                // cluster, and the rest is that value (`-Ahello/o` is a
+                // user agent).
+                guard arg.hasPrefix("-"), !arg.hasPrefix("--"),
+                      let at = arg.dropFirst().firstIndex(where: { takesValue.contains($0) })
+                else { return false }
+                let rest = String(arg[arg.index(after: at)...])
+                let value = rest.isEmpty ? (index + 1 < args.count ? args[index + 1] : "") : rest
+                switch (program, arg[at]) {
+                case ("curl", "T"), ("wget", "e"): return true
+                case ("curl", "d"), ("curl", "F"): return value.hasPrefix("@") || value.contains("=@")
+                default: return outputLetters.contains(arg[at]) && writesOutside(value)
+                }
             }
         case "rm", "unlink":
             return true
