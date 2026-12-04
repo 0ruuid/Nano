@@ -447,8 +447,7 @@ struct VoiceDictationModuleView: View {
 
             if controller.phase.isBusy {
                 Button("Cancel") { controller.cancel() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .islandButton(.secondary)
             }
 
             if let suggestion = controller.correctionSuggestions.first, !controller.phase.isBusy {
@@ -473,11 +472,10 @@ struct VoiceDictationModuleView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 8) {
                         Button("Remember") { controller.acceptCorrection(suggestion) }
-                            .buttonStyle(.borderedProminent)
+                            .islandButton(.primary)
                         Button("Not now") { controller.dismissCorrection(suggestion) }
-                            .buttonStyle(.bordered)
+                            .islandButton(.secondary)
                     }
-                    .controlSize(.small)
                 }
                 .padding(10)
                 .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 11))

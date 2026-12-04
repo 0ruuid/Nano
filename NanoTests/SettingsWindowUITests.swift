@@ -173,6 +173,76 @@ final class SettingsWindowUITests: XCTestCase {
         }
     }
 
+    /// Screenshots of every page in both themes, over a colourful backdrop so
+    /// the glass shows. Run on request: TEST_RUNNER_NANO_SNAPSHOTS=1.
+    func testRenderEveryPageOnGlass() throws {
+        guard ProcessInfo.processInfo.environment["NANO_SNAPSHOTS"] == "1" else { throw XCTSkip("Snapshots run on request") }
+        let settings = NanoSettings(defaults: UserDefaults(suiteName: suite)!)
+        for module in [NanoModuleID.agents, .cue, .voiceDictation, .mixer, .snap, .storage] {
+            settings.setEnabled(true, for: module)
+        }
+        let viewModel = IslandViewModel(settings: settings)
+        let out = URL(fileURLWithPath: "/tmp/nano-shots/redesign", isDirectory: true)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let pages = (ProcessInfo.processInfo.environment["NANO_SNAPSHOT_PAGES"] ?? "")
+            .split(separator: ",").compactMap { SettingsDestination(rawValue: String($0)) }
+
+        for (name, appearance) in [("dark", NSAppearance.Name.darkAqua), ("light", .aqua)] {
+            NSApp.appearance = NSAppearance(named: appearance)
+            let size = SettingsWindowChrome.size
+            let origin = NSPoint(x: 160, y: 160)
+            let backdrop = NSWindow(
+                contentRect: NSRect(origin: NSPoint(x: origin.x - 60, y: origin.y - 60), size: NSSize(width: size.width + 120, height: size.height + 120)),
+                styleMask: [.borderless], backing: .buffered, defer: false
+            )
+            backdrop.contentView = NSHostingView(rootView: SnapshotWallpaper())
+            backdrop.orderFrontRegardless()
+            // The first window after a theme switch still fades from the old one.
+            settle(1.5)
+            for destination in pages.isEmpty ? SettingsDestination.allCases : pages {
+                let (window, _) = present(
+                    NanoSettingsView(settings: settings, viewModel: viewModel, initialDestination: destination),
+                    size: size
+                )
+                backdrop.order(.below, relativeTo: window.windowNumber)
+                settle(1.2)
+                let frame = window.frame
+                let screenHeight = NSScreen.screens[0].frame.height
+                let rect = "\(Int(frame.minX)),\(Int(screenHeight - frame.maxY)),\(Int(frame.width)),\(Int(frame.height))"
+                try shoot(rect, to: out.appendingPathComponent("\(destination.rawValue)-\(name).png"))
+                // Then the end of the page, for what sits below the fold.
+                if let pane = Self.scrollViews(in: window.contentView).max(by: {
+                    ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0)
+                }), let document = pane.documentView, document.frame.height > pane.contentSize.height + 40 {
+                    let bottom = document.isFlipped ? document.frame.height - pane.contentSize.height : 0
+                    pane.contentView.scroll(to: NSPoint(x: 0, y: bottom))
+                    pane.reflectScrolledClipView(pane.contentView)
+                    settle(0.6)
+                    try shoot(rect, to: out.appendingPathComponent("\(destination.rawValue)-\(name)-end.png"))
+                }
+                window.orderOut(nil)
+            }
+            backdrop.orderOut(nil)
+        }
+        NSApp.appearance = nil
+    }
+
+    /// The test host can't record the screen, so a shell loop with that
+    /// permission takes the shot and deletes the request.
+    private func shoot(_ rect: String, to file: URL) throws {
+        let request = file.deletingLastPathComponent().appendingPathComponent("request.txt")
+        try "\(rect) \(file.path)\n".write(to: request, atomically: true, encoding: .utf8)
+        let deadline = Date().addingTimeInterval(15)
+        while FileManager.default.fileExists(atPath: request.path), Date() < deadline {
+            settle(0.2)
+        }
+    }
+
+    private static func scrollViews(in view: NSView?) -> [NSScrollView] {
+        guard let view else { return [] }
+        return (view as? NSScrollView).map { [$0] } ?? [] + view.subviews.flatMap { scrollViews(in: $0) }
+    }
+
     func testTopStripStillMovesTheWindow() throws {
         let settings = NanoSettings(defaults: UserDefaults(suiteName: suite)!)
         let viewModel = IslandViewModel(settings: settings)
@@ -182,5 +252,25 @@ final class SettingsWindowUITests: XCTestCase {
         )
         XCTAssertFalse(window.isMovableByWindowBackground, "background drags belong to the content")
         XCTAssertFalse(hosting.mouseDownCanMoveWindow)
+    }
+}
+
+/// A desktop-like backdrop of soft colour, so screenshots show the glass.
+private struct SnapshotWallpaper: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        ZStack {
+            (dark ? Color(red: 0.03, green: 0.04, blue: 0.07) : Color(red: 0.9, green: 0.91, blue: 0.94))
+            Circle().fill(dark ? Color(red: 0.16, green: 0.25, blue: 0.69) : Color(red: 0.62, green: 0.77, blue: 1))
+                .frame(width: 700).offset(x: -320, y: -260).blur(radius: 120)
+            Circle().fill(dark ? Color(red: 0.75, green: 0.28, blue: 0.12) : Color(red: 1, green: 0.76, blue: 0.63))
+                .frame(width: 600).offset(x: 380, y: -180).blur(radius: 120)
+            Circle().fill(dark ? Color(red: 0.42, green: 0.18, blue: 0.66) : Color(red: 0.79, green: 0.71, blue: 1))
+                .frame(width: 650).offset(x: 120, y: 330).blur(radius: 120)
+            Circle().fill(dark ? Color(red: 0.06, green: 0.48, blue: 0.42) : Color(red: 0.66, green: 0.9, blue: 0.81))
+                .frame(width: 500).offset(x: -380, y: 320).blur(radius: 120)
+        }
     }
 }

@@ -948,22 +948,19 @@ struct WeatherModuleView: View {
                     Button("Try Again") {
                         service.refresh(latitude: settings.weatherLatitude, longitude: settings.weatherLongitude)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                    .islandButton(.primary)
                 }
             } else if service.authorizationStatus == .denied || service.authorizationStatus == .restricted {
                 Button("Open Privacy Settings") {
                     openNanoPrivacyPane("Privacy_LocationServices")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .islandButton(.primary)
             } else if !service.isLoading {
                 Button("Use Current Location") {
                     settings.weatherUsesCurrentLocation = true
                     service.refreshCurrentLocation(force: true)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .islandButton(.primary)
             }
         }
     }
@@ -1128,7 +1125,7 @@ private struct NanoPermissionPrompt: View {
                 .foregroundStyle(.white.opacity(0.52))
                 .multilineTextAlignment(.center)
             Button(buttonTitle, action: action)
-                .buttonStyle(.borderedProminent)
+                .islandButton(.primary)
                 .disabled(isLoading)
         }
     }

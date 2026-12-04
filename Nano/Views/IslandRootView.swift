@@ -17,7 +17,7 @@ struct IslandRootView: View {
                             insertion: .offset(y: -10).combined(with: .opacity),
                             removal: .offset(y: -6).combined(with: .opacity)
                         ))
-                } else if viewModel.phase.showsChrome {
+                } else if viewModel.showsChrome {
                     chromeIsland
                         // Above the island: a long session detail reaches past
                         // the island's frame, invisible once clipped but still
@@ -218,22 +218,15 @@ struct IslandRootView: View {
                 homeHelp: inSession ? "Back to sessions" : "Dashboard",
                 homeSelected: onDashboard,
                 homeEnabled: !onDashboard,
-                cueSelected: viewModel.activeModule == .cue,
-                mixerSelected: viewModel.activeModule == .mixer,
-                onCue: settings.isEnabled(.cue) ? {
-                    if viewModel.activeModule == .cue {
+                modules: settings.visibleChromeButtons,
+                selectedModule: viewModel.activeModule,
+                onModule: { module in
+                    if viewModel.activeModule == module {
                         viewModel.closeModule()
                     } else {
-                        viewModel.openModule(.cue)
+                        viewModel.openModule(module)
                     }
-                } : nil,
-                onMixer: settings.isEnabled(.mixer) ? {
-                    if viewModel.activeModule == .mixer {
-                        viewModel.closeModule()
-                    } else {
-                        viewModel.openModule(.mixer)
-                    }
-                } : nil,
+                },
                 onHome: {
                     if viewModel.showsAgentUsageDetail {
                         viewModel.setAgentUsageDetail(false)
@@ -244,7 +237,7 @@ struct IslandRootView: View {
                     }
                 }
             )
-            .frame(width: IslandChromeMetrics.pillWidth, height: IslandChromeMetrics.height)
+            .frame(width: IslandChromeMetrics.pillWidth(items: IslandChromeMetrics.pillItems(settings)), height: IslandChromeMetrics.height)
             .background { chromeSurface(cornerRadius: IslandChromeMetrics.height / 2) }
             .clipShape(Capsule())
             .overlay {
@@ -1611,12 +1604,11 @@ struct IslandChromeBar: View {
     var homeHelp = "Dashboard"
     var homeSelected = false
     var homeEnabled = true
-    var cueSelected = false
-    var mixerSelected = false
-    /// Nil hides the Cue button.
-    var onCue: (() -> Void)?
-    /// Nil hides the Mixer button.
-    var onMixer: (() -> Void)?
+    /// The buttons after Home, in order.
+    var modules: [NanoModuleID] = []
+    var selectedModule: NanoModuleID?
+    /// Nil draws the buttons without actions, as the Settings preview does.
+    var onModule: ((NanoModuleID) -> Void)?
     let onHome: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var pressedIndex: Int?
@@ -1635,8 +1627,14 @@ struct IslandChromeBar: View {
 
     private var items: [Item] {
         var items = [Item(symbol: homeSymbol, help: homeHelp, selected: homeSelected, action: homeEnabled ? onHome : nil)]
-        if let onCue { items.append(Item(symbol: "checklist", help: "Cue", selected: cueSelected, action: onCue)) }
-        if let onMixer { items.append(Item(symbol: "slider.vertical.3", help: "Mixer", selected: mixerSelected, action: onMixer)) }
+        for module in modules {
+            items.append(Item(
+                symbol: module.symbol,
+                help: module.title,
+                selected: selectedModule == module,
+                action: onModule.map { open in { open(module) } }
+            ))
+        }
         return items
     }
 

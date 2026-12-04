@@ -1,0 +1,58 @@
+name: "Bit request"
+description: "An open-source project you'd like as a Bit in Nano"
+title: "[Bit] "
+labels: ["Bit Request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Bits are optional features in Settings › Bits. Each is off, and downloads nothing, until you turn it on. Bits built from open-source projects credit the original repository on their page.
+
+  - type: input
+    id: name
+    attributes:
+      label: "What would the Bit be called?"
+      placeholder: "e.g. Window snapping"
+    validations:
+      required: true
+
+  - type: input
+    id: repository
+    attributes:
+      label: "Open-source project"
+      description: "A link to its repository. Leave empty if it's an idea with no project behind it."
+      placeholder: "https://github.com/owner/project"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: license
+    attributes:
+      label: "The project's license"
+      description: "Nano is MIT licensed, so it can include MIT, Apache or BSD code, but not GPL code."
+      options:
+        - MIT
+        - Apache 2.0
+        - BSD
+        - GPL or AGPL
+        - Other
+        - Not sure
+        - No project
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: "What would it do in Nano?"
+      placeholder: "What you'd use it for, and when."
+    validations:
+      required: true
+
+  - type: textarea
+    id: ui
+    attributes:
+      label: "How would it look?"
+      description: "Where it lives (the island, the dashboard, a drag onto the island, Settings) and what you see. Drag in a sketch or screenshot if you have one."
+    validations:
+      required: false

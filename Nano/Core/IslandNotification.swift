@@ -501,6 +501,8 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
         case quillSuggestion(VoiceDictationCorrection)
         /// A usage window past the user's threshold.
         case usage(AgentUsageAlert)
+        /// The startup disk under the user's free-space threshold.
+        case lowStorage(StorageDisk)
     }
 
     let id: UUID
@@ -547,7 +549,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
             return 30
         case .system:
             return 60
-        case .agentSetup, .usage:
+        case .agentSetup, .usage, .lowStorage:
             return 10 * 60
         case .update, .quillSuggestion:
             return nil
@@ -556,7 +558,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
 
     var ignoresSourceSettings: Bool {
         switch payload {
-        case .update, .quillSuggestion: return true
+        case .update, .quillSuggestion, .lowStorage: return true
         default: return false
         }
     }
@@ -602,7 +604,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
     var fitsMiniIsland: Bool {
         switch payload {
         case .level, .battery, .bluetooth, .timer: true
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage: false
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage: false
         }
     }
 
@@ -632,7 +634,7 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
             return CGSize(width: 520, height: 86)
         case let .update(update):
             return CGSize(width: 560, height: UpdateCardLayout.height(for: update))
-        case .quillSuggestion:
+        case .quillSuggestion, .lowStorage:
             return CGSize(width: 560, height: 116)
         }
     }
@@ -855,6 +857,22 @@ struct IslandNotification: Identifiable, Equatable, Sendable {
     }
 
     static let quillSuggestionCoalesceKey = "quill-suggestion"
+
+    static func lowStorage(_ disk: StorageDisk) -> Self {
+        IslandNotification(
+            id: UUID(),
+            source: .system,
+            title: "Running low on space",
+            subtitle: nil,
+            symbol: "internaldrive",
+            duration: nil,
+            coalesceKey: lowStorageCoalesceKey,
+            payload: .lowStorage(disk),
+            createdAt: Date()
+        )
+    }
+
+    static let lowStorageCoalesceKey = "low-storage"
 
     static func agentSetup(provider: AgentProviderID) -> Self {
         IslandNotification(

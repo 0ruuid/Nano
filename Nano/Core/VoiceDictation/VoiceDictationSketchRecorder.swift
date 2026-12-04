@@ -49,8 +49,7 @@ final class VoiceDictationSketchRecorder: NSObject, SCStreamOutput, SCStreamDele
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw VoiceDictationError.screenCaptureFailed
         }
-        let nano = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        let filter = SCContentFilter(display: display, excludingApplications: nano, exceptingWindows: [])
+        let filter = VoiceDictationSketchSession.filter(content, display: display)
         // Big enough to read text in a screenshot, small enough to encode live.
         let fit = min(1, 2560 / max(pixelSize.width, pixelSize.height))
         let width = Int(pixelSize.width * fit) / 2 * 2

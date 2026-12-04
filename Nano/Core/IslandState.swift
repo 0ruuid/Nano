@@ -107,6 +107,14 @@ final class IslandViewModel: ObservableObject {
         }
         return store
     }()
+    lazy var windowSnap: WindowSnapController = {
+        let snap = WindowSnapController()
+        snap.onDragEnded = { [weak self] in self?.endWindowDrag() }
+        return snap
+    }()
+    lazy var storageStore = StorageStore()
+    @Published private(set) var storageSkillInstalling = false
+    @Published private(set) var storageSkillError: String?
     lazy var mixerStore: MixerStore = {
         let store = MixerStore(defaults: settings.defaults)
         store.objectWillChange.sink { [weak self] _ in
@@ -428,6 +436,10 @@ final class IslandViewModel: ObservableObject {
                 systemStatusService.deactivate()
             }
         ),
+        .storage: NanoModuleRuntime(
+            activate: { [weak self] in self?.storageStore.refreshIfStale() },
+            deactivate: { [weak self] in self?.storageStore.stop() }
+        ),
         .agents: NanoModuleRuntime(
             activate: { [weak self] in
                 guard let self else { return }
@@ -524,6 +536,10 @@ final class IslandViewModel: ObservableObject {
             }
         case .voiceDictation:
             baseSize = CGSize(width: 700, height: 300)
+        case .snap:
+            baseSize = SnapModuleView.size
+        case .storage:
+            baseSize = StorageModuleView.size
         case .battery, .bluetooth, .volume, .brightness,
              .notificationLabs:
             baseSize = CGSize(width: 580, height: 240)
@@ -828,10 +844,12 @@ final class IslandViewModel: ObservableObject {
             }
             .store(in: &cancellables)
         checkForNewAgents()
+        alertIfStorageLow()
         let agentCheck = Timer(timeInterval: 30 * 60, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 self?.checkForNewAgents()
                 self?.offerQuillSuggestionIfDue()
+                self?.alertIfStorageLow()
             }
         }
         RunLoop.main.add(agentCheck, forMode: .common)
@@ -980,6 +998,30 @@ final class IslandViewModel: ObservableObject {
         notificationCenter.dismiss(coalesceKey: IslandNotification.quillSuggestionCoalesceKey)
     }
 
+    // MARK: Low space
+
+    /// Says the disk is nearly full, at most once a day, while Storage is on.
+    func alertIfStorageLow(now: Date = Date(), disk: StorageDisk? = StorageStore.startupDisk()) {
+        guard settings.onboardingCompleted,
+              settings.isEnabled(.storage),
+              settings.storageLowSpaceGB > 0,
+              let disk,
+              disk.free < Int64(settings.storageLowSpaceGB) * 1_000_000_000
+        else { return }
+        if let alerted = settings.storageLowSpaceAlertedAt, now.timeIntervalSince(alerted) < 24 * 60 * 60 { return }
+        settings.storageLowSpaceAlertedAt = now
+        routeNotification(.lowStorage(disk))
+    }
+
+    func openStorageFromAlert() {
+        dismissLowStorageAlert()
+        openModule(.storage)
+    }
+
+    func dismissLowStorageAlert() {
+        notificationCenter.dismiss(coalesceKey: IslandNotification.lowStorageCoalesceKey)
+    }
+
     func dismissUpdateNotice() {
         notificationCenter.dismiss(coalesceKey: IslandNotification.updateCoalesceKey)
     }
@@ -1112,7 +1154,7 @@ final class IslandViewModel: ObservableObject {
             }
             guard !Task.isCancelled, let self else { return }
             if phase == .dragTarget {
-                endFileDrag()
+                activeModule == .snap ? endWindowDrag() : endFileDrag()
                 return
             }
             deactivateDashboardServices()
@@ -1161,7 +1203,10 @@ final class IslandViewModel: ObservableObject {
                 activateDashboardServices()
             }
             phase = .pinnedDashboard
-        } else if activeModule == nil {
+        } else {
+            // Back to hover, module and all: the island closes once the
+            // pointer leaves. Hovering while an agent works opens Agents, so
+            // a module is often open here.
             phase = .hoverDashboard
         }
     }
@@ -1195,8 +1240,92 @@ final class IslandViewModel: ObservableObject {
             phase = isPinned ? .pinnedDashboard : .hoverDashboard
             return
         }
-        if start.phase == .pinnedDashboard {
-            activeModule = start.module.flatMap { settings.isEnabled($0) ? $0 : nil }
+        restore(afterDragFrom: start.phase, module: start.module)
+    }
+
+    // MARK: Storage
+
+    /// The agent Clean up starts: the one picked in Settings, else the one
+    /// used last, else the first on this Mac.
+    var storageCleanupAgent: StorageCleanupAgent? {
+        let installed = StorageCleanupAgent.installed()
+        if let chosen = settings.storageCleanupAgent, installed.contains(chosen) { return chosen }
+        let recent = sessionStore.sessions.lazy
+            .compactMap { StorageCleanupAgent(provider: $0.provider) }
+            .first { installed.contains($0) }
+        return recent ?? installed.first
+    }
+
+    /// Storage Rescue lives in the cleanup agent's skills folder while the
+    /// Bit is on, and nowhere else.
+    func syncStorageSkill() {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        let agent = settings.isEnabled(.storage) ? storageCleanupAgent : nil
+        for other in StorageCleanupAgent.allCases where other != agent {
+            StorageRescueSkill.remove(for: other)
+        }
+        guard let agent, !StorageRescueSkill.isInstalled(for: agent) else { return }
+        Task { await installStorageSkill(for: agent) }
+    }
+
+    @discardableResult
+    private func installStorageSkill(for agent: StorageCleanupAgent) async -> Bool {
+        storageSkillInstalling = true
+        storageSkillError = nil
+        defer { storageSkillInstalling = false }
+        do {
+            try await StorageRescueSkill.install(for: agent)
+            return true
+        } catch {
+            storageSkillError = "Couldn't download Storage Rescue. Check the connection and try again."
+            return false
+        }
+    }
+
+    func startStorageCleanup() {
+        guard let agent = storageCleanupAgent else { return }
+        Task {
+            if !StorageRescueSkill.isInstalled(for: agent) {
+                guard await installStorageSkill(for: agent) else { return }
+            }
+            try? agent.startCleanup(model: settings.storageCleanupModel(for: agent))
+        }
+    }
+
+    /// The home, settings and pin pills under the island. Snap hides them:
+    /// they would sit on top of the outline showing where the window lands.
+    var showsChrome: Bool {
+        phase.showsChrome && activeModule != .snap
+    }
+
+    /// What a window drag interrupted.
+    private var windowDragStart: (phase: IslandPhase, module: NanoModuleID?)?
+
+    /// A window dragged toward the island opens Snap's layouts, the way a
+    /// file opens the tray.
+    func beginWindowDrag() {
+        guard settings.isEnabled(.snap), phase != .dragTarget else { return }
+        cancelPendingTransitions()
+        windowDragStart = (phase, activeModule)
+        deactivateModule(activeModule)
+        deactivateDashboardServices()
+        activeModule = .snap
+        phase = .dragTarget
+    }
+
+    /// The window was dropped, the drag was cancelled, or the pointer left.
+    func endWindowDrag() {
+        guard phase == .dragTarget, activeModule == .snap, let start = windowDragStart else { return }
+        windowDragStart = nil
+        windowSnap.hover(nil, on: nil)
+        restore(afterDragFrom: start.phase, module: start.module)
+    }
+
+    /// A pinned island goes back to what it was pinned to; anything else
+    /// collapses and lets a waiting HUD return.
+    private func restore(afterDragFrom startPhase: IslandPhase, module: NanoModuleID?) {
+        if startPhase == .pinnedDashboard {
+            activeModule = module.flatMap { settings.isEnabled($0) ? $0 : nil }
             if let module = activeModule, module != .tray {
                 activateModule(module)
             } else if activeModule == nil {
@@ -2141,6 +2270,7 @@ final class IslandViewModel: ObservableObject {
 
     func shutdown() {
         mixerStore.stop()
+        windowSnap.setEnabled(false)
         ambientMonitoringStarted = false
         enabledModuleSnapshot = []
         stopVisibilityTracking()
@@ -2182,6 +2312,10 @@ final class IslandViewModel: ObservableObject {
         syncAgents(wasEnabled: previous.contains(.agents), isEnabled: current.contains(.agents))
         syncCue(isEnabled: current.contains(.cue))
         syncMixerHotkey(isEnabled: current.contains(.mixer))
+        windowSnap.setEnabled(current.contains(.snap))
+        if current.contains(.storage) != previous.contains(.storage) {
+            syncStorageSkill()
+        }
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             mixerStore.setEnabled(current.contains(.mixer))
         }

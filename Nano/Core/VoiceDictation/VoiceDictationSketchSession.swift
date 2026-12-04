@@ -485,13 +485,23 @@ final class VoiceDictationSketchSession {
         zip(points, points.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
     }
 
-    /// The display without any of Nano's windows: no island, no ink, no pill.
+    /// The display without Nano's overlays (island, ink, pill), but with its
+    /// ordinary windows such as Settings, which are part of what's sketched.
+    nonisolated static func filter(_ content: SCShareableContent, display: SCDisplay) -> SCContentFilter {
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let nano = content.applications.filter { $0.processID == pid }
+        let normalWindows = content.windows.filter {
+            $0.owningApplication?.processID == pid && $0.windowLayer == 0 && $0.isOnScreen
+        }
+        return SCContentFilter(display: display, excludingApplications: nano, exceptingWindows: normalWindows)
+    }
+
+    /// The display without Nano's overlays: no island, no ink, no pill.
     nonisolated static func screenshot(displayID: CGDirectDisplayID, pixelSize: CGSize) async -> CGImage? {
         guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true),
               let display = content.displays.first(where: { $0.displayID == displayID })
         else { return nil }
-        let nano = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
-        let filter = SCContentFilter(display: display, excludingApplications: nano, exceptingWindows: [])
+        let filter = VoiceDictationSketchSession.filter(content, display: display)
         let configuration = SCStreamConfiguration()
         configuration.width = Int(pixelSize.width)
         configuration.height = Int(pixelSize.height)

@@ -129,6 +129,42 @@ final class NanoPermissionMonitor: ObservableObject {
         rows.filter { $0.state == .needsGrant && isNeeded($0.kind) }.map(\.kind)
     }
 
+    /// Names what the missing permissions switch off, most noticeable first.
+    var blockedSummary: String {
+        let order: [NanoPermissionKind] = [
+            .calendar, .location, .microphone, .fullDisk, .camera,
+            .accessibility, .automation, .bluetooth, .contacts, .screenRecording, .reminders,
+        ]
+        let blocked = order.filter(missing.contains).map { kind in
+            switch kind {
+            case .calendar: "Calendar"
+            case .location: "weather"
+            case .microphone: "dictation"
+            case .camera: "the camera preview"
+            case .fullDisk: "macOS notifications"
+            case .accessibility: "auto-paste"
+            case .automation: "music controls"
+            case .bluetooth: "accessory alerts"
+            case .contacts: "sender photos"
+            case .screenRecording: "Sketch"
+            case .reminders: "Reminders sync"
+            }
+        }
+        guard !blocked.isEmpty else { return "" }
+        let named = Array(blocked.prefix(3))
+        let rest = blocked.count - named.count
+        var list: String
+        if rest > 0 {
+            list = named.joined(separator: ", ") + " and \(rest) more"
+        } else if named.count == 1 {
+            list = named[0]
+        } else {
+            list = named.dropLast().joined(separator: ", ") + " and " + named[named.count - 1]
+        }
+        list = list.prefix(1).uppercased() + list.dropFirst()
+        return list + (blocked.count == 1 ? " is" : " are") + " off until you grant access."
+    }
+
     /// "8 of 8 granted, 1 unavailable". Rows this Mac cannot grant, and rows
     /// macOS cannot answer for yet, are named instead of counted as refused.
     var summary: String {
@@ -349,14 +385,40 @@ struct NanoPermissionRefresh: ViewModifier {
 /// Settings → Permissions.
 struct PermissionsSettingsPane: View {
     @ObservedObject var monitor: NanoPermissionMonitor
+    /// Asked this visit, so a denied permission doesn't keep Grant on itself.
+    @State private var asked: Set<NanoPermissionKind> = []
 
     var body: some View {
+        let missing = monitor.missing
+        let next = missing.first { !asked.contains($0) } ?? missing.first
         SettingsPage(
             title: "Permissions",
-            symbol: "hand.raised",
-            subtitle: "What Nano can reach on this Mac. Nothing it reads leaves it."
+            subtitle: "What Nano can reach on this Mac. Nothing it reads leaves it.",
+            trailing: next.map { next in AnyView(
+                Button("Grant \(missing.count)") {
+                    asked.insert(next)
+                    monitor.handle(next)
+                }
+                .buttonStyle(.nano(.primary))
+                .help("Asks for \(next.title) next. Press again for the rest, one at a time.")
+            ) },
+            glow: SettingsStageGlow.permissions,
+            art: AnyView(HStack(spacing: 6) {
+                ForEach(monitor.rows, id: \.kind) { row in
+                    SettingsStageChip(
+                        symbol: row.kind.symbol,
+                        isOn: row.state == .granted,
+                        needsAttention: missing.contains(row.kind),
+                        help: "\(row.kind.title): \(label(row.state).lowercased())"
+                    ) { monitor.handle(row.kind) }
+                    .disabled(row.state == .unavailable)
+                    .accessibilityLabel("\(row.kind.title), \(label(row.state).lowercased())")
+                }
+            }),
+            facts: [SettingsStageFact(label: monitor.summary)]
+                + (missing.isEmpty ? [] : [SettingsStageFact(label: monitor.blockedSummary, isWarning: true)])
         ) {
-            SettingsSection(trailing: monitor.summary) {
+            SettingsSection {
                 ForEach(monitor.rows, id: \.kind) { row in
                     SettingsRow(row.kind.title, symbol: row.kind.symbol, subtitle: row.kind.detail) {
                         status(row.kind, row.state)

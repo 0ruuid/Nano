@@ -190,6 +190,8 @@ enum NanoModuleID: String, CaseIterable, Identifiable, Codable, Sendable {
     case notificationLabs
     case cue
     case mixer
+    case snap
+    case storage
 
     var id: String { rawValue }
 
@@ -337,6 +339,8 @@ final class NanoSettings: ObservableObject {
         static let surfaceColor = "appearance.surfaceColor"
         static let glassTintColor = "appearance.glassTintColor"
         static let enabledModules = "modules.enabled"
+        static let chromeButtons = "chrome.buttons"
+        static let chromeButtonsRemoved = "chrome.buttons.removed"
         static let enabledAgentProviders = "agents.enabledProviders"
         static let answersCodexApprovals = "agents.answersCodexApprovals"
         static let weatherLocationName = "weather.locationName"
@@ -345,6 +349,9 @@ final class NanoSettings: ObservableObject {
         static let weatherHasLocation = "weather.hasLocation"
         static let weatherUsesCurrentLocation = "weather.usesCurrentLocation"
         static let preferredMediaPlayer = "music.preferredPlayer"
+        static let storageCleanupAgent = "storage.cleanupAgent"
+        static let storageLowSpaceGB = "storage.lowSpaceGB"
+        static let storageCleanupModels = "storage.cleanupModels"
         static let musicAnnouncesTrackChanges = "music.announcesTrackChanges"
         static let trayRemovesAfterDragOut = "tray.removesAfterDragOut"
         static let trayShowsCompactCount = "tray.showsCompactCount"
@@ -499,6 +506,66 @@ final class NanoSettings: ObservableObject {
         didSet { defaults.set(glassTintColor.components, forKey: Key.glassTintColor) }
     }
 
+    /// The buttons after Home in the pill under the open island, in order.
+    /// One whose feature is off stays in the list but isn't drawn.
+    @Published private(set) var chromeButtons: [NanoModuleID] {
+        didSet { defaults.set(chromeButtons.map(\.rawValue), forKey: Key.chromeButtons) }
+    }
+
+    /// What can sit under the island: the features, then the Bits.
+    static let chromeButtonChoices: [NanoModuleID] = [
+        .agents, .music, .calendar, .weather, .timer, .camera, .tray, .cue, .mixer, .storage,
+    ]
+    /// Five after Home, so six in all.
+    static let maxChromeButtons = 5
+    static let defaultChromeButtons: [NanoModuleID] = [.cue, .mixer, .storage]
+
+    /// The buttons drawn right now: saved order, features that are on.
+    var visibleChromeButtons: [NanoModuleID] {
+        chromeButtons.filter(isEnabled)
+    }
+
+    func addChromeButton(_ module: NanoModuleID) {
+        guard Self.chromeButtonChoices.contains(module), !chromeButtons.contains(module),
+              chromeButtons.count < Self.maxChromeButtons else { return }
+        chromeButtons.append(module)
+        setRemovedChromeButton(module, false)
+    }
+
+    func removeChromeButton(_ module: NanoModuleID) {
+        chromeButtons.removeAll { $0 == module }
+        setRemovedChromeButton(module, true)
+    }
+
+    func moveChromeButton(_ module: NanoModuleID, to index: Int) {
+        guard let from = chromeButtons.firstIndex(of: module) else { return }
+        var buttons = chromeButtons
+        buttons.remove(at: from)
+        buttons.insert(module, at: min(max(index, 0), buttons.count))
+        chromeButtons = buttons
+    }
+
+    /// Buttons the user took off on purpose, so turning their Bit back on
+    /// doesn't put them back.
+    private func setRemovedChromeButton(_ module: NanoModuleID, _ removed: Bool) {
+        var set = Set(defaults.stringArray(forKey: Key.chromeButtonsRemoved) ?? [])
+        if removed { set.insert(module.rawValue) } else { set.remove(module.rawValue) }
+        defaults.set(set.sorted(), forKey: Key.chromeButtonsRemoved)
+    }
+
+    private func wasChromeButtonRemoved(_ module: NanoModuleID) -> Bool {
+        defaults.stringArray(forKey: Key.chromeButtonsRemoved)?.contains(module.rawValue) ?? false
+    }
+
+    private static func sanitizedChromeButtons(_ raw: [String]) -> [NanoModuleID] {
+        var seen: [NanoModuleID] = []
+        for module in raw.compactMap(NanoModuleID.init(rawValue:))
+        where chromeButtonChoices.contains(module) && !seen.contains(module) {
+            seen.append(module)
+        }
+        return Array(seen.prefix(maxChromeButtons))
+    }
+
     @Published private(set) var enabledModules: Set<NanoModuleID> {
         didSet {
             defaults.set(enabledModules.map(\.rawValue).sorted(), forKey: Key.enabledModules)
@@ -613,6 +680,34 @@ final class NanoSettings: ObservableObject {
     func showsOnDashboard(_ event: NanoCalendarEvent) -> Bool {
         !isCalendarHidden(id: event.calendarID, title: event.calendarTitle)
             && (calendarShowsAllDay || !event.isAllDay)
+    }
+
+    /// The agent Storage's Clean up starts. Nil follows the last one used.
+    @Published var storageCleanupAgent: StorageCleanupAgent? {
+        didSet { defaults.set(storageCleanupAgent?.rawValue, forKey: Key.storageCleanupAgent) }
+    }
+
+    /// The model each cleanup agent runs, by agent. An empty string keeps the
+    /// agent's own default; no entry means the agent's cheaper pick.
+    @Published var storageCleanupModels: [String: String] {
+        didSet { defaults.set(storageCleanupModels, forKey: Key.storageCleanupModels) }
+    }
+
+    func storageCleanupModel(for agent: StorageCleanupAgent) -> String? {
+        guard let chosen = storageCleanupModels[agent.rawValue] else { return agent.defaultModel }
+        return chosen.isEmpty ? nil : chosen
+    }
+
+    /// Storage suggests a cleanup when free space drops under this many GB.
+    /// Zero turns the alert off.
+    @Published var storageLowSpaceGB: Int {
+        didSet { defaults.set(storageLowSpaceGB, forKey: Key.storageLowSpaceGB) }
+    }
+
+    /// When Storage last said space was low, so it says so once a day.
+    var storageLowSpaceAlertedAt: Date? {
+        get { defaults.object(forKey: "storage.lowSpaceAlertedAt") as? Date }
+        set { defaults.set(newValue, forKey: "storage.lowSpaceAlertedAt") }
     }
 
     @Published var preferredMediaPlayer: MediaPlayerKind? {
@@ -1068,6 +1163,8 @@ final class NanoSettings: ObservableObject {
             enabledModules = NanoModuleRegistry.defaultEnabled
         }
         defaults.set(true, forKey: Key.cueModuleMigration)
+        chromeButtons = defaults.stringArray(forKey: Key.chromeButtons).map(Self.sanitizedChromeButtons)
+            ?? Self.defaultChromeButtons
 
         var restoredTokens: Set<AgentProviderID>
         if let providers = defaults.stringArray(forKey: Key.enabledAgentProviders) {
@@ -1156,6 +1253,10 @@ final class NanoSettings: ObservableObject {
             ?? AgentAlertPreferences()
         preferredMediaPlayer = defaults.string(forKey: Key.preferredMediaPlayer)
             .flatMap(MediaPlayerKind.init(rawValue:))
+        storageCleanupAgent = defaults.string(forKey: Key.storageCleanupAgent)
+            .flatMap(StorageCleanupAgent.init(rawValue:))
+        storageLowSpaceGB = defaults.object(forKey: Key.storageLowSpaceGB) as? Int ?? 50
+        storageCleanupModels = defaults.dictionary(forKey: Key.storageCleanupModels) as? [String: String] ?? [:]
 
         if let savedSources = defaults.stringArray(forKey: Key.notificationSources) {
             var restored = Set(
@@ -1322,6 +1423,11 @@ final class NanoSettings: ObservableObject {
     func setEnabled(_ enabled: Bool, for module: NanoModuleID) {
         if enabled {
             enabledModules.insert(module)
+            // A Bit's switch promises a button under the island. Keep that
+            // promise when there's room; a full pill is left as arranged.
+            if [.cue, .mixer, .storage].contains(module), !wasChromeButtonRemoved(module) {
+                addChromeButton(module)
+            }
         } else {
             enabledModules.remove(module)
         }

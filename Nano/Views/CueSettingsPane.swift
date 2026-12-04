@@ -24,32 +24,38 @@ struct CueSettingsPane: View {
     @ObservedObject var settings: NanoSettings
     @ObservedObject var store: CueStore
     @ObservedObject var viewModel: IslandViewModel
+    @ObservedObject private var sync: CueSyncEngine
     @State private var tab: CueSettingsTab
 
     init(settings: NanoSettings, store: CueStore, viewModel: IslandViewModel, initialTab: CueSettingsTab = .overview) {
         self.settings = settings
         self.store = store
         self.viewModel = viewModel
+        self.sync = viewModel.cueSync
         _tab = State(initialValue: initialTab)
     }
     @Namespace private var tabNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var cueFacts: [SettingsStageFact] {
+        let open = store.items.filter { !$0.isDone }
+        let projects = Set(open.compactMap(\.folderID)).count
+        var facts = [SettingsStageFact(value: "\(open.count)", label: projects > 0 ? "open in \(projects) project\(projects == 1 ? "" : "s")" : "open")]
+        if settings.cueQuickCaptureEnabled {
+            facts.append(.init(value: settings.cueQuickCaptureHotkey.displayString, label: "quick capture"))
+        }
+        facts.append(.init(label: sync.state.destinations.isEmpty ? "Sync off" : "Sync on"))
+        return facts
+    }
+
     var body: some View {
         SettingsPage(
             title: "Cue",
-            symbol: "checklist",
             subtitle: "To-dos, prompts, and screenshots per project. Stays on this Mac unless you set up Sync.",
-            trailing: AnyView(
-                Toggle("Cue", isOn: Binding(
-                    get: { settings.isEnabled(.cue) },
-                    set: { enabled in
-                        withAnimation(.easeOut(duration: 0.16)) { settings.setEnabled(enabled, for: .cue) }
-                    }
-                ))
-                .labelsHidden()
-                .toggleStyle(HeroSwitchToggleStyle(showsLabel: false))
-            )
+            trailing: AnyView(SettingsModuleSwitch(module: .cue, settings: settings)),
+            glow: SettingsStageGlow.bit(.cue),
+            art: AnyView(CueStageArt(store: store)),
+            facts: cueFacts
         ) {
             if settings.isEnabled(.cue) {
                 tabBar
@@ -678,6 +684,48 @@ private struct CueCaptureTab: View {
                 return total
             }.value
             librarySize = size
+        }
+    }
+}
+
+/// The open items of the project Cue is showing, as they read in the island.
+struct CueStageArt: View {
+    @ObservedObject var store: CueStore
+
+    var body: some View {
+        let items = Array(store.openItems(in: store.scope).prefix(3))
+        let folder = store.scope.folderID.flatMap { id in store.folders.first { $0.id == id } }
+        SettingsStageWell {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(folder?.name ?? "Inbox")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                if items.isEmpty {
+                    Text("Nothing open here. Press the quick capture shortcut anywhere to add one.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(items, id: \.id) { item in
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.45), lineWidth: 1)
+                            .frame(width: 12, height: 12)
+                            .accessibilityHidden(true)
+                        Text(item.headline)
+                            .font(.system(size: 12.5))
+                            .lineLimit(1)
+                        Spacer(minLength: 8)
+                        if item.kind == .prompt {
+                            Text("Prompt").font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                        if !item.images.isEmpty {
+                            Text("\(item.images.count) screenshot\(item.images.count == 1 ? "" : "s")")
+                                .font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
         }
     }
 }

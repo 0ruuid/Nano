@@ -40,8 +40,15 @@ struct VoiceDictationSettingsPane: View {
         SettingsPage(
             title: "Quill",
             subtitle: "Hold a shortcut, speak, and it pastes. Everything runs on this Mac.",
-            link: ("Looking for a Windows version?", URL(string: "https://github.com/valenxi0/Quill")!),
-            trailing: AnyView(masterToggle)
+            link: ("Also on Windows: Quill for Windows", URL(string: "https://github.com/valenxi0/Quill")!),
+            trailing: AnyView(masterToggle),
+            glow: SettingsStageGlow.bit(.voiceDictation),
+            art: AnyView(QuillStageArt(settings: settings, history: controller.history)),
+            facts: [
+                SettingsStageFact(value: settings.voiceDictationEngine.title, label: ""),
+                SettingsStageFact(label: settings.voiceDictationEngine.choiceTitle),
+                SettingsStageFact(label: "Audio never leaves this Mac"),
+            ]
         ) {
             if isEnabled {
                 readinessBanner
@@ -1614,11 +1621,7 @@ private struct VoiceStatCard<Extra: View>: View {
         .background {
             if isHero {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(LinearGradient(
-                        colors: [SettingsChrome.accent.opacity(0.22), SettingsChrome.accent.opacity(0.05)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ))
+                    .fill(SettingsChrome.accent.opacity(0.1))
             }
         }
         .settingsGroupBackground()
@@ -1923,5 +1926,62 @@ private struct AppIcon: View {
             Image(systemName: "app")
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// The shortcut as keys, a waveform, then the last words Quill typed.
+struct QuillStageArt: View {
+    @ObservedObject var settings: NanoSettings
+    @ObservedObject var history: VoiceDictationHistoryStore
+
+    private static let bars: [CGFloat] = [6, 12, 20, 9, 16, 22, 13, 18, 8, 14, 10]
+
+    var body: some View {
+        SettingsStageWell {
+            HStack(spacing: 12) {
+                HStack(spacing: 5) {
+                    ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+                        Text(key)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .frame(minWidth: 22, minHeight: 22)
+                            .padding(.horizontal, key.count > 1 ? 5 : 0)
+                            .background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    }
+                }
+                .accessibilityElement()
+                .accessibilityLabel("Shortcut \(settings.voiceDictationHotkey.displayString)")
+                HStack(spacing: 2) {
+                    ForEach(Array(Self.bars.enumerated()), id: \.offset) { _, height in
+                        Capsule().fill(Color.primary.opacity(0.7)).frame(width: 2, height: height)
+                    }
+                }
+                .accessibilityHidden(true)
+                // History is opt-in, so dictated words show only while it's on.
+                let last = settings.voiceDictationHistoryEnabled ? history.entries.first?.text : nil
+                Text(last ?? (settings.voiceDictationHistoryEnabled
+                    ? "Hold the shortcut and speak. Your last words show here."
+                    : "Hold the shortcut and speak."))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(last == nil ? .secondary : .primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    /// Modifier glyphs one per key, the rest as one key: "⌃⌥M", "⌥Space".
+    private var keys: [String] {
+        var keys: [String] = []
+        var rest = ""
+        for character in settings.voiceDictationHotkey.displayString {
+            if "⌃⌥⇧⌘🌐".contains(character), rest.isEmpty {
+                keys.append(String(character))
+            } else {
+                rest.append(character)
+            }
+        }
+        if !rest.isEmpty { keys.append(rest) }
+        return keys
     }
 }

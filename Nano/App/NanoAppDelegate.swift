@@ -300,7 +300,7 @@ final class NanoAppDelegate: NSObject, NSApplicationDelegate {
         viewModel.updateChecker.download()
     }
 
-    /// Checks, then shows the answer where it lives: Privacy & About.
+    /// Checks, then shows the answer where it lives: Nano & Privacy.
     @objc private func checkForUpdates() {
         viewModel.updateChecker.checkNow()
         openSettings(page: .privacy)

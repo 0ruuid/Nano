@@ -608,13 +608,20 @@ struct MixerSettingsPane: View {
     }
 
     var body: some View {
-        SettingsPage(title: "Mixer", symbol: "slider.vertical.3",
-                     subtitle: "Give every app its own volume.") {
-            SettingsSection("Mixer", footer: "Apps you adjust in the Mixer appear here.") {
-                SettingsToggleRow("Enable Mixer", subtitle: "Per-app volume stays active while Nano runs.",
-                    isOn: Binding(get: { settings.isEnabled(.mixer) }, set: { settings.setEnabled($0, for: .mixer) }))
-                if settings.isEnabled(.mixer) {
-                    SettingsRow("Open Mixer") {
+        let playing = store.apps.filter(\.isRunning).count
+        let output = store.outputs.first { $0.id == store.outputID }?.name
+        SettingsPage(
+            title: "Mixer",
+            subtitle: "Give every app its own volume. Per-app volume stays active while Nano runs.",
+            trailing: AnyView(SettingsModuleSwitch(module: .mixer, settings: settings)),
+            glow: SettingsStageGlow.bit(.mixer),
+            art: AnyView(MixerStageArt(store: store)),
+            facts: [SettingsStageFact(value: "\(playing)", label: playing == 1 ? "app playing" : "apps playing")]
+                + (output.map { [SettingsStageFact(label: "Output: \($0)")] } ?? [])
+        ) {
+            if settings.isEnabled(.mixer) {
+                SettingsSection(footer: "Apps you adjust in the Mixer are listed under Adjusted apps.") {
+                    SettingsRow("Open Mixer", subtitle: "Set each app's volume from the island.") {
                         Button("Open", action: openMixer).controlSize(.small)
                     }
                 }
@@ -752,5 +759,52 @@ struct MixerSettingsPane: View {
         }
         if app.preference.isPinned { parts.append("Pinned") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// One bar per app, as loud as it's set. Muted apps are greyed out.
+struct MixerStageArt: View {
+    @ObservedObject var store: MixerStore
+
+    var body: some View {
+        let apps = Array(store.visibleApps.prefix(4))
+        SettingsStageWell {
+            if apps.isEmpty {
+                Text(store.isConfigured
+                    ? "Play something and each app gets its own bar here."
+                    : "Allow audio access and each app gets its own bar here.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 7) {
+                    ForEach(apps, id: \.id) { app in
+                        let muted = app.preference.isMuted
+                        let level = min(max(app.preference.volume, 0), 2)
+                        HStack(spacing: 10) {
+                            Text(app.name)
+                                .font(.system(size: 12.5))
+                                .lineLimit(1)
+                                .frame(width: 96, alignment: .leading)
+                            GeometryReader { proxy in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color.primary.opacity(0.12))
+                                    Capsule().fill(Color.primary.opacity(muted ? 0.3 : 0.85))
+                                        .frame(width: proxy.size.width * level / 2)
+                                }
+                            }
+                            .frame(height: 3)
+                            Text(muted ? "Muted" : "\(Int((level * 100).rounded()))%")
+                                .font(.system(size: 11))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .frame(width: 44, alignment: .trailing)
+                        }
+                        .opacity(muted ? 0.55 : 1)
+                        .accessibilityElement()
+                        .accessibilityLabel("\(app.name), \(muted ? "muted" : "\(Int((level * 100).rounded())) percent")")
+                    }
+                }
+            }
+        }
     }
 }

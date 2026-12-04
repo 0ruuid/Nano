@@ -22,6 +22,9 @@ enum SettingsHoverIcon: String {
     case brightness
     case focus
     case listCheck
+    case blocks
+    case columns
+    case hardDrive
 
     var loopsOnSelect: Bool {
         switch self {
@@ -49,6 +52,8 @@ extension NanoModuleID {
         case .notificationLabs: .filledBell
         case .cue: .listCheck
         case .mixer: .slidersHorizontal
+        case .snap: .columns
+        case .storage: .hardDrive
         }
     }
 }
@@ -104,6 +109,12 @@ struct SettingsHoverIconView: View {
                 FocusCornersIcon(playID: playID)
             case .listCheck:
                 ListCheckIcon(playID: playID)
+            case .blocks:
+                BlocksIcon(playID: playID)
+            case .columns:
+                ColumnsIcon(playID: playID)
+            case .hardDrive:
+                HardDriveIcon(playID: playID)
             }
         }
         .frame(width: 16, height: 16)
@@ -914,11 +925,94 @@ private struct FocusCornersIcon: View {
     }
 }
 
+/// Lucide's columns-2; the divider slides over and back, like a window
+/// settling into a half.
+private struct ColumnsIcon: View {
+    let playID: Int
+
+    var body: some View {
+        KeyframeAnimator(initialValue: CGFloat(0), trigger: playID) { shift in
+            IconBox {
+                ZStack {
+                    Image(nsImage: templateSVG(stroke: LucideGlyph.columns.paths[0]))
+                        .resizable()
+                        .renderingMode(.template)
+                    Image(nsImage: templateSVG(stroke: LucideGlyph.columns.paths[1]))
+                        .resizable()
+                        .renderingMode(.template)
+                        .offset(x: shift)
+                }
+            }
+        } keyframes: { _ in
+            KeyframeTrack {
+                CubicKeyframe(-2, duration: 0.18)
+                CubicKeyframe(0, duration: 0.24)
+            }
+        }
+    }
+}
+
+/// Lucide's hard-drive; its two lights blink, like a disk being read.
+private struct HardDriveIcon: View {
+    let playID: Int
+
+    var body: some View {
+        KeyframeAnimator(initialValue: 1.0, trigger: playID) { light in
+            IconBox {
+                ZStack {
+                    Image(nsImage: templateSVG(strokes: Array(LucideGlyph.hardDrive.paths.prefix(2))))
+                        .resizable()
+                        .renderingMode(.template)
+                    Image(nsImage: templateSVG(strokes: Array(LucideGlyph.hardDrive.paths.suffix(2))))
+                        .resizable()
+                        .renderingMode(.template)
+                        .opacity(light)
+                }
+            }
+        } keyframes: { _ in
+            KeyframeTrack {
+                CubicKeyframe(0.15, duration: 0.12)
+                CubicKeyframe(1, duration: 0.14)
+                CubicKeyframe(0.15, duration: 0.12)
+                CubicKeyframe(1, duration: 0.16)
+            }
+        }
+    }
+}
+
+private struct BlocksIcon: View {
+    let playID: Int
+
+    var body: some View {
+        KeyframeAnimator(initialValue: CGFloat(0), trigger: playID) { lift in
+            IconBox {
+                ZStack {
+                    Image(nsImage: templateSVG(stroke: LucideGlyph.blocks.paths[0]))
+                        .resizable()
+                        .renderingMode(.template)
+                    Image(nsImage: templateSVG(stroke: LucideGlyph.blocks.paths[1]))
+                        .resizable()
+                        .renderingMode(.template)
+                        .offset(x: lift, y: -lift)
+                }
+            }
+        } keyframes: { _ in
+            KeyframeTrack {
+                CubicKeyframe(2, duration: 0.16)
+                CubicKeyframe(0, duration: 0.22)
+            }
+        }
+    }
+}
+
 /// Static glyphs from [Lucide](https://lucide.dev) (ISC), drawn like the hover icons.
 enum LucideGlyph {
     case sparkles
     case bug
     case refresh
+    case blocks
+    case columns
+    case hardDrive
 
     fileprivate var paths: [String] {
         switch self {
@@ -949,6 +1043,23 @@ enum LucideGlyph {
                 "M21 3v5h-5",
                 "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
                 "M8 16H3v5",
+            ]
+        case .blocks:
+            [
+                "M10 22V7a1 1 0 0 0-1-1H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5a1 1 0 0 0-1-1H2",
+                "M15 2h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z",
+            ]
+        case .columns:
+            [
+                "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z",
+                "M12 3v18",
+            ]
+        case .hardDrive:
+            [
+                "M22 12H2",
+                "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z",
+                "M6 16h.01",
+                "M10 16h.01",
             ]
         }
     }

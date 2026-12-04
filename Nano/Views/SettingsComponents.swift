@@ -2,66 +2,350 @@ import SwiftUI
 
 // MARK: - Page
 
-/// One Settings page: a header with an icon tile, title, and a single line of
-/// explanation, then its sections.
+/// One Settings page: a glass stage header, then its sections.
 struct SettingsPage<Content: View>: View {
     var title: String
-    var symbol: String?
     var subtitle: String?
     /// A link on its own line under the subtitle.
     var link: (title: String, url: URL)?
     var trailing: AnyView?
+    /// Colours glowing inside the header card. A Bit passes its own.
+    var glow: [Color]
+    /// The page's state as the stage's art: a Bit's live view, or a summary.
+    var art: AnyView?
+    /// Short facts under the art.
+    var facts: [SettingsStageFact]
+    /// A plain title with no stage, for pages whose content is already visual.
+    var plainHeader: Bool
     @ViewBuilder let content: Content
 
     init(
         title: String = "",
-        symbol: String? = nil,
         subtitle: String? = nil,
         link: (title: String, url: URL)? = nil,
         trailing: AnyView? = nil,
+        glow: [Color] = SettingsStageGlow.neutral,
+        art: AnyView? = nil,
+        facts: [SettingsStageFact] = [],
+        plainHeader: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
-        self.symbol = symbol
         self.subtitle = subtitle
         self.link = link
         self.trailing = trailing
+        self.glow = glow
+        self.art = art
+        self.facts = facts
+        self.plainHeader = plainHeader
         self.content = content()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            if !title.isEmpty {
-                HStack(alignment: .center, spacing: 12) {
-                    if let symbol {
-                        SettingsIconTile(symbol: symbol, size: 34)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title)
-                            .font(.system(size: 20, weight: .semibold))
-                            .accessibilityIdentifier("settings.page.title")
-                            .testProbe("settings.page.title.\(title)")
-                        if let subtitle, !subtitle.isEmpty {
-                            Text(subtitle)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 20) {
+            if !title.isEmpty || art != nil {
+                if plainHeader {
+                    heading(titleSize: 22)
+                } else {
+                    SettingsStage(glow: glow) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            // A page whose art carries its own title skips the heading.
+                            if !title.isEmpty { heading(titleSize: 20) }
+                            if let art { art }
+                            if !facts.isEmpty { SettingsStageFacts(facts: facts) }
                         }
-                        if let link {
-                            Link(link.title, destination: link.url)
-                                .font(.system(size: 12))
-                        }
-                    }
-                    Spacer(minLength: 12)
-                    if let trailing {
-                        trailing
                     }
                 }
-                .padding(.bottom, 2)
             }
             content
             Spacer(minLength: 0)
         }
+    }
+
+    private func heading(titleSize: CGFloat) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: titleSize, weight: .semibold))
+                    .accessibilityIdentifier("settings.page.title")
+                    .testProbe("settings.page.title.\(title)")
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let link {
+                    Link(link.title, destination: link.url)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .underline()
+                        .padding(.top, 3)
+                }
+            }
+            Spacer(minLength: 12)
+            if let trailing {
+                trailing
+            }
+        }
+    }
+}
+
+struct SettingsStageFact: Hashable {
+    /// Read first, in the primary colour, as in "4" of "4 tracked".
+    var value: String?
+    var label: String
+    var isWarning = false
+}
+
+/// Each page's colours, glowing inside its header card. They stay inside
+/// the card's border: no colour spills onto the page.
+enum SettingsStageGlow {
+    static let neutral: [Color] = [
+        Color(red: 0.24, green: 0.33, blue: 0.56),
+        Color(red: 0.31, green: 0.49, blue: 1.0),
+        Color(red: 0.63, green: 0.40, blue: 1.0),
+    ]
+    static let notifications: [Color] = [
+        Color(red: 0.24, green: 0.33, blue: 0.56),
+        Color(red: 1, green: 0.42, blue: 0.36),
+        Color(red: 0.63, green: 0.40, blue: 1.0),
+    ]
+    static func bit(_ module: NanoModuleID) -> [Color] {
+        switch module {
+        case .agents: [Color(red: 1, green: 0.45, blue: 0.3), Color(red: 0.55, green: 0.35, blue: 0.95), Color(red: 1, green: 0.6, blue: 0.2)]
+        case .voiceDictation: [Color(red: 0.2, green: 0.45, blue: 1), Color(red: 0.15, green: 0.75, blue: 0.7), Color(red: 0.3, green: 0.8, blue: 0.45)]
+        case .cue: [Color(red: 1, green: 0.7, blue: 0.2), Color(red: 0.7, green: 0.42, blue: 0.2), Color(red: 0.95, green: 0.45, blue: 0.4)]
+        case .mixer: [Color(red: 0.2, green: 0.75, blue: 0.5), Color(red: 0.25, green: 0.45, blue: 0.95), Color(red: 0.2, green: 0.7, blue: 0.75)]
+        case .snap: [Color(red: 0.4, green: 0.45, blue: 1), Color(red: 0.6, green: 0.35, blue: 0.95), Color(red: 0.3, green: 0.6, blue: 1)]
+        case .storage: [Color(red: 0.3, green: 0.55, blue: 1), Color(red: 0.2, green: 0.75, blue: 0.7), Color(red: 0.6, green: 0.4, blue: 1)]
+        default: neutral
+        }
+    }
+    static let privacy: [Color] = [
+        Color(red: 0.18, green: 0.75, blue: 0.44),
+        Color(red: 0.31, green: 0.49, blue: 1.0),
+        Color(red: 0.63, green: 0.40, blue: 1.0),
+    ]
+    static let support: [Color] = [
+        Color(red: 1, green: 0.37, blue: 0.36),
+        Color(red: 1, green: 0.69, blue: 0.18),
+        Color(red: 1, green: 0.42, blue: 0.6),
+    ]
+    static let permissions: [Color] = [
+        Color(red: 0.04, green: 0.52, blue: 1),
+        Color(red: 0.18, green: 0.83, blue: 0.79),
+        Color(red: 1, green: 0.69, blue: 0.18),
+    ]
+}
+
+/// Soft blurred ellipses of a page's colours. Always drawn inside a clipped
+/// card, never behind one.
+struct SettingsGlow: View {
+    let colors: [Color]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let count = max(colors.count, 1)
+            ZStack {
+                ForEach(Array(colors.enumerated()), id: \.offset) { index, color in
+                    Ellipse()
+                        .fill(color)
+                        .frame(width: size.width * 0.5, height: size.height * 1.2)
+                        .position(
+                            x: size.width * (CGFloat(index) + 0.5) / CGFloat(count),
+                            y: size.height * (index.isMultiple(of: 2) ? 0.35 : 0.65)
+                        )
+                }
+            }
+            .blur(radius: 30)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct SettingsStageFacts: View {
+    let facts: [SettingsStageFact]
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(facts, id: \.self) { fact in
+                (fact.value.map { Text($0 + " ").foregroundStyle(.primary).fontWeight(.medium) } ?? Text(""))
+                    + Text(fact.label).foregroundStyle(fact.isWarning ? AnyShapeStyle(SettingsChrome.warning) : AnyShapeStyle(.secondary))
+            }
+        }
+        .font(.system(size: 11.5))
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+/// A frosted panel at the top of a page, its colours glowing inside it.
+struct SettingsStage<Content: View>: View {
+    var glow: [Color]
+    @ViewBuilder let content: Content
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let dark = colorScheme == .dark
+        content
+            .padding(.horizontal, 18)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                ZStack {
+                    shape.fill(reduceTransparency ? AnyShapeStyle(Color(nsColor: .windowBackgroundColor)) : AnyShapeStyle(.ultraThinMaterial))
+                    if !reduceTransparency {
+                        SettingsGlow(colors: glow).opacity(dark ? 0.45 : 0.4)
+                    }
+                    shape.fill(dark ? Color(white: 0.16).opacity(0.45) : Color.white.opacity(0.45))
+                    shape.strokeBorder(Color.primary.opacity(dark ? 0.14 : 0.08), lineWidth: 0.8)
+                }
+                .clipShape(shape)
+                .shadow(color: .black.opacity(dark ? 0.25 : 0.08), radius: 10, y: 4)
+            }
+    }
+}
+
+/// A chip in a status stage: a feature to switch, or a permission's state.
+/// An amber chip with a dot needs something before it works.
+struct SettingsStageChip: View {
+    var title: String?
+    var symbol: String
+    var isOn = true
+    var needsAttention = false
+    var help: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        if let action {
+            Button(action: action) { ChipFace(chip: self, interactive: true) }
+                .buttonStyle(.plain)
+                .help(help ?? title ?? "")
+        } else {
+            ChipFace(chip: self, interactive: false).help(help ?? title ?? "")
+        }
+    }
+}
+
+private struct ChipFace: View {
+    let chip: SettingsStageChip
+    let interactive: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovering = false
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let ink: Color = chip.needsAttention ? SettingsChrome.warning : .primary
+        let fill: Color = chip.needsAttention
+            ? SettingsChrome.warningFill.opacity(0.2)
+            : Color.primary.opacity((chip.isOn ? 0.08 : 0.03) + (hovering && isEnabled ? 0.05 : 0))
+        HStack(spacing: 6) {
+            Image(systemName: chip.symbol)
+                .font(.system(size: 12.5, weight: .medium))
+                .frame(width: 15)
+            if let title = chip.title {
+                Text(title).font(.system(size: 11.5, weight: .medium))
+            }
+        }
+        // Off stays readable: an off feature is a choice, not a disabled control.
+        .foregroundStyle(ink.opacity(chip.isOn ? 0.88 : 0.55))
+        .padding(.leading, chip.title == nil ? 0 : 9)
+        .padding(.trailing, chip.title == nil ? 0 : (chip.needsAttention ? 14 : 9))
+        .frame(minWidth: 30, minHeight: 30)
+        .background(fill, in: shape)
+        .overlay {
+            shape.strokeBorder(
+                chip.needsAttention ? SettingsChrome.warningFill.opacity(0.55) : Color.primary.opacity(dark ? 0.12 : 0.1),
+                lineWidth: 0.5
+            )
+        }
+        // The dot says "needs something" without leaning on colour alone.
+        .overlay(alignment: .topTrailing) {
+            if chip.needsAttention {
+                Circle().fill(SettingsChrome.warningFill).frame(width: 6, height: 6).padding(3)
+            }
+        }
+        .opacity(isEnabled ? 1 : 0.45)
+        .contentShape(shape)
+        .onHover { hovering = interactive && $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
+    }
+}
+
+/// The inner pane of a stage that holds a Bit's live view.
+struct SettingsStageWell<Content: View>: View {
+    @ViewBuilder let content: Content
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        content
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.05), in: shape)
+            .overlay { shape.strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5) }
+    }
+}
+
+/// A Bit's on and off switch, for the right side of its page header.
+struct SettingsModuleSwitch: View {
+    let module: NanoModuleID
+    @ObservedObject var settings: NanoSettings
+
+    var body: some View {
+        Toggle(module.title, isOn: Binding(
+            get: { settings.isEnabled(module) },
+            set: { on in withAnimation(.easeOut(duration: 0.16)) { settings.setEnabled(on, for: module) } }
+        ))
+        .labelsHidden()
+        .toggleStyle(HeroSwitchToggleStyle(showsLabel: false))
+        .help(settings.isEnabled(module) ? "Turn \(module.title) off" : "Turn \(module.title) on")
+    }
+}
+
+/// An agent's brand logo, 18 pt on a 26 pt tile. Marks drawn only in white
+/// sit on a dark tile in light mode, or they disappear.
+struct AgentLogoTile: View {
+    let provider: AgentProviderID
+    var size: CGFloat = 26
+    @Environment(\.colorScheme) private var colorScheme
+
+    private static let whiteOnly: Set<String> = ["cline", "clinepass", "goose", "grok", "kilo", "kimi", "opencode", "opencodego", "pi"]
+
+    var body: some View {
+        let dark = colorScheme == .light && Self.whiteOnly.contains(provider.rawValue)
+        AgentBrandMark(provider: provider, size: size * 0.69)
+            .frame(width: size, height: size)
+            .background(
+                dark ? AnyShapeStyle(Color.black.opacity(0.82)) : AnyShapeStyle(Color.primary.opacity(0.08)),
+                in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
+            )
+            .accessibilityHidden(true)
+    }
+}
+
+/// A tag in a live view, such as "Waiting for you".
+struct SettingsStageTag: View {
+    let text: String
+    var tint: Color = .secondary
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(tint)
+            .padding(.horizontal, 7)
+            .frame(height: 18)
+            .background(tint.opacity(0.16), in: Capsule())
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
@@ -99,7 +383,7 @@ struct SettingsSection<Content: View>: View {
                     if let trailing {
                         Text(trailing)
                             .font(.system(size: 11.5))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.horizontal, 2)
@@ -124,29 +408,48 @@ private struct SettingsRowStack: _VariadicView_MultiViewRoot {
     func body(children: _VariadicView.Children) -> some View {
         let lastID = children.last?.id
         VStack(spacing: 0) {
-            ForEach(children) { child in
+            ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
                 child
                 if child.id != lastID {
-                    // Divider snaps to whole pixels; a 0.5pt rectangle vanishes
-                    // on every other row at 1x.
+                    // The hairline starts where the next row's text starts, so it
+                    // clears that row's icon tile. Divider snaps to whole pixels;
+                    // a 0.5pt rectangle vanished on every other row at 1x.
                     Divider()
                         .opacity(0.55)
-                        .padding(.leading, 12)
+                        .padding(.leading, children[index + 1][SettingsRowTextInset.self])
                 }
             }
         }
     }
 }
 
+/// Where a row's text starts, read by the hairline above it.
+struct SettingsRowTextInset: _ViewTraitKey {
+    static let defaultValue: CGFloat = SettingsRowMetrics.horizontalPadding
+}
+
+enum SettingsRowMetrics {
+    static let horizontalPadding: CGFloat = 14
+    static let iconSize: CGFloat = 26
+    static let iconSpacing: CGFloat = 11
+    static let minHeight: CGFloat = 50
+    /// Help text stops here so it never runs under the trailing control.
+    static let subtitleMaxWidth: CGFloat = 470
+    static var textInsetWithIcon: CGFloat { horizontalPadding + iconSize + iconSpacing }
+    static let leadingWidth: CGFloat = 12
+}
+
 struct SettingsGroupBackground: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let dark = colorScheme == .dark
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.045 : 0.035)))
-            .overlay { shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.07 : 0.08), lineWidth: 0.5) }
+            // White boxes on light glass; a faint lift on dark glass.
+            .background(shape.fill(dark ? Color.white.opacity(0.055) : Color.white.opacity(0.5)))
+            .overlay { shape.strokeBorder(dark ? Color.white.opacity(0.1) : Color.black.opacity(0.08), lineWidth: 0.5) }
     }
 }
 
@@ -162,6 +465,8 @@ struct SettingsRow<Trailing: View>: View {
     let title: String
     var subtitle: String?
     var subtitleIsWarning = false
+    /// Drawn before the icon in a fixed slot, such as a drag handle.
+    var leading: AnyView?
     @ViewBuilder let trailing: Trailing
 
     init(
@@ -169,19 +474,24 @@ struct SettingsRow<Trailing: View>: View {
         symbol: String? = nil,
         subtitle: String? = nil,
         subtitleIsWarning: Bool = false,
+        leading: AnyView? = nil,
         @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
         self.title = title
         self.symbol = symbol
         self.subtitle = subtitle
         self.subtitleIsWarning = subtitleIsWarning
+        self.leading = leading
         self.trailing = trailing()
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 11) {
+        HStack(alignment: .center, spacing: SettingsRowMetrics.iconSpacing) {
+            if let leading {
+                leading.frame(width: SettingsRowMetrics.leadingWidth)
+            }
             if let symbol {
-                SettingsIconTile(symbol: symbol)
+                SettingsIconTile(symbol: symbol, size: SettingsRowMetrics.iconSize)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -189,17 +499,23 @@ struct SettingsRow<Trailing: View>: View {
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(subtitleIsWarning ? AnyShapeStyle(Color.orange) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(subtitleIsWarning ? AnyShapeStyle(SettingsChrome.warning) : AnyShapeStyle(.secondary))
                         .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: SettingsRowMetrics.subtitleMaxWidth, alignment: .leading)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(minHeight: 42)
+        .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
+        .padding(.vertical, 9)
+        .frame(minHeight: SettingsRowMetrics.minHeight)
         .contentShape(Rectangle())
+        ._trait(
+            SettingsRowTextInset.self,
+            (symbol == nil ? SettingsRowMetrics.horizontalPadding : SettingsRowMetrics.textInsetWithIcon)
+                + (leading == nil ? 0 : SettingsRowMetrics.leadingWidth + SettingsRowMetrics.iconSpacing)
+        )
     }
 }
 
@@ -250,7 +566,7 @@ struct SettingsIconTile: View {
         Image(systemName: symbol)
             .font(.system(size: size * 0.52, weight: .medium))
             .frame(width: size, height: size)
-            .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -447,7 +763,7 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .init("Open at login", "Start Nano when you log in", .general, anchor: "open.login"),
             .init("Check for updates", "Update checks and the latest version", .privacy, anchor: "updates.check"),
             .init("Report a bug", "Send feedback or request a feature on GitHub", .privacy, anchor: "feedback.bug"),
-            .init("Replay setup", "Walk through features and add-ons again", .general, anchor: "setup.replay"),
+            .init("Replay setup", "Walk through features and Bits again", .general, anchor: "setup.replay"),
             .init("Shape", "Notch or Floating", .island, anchor: "island.shape"),
             .init("Surface", "Solid Black, Liquid Glass, or Hybrid", .island, anchor: "island.surface"),
             .init("Surface color", "The island's base color", .island, anchor: "island.surfaceColor"),
@@ -463,7 +779,19 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .init("Reset size and position", "Back to the default width and gap", .island, anchor: "island.resetSize"),
             .init("Dashboard layout", "Drag features into slots, widgets, sizes", .dashboard, anchor: "dashboard.editor"),
             .init("Restore default dashboard", "Put the original layout back", .dashboard),
+            .init("Buttons under the island", "Choose and order the buttons under the open island", .dashboard, anchor: "dashboard.buttons"),
             .init("Replace the macOS HUD", "Media keys, volume and brightness keys go to Nano", .notifications, anchor: "notif.mediaKeys"),
+            .init("Notification access", "Full Disk Access lets Nano read macOS notifications", .notifications, anchor: "notif.system.access"),
+            .init("Show message text", "The body of each macOS notification", .notifications, anchor: "notif.system.body"),
+            .init("Show app buttons", "Complete, Archive, Snooze on the card", .notifications, anchor: "notif.system.actions"),
+            .init("Hide previews while the camera is on", "Only the app name during calls", .notifications, anchor: "notif.system.camera"),
+            .init("Catch up after sleep or lock", "One card for what arrived while you were away", .notifications, anchor: "notif.system.catchUp"),
+            .init("Handle notifications with Nano", "Close the matching macOS banner", .notifications, anchor: "notif.system.banners"),
+            .init("Who's calling", "FaceTime and iPhone calls on the island", .notifications, anchor: "notif.system.calls"),
+            .init("Reply from the island", "Answer iMessages inside the card", .notifications, anchor: "notif.system.reply"),
+            .init("Sender photos", "Contact photos on iMessage cards", .notifications, anchor: "notif.system.photos"),
+            .init("Mark read after replying", "Clears the Messages unread badge", .notifications, anchor: "notif.system.markRead"),
+            .init("Mute an app", "Keep an app's notifications off the island", .notifications, anchor: "notif.system.mute"),
             .init("Show quota as", "Used or remaining", .agents, anchor: "agents.quota"),
             .init("Live hooks", "Connect agents for approvals and questions", .agents, anchor: "agents.hooks"),
             .init("Codex approvals", "Answer them in Nano or leave them to Codex", .agents, anchor: "agents.codexApprovals"),
@@ -483,15 +811,13 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .init("Audio access", "Lets the Mixer change each app's volume", .mixer),
             .init("Version", "About Nano", .privacy, anchor: "privacy.about"),
             .init("Donate", "Tip on Ko-fi, optional", .support, anchor: "support.tip"),
-            .init("Other projects", "More public repos on GitHub", .support, anchor: "support.projects"),
+            .init("More apps", "Quill for Windows and Screenie", .support, anchor: "support.projects"),
         ]
         for module in [NanoModuleID.music, .calendar, .weather, .timer, .camera, .tray] {
             items.append(.init(module.title, module.featureDescription, .general, anchor: "feature.\(module.rawValue)"))
         }
         // Rows that are not on screen with the current settings have nothing
-        // to scroll to. Surface rows follow the chosen surface, and the media
-        // keys card needs Volume or Brightness on.
-        let mediaKeysShown = settings.isNotificationEnabled(.volume) || settings.isNotificationEnabled(.brightness)
+        // to scroll to. Surface rows follow the chosen surface.
         items.removeAll { item in
             switch item.anchor ?? "" {
             case "island.tint":
@@ -504,15 +830,16 @@ struct SettingsSearchItem: Identifiable, Hashable {
                 return settings.appearance != .hybrid
             case "island.topOffset":
                 return settings.placement != .floating
-            case "notif.mediaKeys":
-                return !mediaKeysShown
+            case let anchor where anchor.hasPrefix("notif.system."):
+                return !settings.isNotificationSourceAvailable(.system)
             default:
                 return false
             }
         }
-        for module in [NanoModuleID.agents, .voiceDictation, .cue, .mixer] {
-            items.append(.init(module.title, "Add-on: " + module.featureDescription, .general, anchor: "addon.\(module.rawValue)"))
+        for bit in NanoBit.all {
+            items.append(.init(bit.module.title, "Bit: " + bit.module.featureDescription, .bits, anchor: "bit.\(bit.module.rawValue)"))
         }
+        items.append(.init("Request a Bit", "Suggest an open-source project for Nano", .bits, anchor: "bits.request"))
         for source in IslandNotificationSource.allCases where settings.isNotificationSourceAvailable(source) {
             // The macOS source is already called Notifications, and "Agents
             // notifications" is not how anyone says it.

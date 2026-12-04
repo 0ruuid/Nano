@@ -10,7 +10,7 @@ struct IslandModuleView: View {
     var body: some View {
         VStack(spacing: 11) {
             // The tray is a bare shelf that fits what it holds, like the notch it grows from.
-            if module != .tray {
+            if module != .tray, module != .snap {
                 moduleHeader
                     .zIndex(20)
             }
@@ -60,6 +60,10 @@ struct IslandModuleView: View {
                     VoiceDictationModuleView(controller: viewModel.voiceDictation)
                 case .notificationLabs:
                     NotificationHistoryView(center: viewModel.notificationCenter)
+                case .snap:
+                    SnapModuleView(snap: viewModel.windowSnap)
+                case .storage:
+                    StorageModuleView(store: viewModel.storageStore, viewModel: viewModel)
                 case .bluetooth, .brightness:
                     AdjustmentUnavailableView(module: module)
                 }
@@ -157,6 +161,9 @@ struct IslandModuleView: View {
         case .cue: viewModel.cueStore.draft == nil ? "\(viewModel.cueStore.totalOpenCount) open · Local" : "Saved on this Mac"
         case .timer: viewModel.timerStore.state == .idle ? "Set up a session" : viewModel.timerStore.mode.title
         case .mixer: mixerContext
+        case .storage: viewModel.storageStore.disk.map {
+            "\(StorageModuleView.bytes($0.free)) free of \(StorageModuleView.bytes($0.total))"
+        } ?? "Startup disk"
         default: "Quick Access"
         }
     }

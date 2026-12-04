@@ -1465,6 +1465,14 @@ extension ButtonStyle where Self == NanoButtonStyle {
     static func nano(_ role: NanoButtonStyle.Role) -> NanoButtonStyle { NanoButtonStyle(role: role) }
 }
 
+extension View {
+    /// A Nano pill on the island, which is always dark whatever the system
+    /// appearance.
+    func islandButton(_ role: NanoButtonStyle.Role) -> some View {
+        buttonStyle(.nano(role)).environment(\.colorScheme, .dark)
+    }
+}
+
 /// Press feedback for a tappable surface that is not a Button, such as a
 /// dashboard widget with controls of its own inside.
 private struct NanoPressable: ViewModifier {

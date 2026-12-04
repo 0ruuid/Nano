@@ -739,7 +739,7 @@ final class VoiceDictationSettingsSnapshots: XCTestCase {
             window.orderOut(nil)
         }
 
-        // Settings → Support Nano.
+        // Settings → Support & projects.
         let support = NSHostingView(rootView: SupportSettingsPane()
             .padding(20)
             .frame(width: 760, alignment: .top)

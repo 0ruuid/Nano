@@ -1,0 +1,611 @@
+import AppKit
+import Foundation
+
+/// A folder set that can go because its owner rebuilds or downloads it again.
+/// The list is BeautifulDisk's (MIT, src/clutter.rs), minus the entries that
+/// may hold the user's own work: Nano only suggests what is safe to clear.
+struct StorageRule: Sendable {
+    let name: String
+    let detail: String
+    /// Relative to the home folder.
+    let paths: [String]
+
+    init(_ name: String, _ detail: String, _ paths: [String]) {
+        self.name = name
+        self.detail = detail
+        self.paths = paths
+    }
+
+    static let all: [StorageRule] = [
+        StorageRule("Xcode build data", "Rebuilt on the next build.", ["Library/Developer/Xcode/DerivedData", "Library/Developer/Xcode/Products", "Library/Developer/Xcode/UserData/IB Support"]),
+        StorageRule("Xcode caches", "Downloaded again when needed.", ["Library/Caches/com.apple.dt.Xcode"]),
+        StorageRule("Simulator caches", "Rebuilt on the next build.", ["Library/Developer/CoreSimulator/Caches"]),
+        StorageRule("Gradle", "Downloaded again when needed.", [".gradle/caches", ".gradle/wrapper/dists"]),
+        StorageRule("pnpm store", "Downloaded again when needed.", ["Library/pnpm/store", "Library/Caches/pnpm", ".cache/pnpm"]),
+        StorageRule("bun cache", "Downloaded again when needed.", [".bun/install/cache", "Library/Caches/bun"]),
+        StorageRule("npm cache", "Downloaded again when needed.", [".npm/_cacache", ".npm/_npx", ".npm/_logs", ".npm/_prebuilds"]),
+        StorageRule("Yarn cache", "Downloaded again when needed.", ["Library/Caches/Yarn", ".cache/yarn"]),
+        StorageRule("Go modules", "Downloaded again when needed.", ["go/pkg/mod", "Library/Caches/go-build", ".cache/go-build", "Library/Caches/golangci-lint", ".cache/golangci-lint"]),
+        StorageRule("Cargo downloads", "Downloaded again when needed.", [".cargo/registry/cache", ".cargo/registry/src", ".cargo/git/checkouts", ".rustup/downloads", ".rustup/tmp"]),
+        StorageRule("uv cache", "Downloaded again when needed.", [".cache/uv"]),
+        StorageRule("pip cache", "Downloaded again when needed.", ["Library/Caches/pip", ".cache/pip"]),
+        StorageRule("Homebrew downloads", "Downloaded again when needed.", ["Library/Caches/Homebrew", ".cache/Homebrew"]),
+        StorageRule("CocoaPods", "Downloaded again when needed.", ["Library/Caches/CocoaPods"]),
+        StorageRule("Chrome cache", "Downloaded again when needed.", ["Library/Caches/Google/Chrome", ".cache/google-chrome", ".cache/chromium"]),
+        StorageRule("Arc cache", "Downloaded again when needed.", ["Library/Caches/company.thebrowser.Browser"]),
+        StorageRule("Brave cache", "Downloaded again when needed.", ["Library/Caches/BraveSoftware", ".cache/BraveSoftware"]),
+        StorageRule("Firefox cache", "Downloaded again when needed.", ["Library/Caches/Firefox", ".cache/mozilla"]),
+        StorageRule("Safari cache", "Downloaded again when needed.", ["Library/Caches/com.apple.Safari"]),
+        StorageRule("Composer cache", "Downloaded again when needed.", ["Library/Caches/composer", ".cache/composer", ".composer/cache"]),
+        StorageRule("Bazel cache", "Rebuilt on the next build.", [".cache/bazel"]),
+        StorageRule("Compiler caches", "ccache and sccache. Rebuilt on the next build.", [".ccache", ".cache/ccache", "Library/Caches/ccache", ".cache/sccache", "Library/Caches/Mozilla.sccache"]),
+        StorageRule("node-gyp headers", "Downloaded again when needed.", [".cache/node-gyp", "Library/Caches/node-gyp", ".node-gyp"]),
+        StorageRule("Electron downloads", "Downloaded again when needed.", [".cache/electron", "Library/Caches/electron", ".cache/electron-builder", "Library/Caches/electron-builder"]),
+        StorageRule("pre-commit hooks", "Downloaded again when needed.", [".cache/pre-commit"]),
+        StorageRule("JetBrains caches", "Indexes and caches. Rebuilt when you open a project.", [".cache/JetBrains", "Library/Caches/JetBrains"]),
+        StorageRule("VS Code caches", "Downloaded again when needed.", ["Library/Application Support/Code/CachedData", "Library/Application Support/Code/CachedExtensionVSIXs"]),
+        StorageRule("Zed downloads", "Language servers and Node.js Zed installed. Downloaded again when needed.", ["Library/Application Support/Zed/languages", "Library/Application Support/Zed/node", "Library/Application Support/Zed/copilot"]),
+        StorageRule("Poetry cache", "Downloaded again when needed.", ["Library/Caches/pypoetry/cache", "Library/Caches/pypoetry/artifacts", ".cache/pypoetry/cache", ".cache/pypoetry/artifacts"]),
+        StorageRule("TypeScript types", "Types your editor downloaded. Downloaded again when needed.", ["Library/Caches/typescript", ".cache/typescript"]),
+        StorageRule("Zig cache", "Rebuilt on the next build.", ["Library/Caches/zig", ".cache/zig"]),
+        StorageRule("Turborepo cache", "Rebuilt on the next build.", ["Library/Caches/turbo", ".cache/turbo"]),
+        StorageRule("Ruby gem cache", "Downloaded again when needed.", [".bundle/cache", ".gem/cache", ".gem/specs"]),
+        StorageRule("Scala and Coursier", "Downloaded again when needed.", ["Library/Caches/Coursier", ".cache/coursier"]),
+        StorageRule("Terraform plugins", "Downloaded again when needed.", [".terraform.d/plugin-cache"]),
+        StorageRule("Swift packages", "Swift Package Manager and Carthage. Downloaded again when needed.", ["Library/Caches/org.swift.swiftpm", "Library/Caches/org.carthage.CarthageKit"]),
+        StorageRule("Xcode previews", "Rebuilt on the next build.", ["Library/Developer/Xcode/UserData/Previews"]),
+        StorageRule("Android build cache", "Rebuilt on the next build.", [".android/cache", ".android/build-cache"]),
+        StorageRule("Kotlin Native", "Downloaded again when needed.", [".konan/cache", ".konan/dependencies"]),
+        StorageRule("vcpkg cache", "Rebuilt on the next build.", [".cache/vcpkg/archives", "Library/Caches/vcpkg"]),
+        StorageRule("Lint and bundler caches", "ESLint, Prettier, mypy, Ruff, Vite, webpack, Prisma and Terraform. Rebuilt when needed.", [".cache/eslint", ".cache/prettier", ".cache/mypy", ".cache/ruff", ".cache/vite", ".cache/webpack", ".cache/prisma", ".cache/terraform"]),
+        StorageRule("Corepack downloads", "Downloaded again when needed.", [".cache/node/corepack", "Library/Caches/node/corepack"]),
+        StorageRule("Version manager downloads", "pyenv, rbenv, opam and Hex downloads. Downloaded again when needed.", [".pyenv/cache", ".rbenv/cache", ".opam/download-cache", ".hex/cache"]),
+        StorageRule("CLI caches", "AWS, Kubernetes, Docker Buildx and Oh My Zsh. Rebuilt when needed.", [".aws/cli/cache", ".kube/cache", ".docker/buildx/cache", ".oh-my-zsh/cache"]),
+        StorageRule("Expo caches", "Downloaded again when needed.", [".expo/expo-go", ".expo/android-apk-cache", ".expo/ios-simulator-app-cache", ".expo/native-modules-cache", ".expo/schema-cache", ".expo/template-cache", ".expo/versions-cache"]),
+        StorageRule("Trash", "Things you already deleted.", [".Trash"]),
+    ]
+}
+
+struct StorageSuggestion: Identifiable, Equatable, Sendable {
+    let name: String
+    let detail: String
+    let bytes: Int64
+    /// The folders that exist, biggest first, for Reveal. Empty for what
+    /// only a tool's own command clears, like Docker's build cache.
+    let urls: [URL]
+
+    var id: String { name }
+}
+
+struct StorageDisk: Equatable, Sendable {
+    let name: String
+    let free: Int64
+    let total: Int64
+
+    var used: Int64 { max(total - free, 0) }
+}
+
+/// Where the used space goes, after BeautifulDisk's roots (src/disk.rs).
+/// System data is whatever the disk uses beyond the others.
+enum StorageCategory: String, CaseIterable, Sendable {
+    case apps, developer, media, documents, caches, system
+
+    var title: String {
+        switch self {
+        case .apps: "Apps"
+        case .developer: "Developer"
+        case .media: "Media"
+        case .documents: "Documents"
+        case .caches: "Caches"
+        case .system: "System"
+        }
+    }
+
+    func roots(home: URL) -> [URL] {
+        let paths: [String] = switch self {
+        case .apps: ["Applications"]
+        case .developer: ["Library/Developer", "Developer", "Projects"]
+        case .media: ["Pictures", "Movies", "Music"]
+        case .documents: ["Documents", "Desktop", "Downloads"]
+        case .caches: ["Library/Caches"]
+        case .system: []
+        }
+        let inHome = paths.map { home.appendingPathComponent($0, isDirectory: true) }
+        return self == .apps ? [URL(fileURLWithPath: "/Applications", isDirectory: true)] + inHome : inHome
+    }
+}
+
+/// Measures the startup disk and what could go from it. It never deletes:
+/// Reveal shows a folder in Finder, and the cleanup is the agent's.
+@MainActor
+final class StorageStore: ObservableObject {
+    @Published private(set) var disk: StorageDisk?
+    @Published private(set) var categories: [StorageCategory: Int64] = [:]
+    @Published private(set) var suggestions: [StorageSuggestion] = []
+    @Published private(set) var isScanning = false
+    @Published private(set) var scannedAt: Date?
+
+    /// Smaller folders aren't worth a row.
+    nonisolated static let minimumBytes: Int64 = 50_000_000
+
+    var suggestedBytes: Int64 { suggestions.reduce(0) { $0 + $1.bytes } }
+
+    /// Opening the module rescans when the last scan is over ten minutes old.
+    func refreshIfStale() {
+        disk = Self.startupDisk()
+        if let scannedAt, Date().timeIntervalSince(scannedAt) < 600 { return }
+        rescan()
+    }
+
+    /// The whole disk by category, and the suggestions, at once. Categories
+    /// fill in as each finishes; System data is what's left at the end.
+    func rescan() {
+        guard !isScanning else { return }
+        isScanning = true
+        let disk = Self.startupDisk()
+        self.disk = disk
+        categories = [:]
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let job = StorageScanJob()
+        self.job = job
+        let group = DispatchGroup()
+        let queue = DispatchQueue.global(qos: .utility)
+        for category in StorageCategory.allCases where category != .system {
+            queue.async(group: group) {
+                let bytes = category.roots(home: home).reduce(Int64(0)) { $0 + Self.diskUsage(of: $1, job: job) }
+                Task { @MainActor [weak self] in
+                    guard self?.job === job else { return }
+                    self?.categories[category] = bytes
+                }
+            }
+        }
+        queue.async(group: group) {
+            let found = (Self.measure(StorageRule.all, home: home) + Self.projectAndToolSuggestions(home: home, job: job))
+                .sorted { $0.bytes > $1.bytes }
+            Task { @MainActor [weak self] in
+                guard self?.job === job else { return }
+                self?.suggestions = found
+            }
+        }
+        group.notify(queue: .main) { [weak self] in
+            MainActor.assumeIsolated { self?.finishScan(job, used: disk?.used ?? 0) }
+        }
+    }
+
+    /// Closing the module stops a scan halfway; the next open starts again.
+    func stop() {
+        guard let job else { return }
+        job.cancel()
+        self.job = nil
+        isScanning = false
+        scannedAt = nil
+    }
+
+    private var job: StorageScanJob?
+
+    private func finishScan(_ finished: StorageScanJob, used: Int64) {
+        guard job === finished else { return }
+        job = nil
+        let counted = categories.values.reduce(0, +)
+        categories[.system] = max(used - counted, 0)
+        scannedAt = Date()
+        isScanning = false
+    }
+
+    /// Moves the suggestion's folders to the Trash, where they can be put
+    /// back until it's emptied. Only ever on the user's click.
+    func trash(_ suggestion: StorageSuggestion) {
+        for url in suggestion.urls {
+            try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
+        }
+        suggestions.removeAll { $0.id == suggestion.id }
+        disk = Self.startupDisk()
+    }
+
+    func reveal(_ suggestion: StorageSuggestion) {
+        // Folders in different places each open a Finder window; three is
+        // enough to find the rest.
+        NSWorkspace.shared.activateFileViewerSelecting(Array(suggestion.urls.prefix(3)))
+    }
+
+    nonisolated static func measure(_ rules: [StorageRule], home: URL, minimumBytes: Int64 = minimumBytes) -> [StorageSuggestion] {
+        rules.compactMap { rule -> StorageSuggestion? in
+            let urls = rule.paths
+                .map { home.appendingPathComponent($0, isDirectory: true) }
+                .filter { FileManager.default.fileExists(atPath: $0.path) }
+            let bytes = urls.reduce(Int64(0)) { $0 + allocatedSize(of: $1) }
+            guard bytes >= minimumBytes else { return nil }
+            return StorageSuggestion(name: rule.name, detail: rule.detail, bytes: bytes, urls: urls)
+        }
+        .sorted { $0.bytes > $1.bytes }
+    }
+
+    /// node_modules in old projects, simulators nobody opens, and Docker's
+    /// build cache: BeautifulDisk's other finds that are safe to suggest.
+    nonisolated static func projectAndToolSuggestions(home: URL, now: Date = Date(), job: StorageScanJob? = nil) -> [StorageSuggestion] {
+        var found: [StorageSuggestion] = []
+        let modules = staleNodeModules(home: home, now: now, job: job)
+            .map { ($0, diskUsage(of: $0, job: job)) }
+            .sorted { $0.1 > $1.1 }
+        let moduleBytes = modules.reduce(0) { $0 + $1.1 }
+        if moduleBytes >= minimumBytes {
+            found.append(StorageSuggestion(
+                name: modules.count == 1 ? "node_modules in 1 project" : "node_modules in \(modules.count) projects",
+                detail: "Untouched for 3 months. Reinstalled with your package manager.",
+                bytes: moduleBytes,
+                urls: modules.map(\.0)
+            ))
+        }
+        let devices = unusedSimulators(home: home, now: now)
+            .map { ($0, diskUsage(of: $0, job: job)) }
+            .sorted { $0.1 > $1.1 }
+        let deviceBytes = devices.reduce(0) { $0 + $1.1 }
+        if deviceBytes >= minimumBytes {
+            found.append(StorageSuggestion(
+                name: devices.count == 1 ? "1 unused simulator" : "\(devices.count) unused simulators",
+                detail: "Not opened in a month. Running ones are left out.",
+                bytes: deviceBytes,
+                urls: devices.map(\.0)
+            ))
+        }
+        if let cache = dockerBuildCache(home: home, job: job), cache >= minimumBytes {
+            found.append(StorageSuggestion(
+                name: "Docker build cache",
+                detail: "Rebuilt on the next build. Images and volumes are left out.",
+                bytes: cache,
+                urls: []
+            ))
+        }
+        return found
+    }
+
+    /// Where people keep projects, searched for node_modules (BeautifulDisk's
+    /// PROJECTS). A project counts as untouched when neither its folder,
+    /// its package.json nor its node_modules changed in 90 days.
+    nonisolated static func staleNodeModules(home: URL, now: Date = Date(), job: StorageScanJob? = nil) -> [URL] {
+        let cutoff = now.addingTimeInterval(-90 * 86_400)
+        let keys: [URLResourceKey] = [.isDirectoryKey, .isSymbolicLinkKey]
+        func modified(_ url: URL) -> Date {
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        }
+        var found: [URL] = []
+        for folder in ["Developer", "Projects", "Documents", "Desktop", "Downloads"] {
+            let root = home.appendingPathComponent(folder, isDirectory: true)
+            guard let walker = FileManager.default.enumerator(
+                at: root, includingPropertiesForKeys: keys,
+                options: [.skipsHiddenFiles, .skipsPackageDescendants], errorHandler: { _, _ in true }
+            ) else { continue }
+            for case let url as URL in walker {
+                if job?.isCancelled == true { return found }
+                guard let values = try? url.resourceValues(forKeys: Set(keys)),
+                      values.isDirectory == true, values.isSymbolicLink != true else { continue }
+                if url.lastPathComponent == "node_modules" {
+                    walker.skipDescendants()
+                    let project = url.deletingLastPathComponent()
+                    let touched = [project, project.appendingPathComponent("package.json"), url].map(modified).max() ?? .distantPast
+                    if touched < cutoff { found.append(url) }
+                } else if walker.level >= 6 {
+                    walker.skipDescendants()
+                }
+            }
+        }
+        return found
+    }
+
+    /// Simulator devices that aren't running and weren't used in 30 days,
+    /// read from each device's own device.plist.
+    nonisolated static func unusedSimulators(home: URL, now: Date = Date()) -> [URL] {
+        let devices = home.appendingPathComponent("Library/Developer/CoreSimulator/Devices", isDirectory: true)
+        let cutoff = now.addingTimeInterval(-30 * 86_400)
+        let folders = (try? FileManager.default.contentsOfDirectory(at: devices, includingPropertiesForKeys: nil)) ?? []
+        return folders.filter { folder in
+            guard folder.lastPathComponent.count == 36,
+                  let data = try? Data(contentsOf: folder.appendingPathComponent("device.plist")),
+                  let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+            else { return false }
+            let booted = (plist["state"] as? Int) == 3
+            let lastUsed = plist["lastUsedAt"] as? Date ?? .distantPast
+            return !booted && lastUsed < cutoff
+        }
+    }
+
+    /// What `docker builder prune` would free, when Docker is installed and
+    /// running. Five seconds at most.
+    nonisolated static func dockerBuildCache(home: URL, job: StorageScanJob? = nil) -> Int64? {
+        let candidates = [
+            "/opt/homebrew/bin/docker", "/usr/local/bin/docker",
+            "/Applications/Docker.app/Contents/Resources/bin/docker",
+            home.appendingPathComponent(".docker/bin/docker").path,
+            home.appendingPathComponent(".orbstack/bin/docker").path,
+        ]
+        guard let docker = candidates.first(where: FileManager.default.isExecutableFile(atPath:)),
+              let output = run(docker, ["system", "df", "--format", "{{.Type}}\t{{.Reclaimable}}"], timeout: 5, job: job)
+        else { return nil }
+        let line = output.split(separator: "\n").first { $0.hasPrefix("Build Cache\t") }
+        return line.flatMap { $0.split(separator: "\t").last?.split(separator: " ").first }.flatMap { dockerBytes(String($0)) }
+    }
+
+    /// Docker's sizes, like "1.25GB" or "512kB", in powers of 1000.
+    nonisolated static func dockerBytes(_ size: String) -> Int64? {
+        guard let split = size.firstIndex(where: \.isLetter), let number = Double(size[..<split]) else { return nil }
+        let scale: Double = switch size[split...] {
+        case "B": 1
+        case "kB", "KB": 1e3
+        case "MB": 1e6
+        case "GB": 1e9
+        case "TB": 1e12
+        default: 0
+        }
+        return scale == 0 ? nil : Int64(number * scale)
+    }
+
+    /// What `du` says the folder takes, without crossing into other volumes.
+    /// Far faster than walking it from Swift for a whole home folder.
+    nonisolated static func diskUsage(of url: URL, job: StorageScanJob? = nil) -> Int64 {
+        guard FileManager.default.fileExists(atPath: url.path),
+              let output = run("/usr/bin/du", ["-skx", url.path], timeout: 600, job: job),
+              let kilobytes = output.split(whereSeparator: \.isWhitespace).first.flatMap({ Int64($0) })
+        else { return 0 }
+        return kilobytes * 1024
+    }
+
+    /// A command's output, or nil when it couldn't start or ran past
+    /// `timeout`. `du` exits 1 when a folder is unreadable but still prints
+    /// the rest, so the exit status isn't checked.
+    nonisolated private static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval, job: StorageScanJob?) -> String? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        guard job?.isCancelled != true else { return nil }
+        do { try process.run() } catch { return nil }
+        job?.add(process)
+        let deadline = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: deadline)
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        deadline.cancel()
+        job?.remove(process)
+        guard process.terminationReason == .exit, job?.isCancelled != true else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// What the folder takes on disk. Unreadable folders count as empty.
+    nonisolated static func allocatedSize(of url: URL) -> Int64 {
+        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
+        guard let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys, options: [], errorHandler: { _, _ in true }) else {
+            return 0
+        }
+        var total: Int64 = 0
+        for case let file as URL in files {
+            guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else { continue }
+            total += Int64(values.totalFileAllocatedSize ?? 0)
+        }
+        return total
+    }
+
+    static func startupDisk() -> StorageDisk? {
+        let root = URL(fileURLWithPath: "/")
+        guard let values = try? root.resourceValues(forKeys: [
+            .volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey,
+        ]), let total = values.volumeTotalCapacity, let free = values.volumeAvailableCapacityForImportantUsage else {
+            return nil
+        }
+        return StorageDisk(name: values.volumeName ?? "Macintosh HD", free: free, total: Int64(total))
+    }
+}
+
+/// One scan's commands, so closing Storage can stop them.
+final class StorageScanJob: @unchecked Sendable {
+    private let lock = NSLock()
+    private var running: [ObjectIdentifier: Process] = [:]
+    private var cancelled = false
+
+    var isCancelled: Bool { lock.withLock { cancelled } }
+
+    func add(_ process: Process) {
+        let stop = lock.withLock {
+            running[ObjectIdentifier(process)] = process
+            return cancelled
+        }
+        if stop { process.terminate() }
+    }
+
+    func remove(_ process: Process) {
+        lock.withLock { _ = running.removeValue(forKey: ObjectIdentifier(process)) }
+    }
+
+    func cancel() {
+        let all = lock.withLock {
+            cancelled = true
+            return Array(running.values)
+        }
+        all.filter(\.isRunning).forEach { $0.terminate() }
+    }
+}
+
+struct StorageCleanupModel: Hashable, Sendable {
+    let id: String
+    let title: String
+}
+
+/// The agents that can run the cleanup: the ones Nano hooks into, each with
+/// a skills folder Storage Rescue can go in.
+enum StorageCleanupAgent: String, CaseIterable, Identifiable, Sendable {
+    case claude, codex, gemini, cursor, kimi, pi, grok, opencode, devin
+
+    var id: String { rawValue }
+
+    var provider: AgentProviderID { AgentProviderID(rawValue: rawValue)! }
+
+    var title: String {
+        switch self {
+        case .claude: "Claude Code"
+        case .codex: "Codex"
+        case .gemini: "Gemini CLI"
+        case .cursor: "Cursor"
+        case .kimi: "Kimi Code"
+        case .pi: "Pi"
+        case .grok: "Grok"
+        case .opencode: "OpenCode"
+        case .devin: "Devin"
+        }
+    }
+
+    /// The command, or the commands to try in order: Cursor's CLI was
+    /// `cursor-agent` before it became `agent`.
+    var executables: [String] {
+        self == .cursor ? ["cursor-agent", "agent"] : [rawValue]
+    }
+
+    var executable: String { executables[0] }
+
+    var modelFlag: String {
+        switch self {
+        case .codex, .gemini, .kimi, .grok, .opencode: "-m"
+        case .claude, .cursor, .pi, .devin: "--model"
+        }
+    }
+
+    /// Cheaper first. Opus and Fable are offered, never the default.
+    var models: [StorageCleanupModel] {
+        let list: [(String, String)] = switch self {
+        case .claude: [("haiku", "Haiku"), ("sonnet", "Sonnet"), ("opus", "Opus"), ("fable", "Fable")]
+        case .codex: [("gpt-6-luna", "GPT-6 Luna"), ("gpt-6-sol", "GPT-6 Sol"), ("gpt-6-astra", "GPT-6 Astra")]
+        case .gemini: [("flash-lite", "Flash-Lite"), ("flash", "Flash"), ("pro", "Pro")]
+        case .cursor: [("composer-2.5", "Composer 2.5"), ("composer-2.5-fast", "Composer 2.5 Fast")]
+        case .kimi: [("kimi-code/k3", "K3"), ("kimi-code/kimi-for-coding", "Kimi for Coding")]
+        case .pi: [("haiku", "Claude Haiku"), ("sonnet", "Claude Sonnet"), ("gemini-3.8-flash", "Gemini Flash")]
+        case .grok: [("grok-4.7-build-fast", "Grok 4.7 Build Fast"), ("grok-4.6", "Grok 4.6"), ("grok-4.7", "Grok 4.7")]
+        case .opencode: [("anthropic/claude-haiku-5-5", "Claude Haiku"), ("anthropic/claude-sonnet-5-5", "Claude Sonnet"), ("google/gemini-3.8-flash", "Gemini Flash")]
+        case .devin: [("swe-2-flash", "SWE-2 Flash"), ("sonnet", "Sonnet"), ("opus", "Opus"), ("fable", "Fable")]
+        }
+        return list.map { StorageCleanupModel(id: $0.0, title: $0.1) }
+    }
+
+    /// What runs until the user picks: a mid or small model, since the
+    /// cleanup mostly measures folders and asks. Pi and OpenCode can run any
+    /// provider, so they keep the user's own setup.
+    var defaultModel: String? {
+        switch self {
+        case .claude, .devin: "sonnet"
+        case .codex: "gpt-6-sol"
+        case .gemini: "flash"
+        case .cursor: "composer-2.5"
+        case .kimi: "kimi-code/k3"
+        case .grok: "grok-4.7-build-fast"
+        case .pi, .opencode: nil
+        }
+    }
+
+    /// Each agent's own skills folder, under the config folder Nano's hooks
+    /// already use (CLAUDE_CONFIG_DIR, CODEX_HOME and the like included).
+    func skillsFolder(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+        let realHome = home == FileManager.default.homeDirectoryForCurrentUser
+        return AgentRoutes.root(for: provider, home: home, environment: realHome ? ProcessInfo.processInfo.environment : [:])
+            .appendingPathComponent("skills", isDirectory: true)
+    }
+
+    init?(provider: AgentProviderID) {
+        self.init(rawValue: provider.rawValue)
+    }
+
+    /// The ones on this Mac, by the same check Nano uses to offer hooks.
+    static func installed() -> [StorageCleanupAgent] {
+        let present = AgentHookBridge.installationProviders(Set(allCases.map(\.provider)))
+        return allCases.filter { present.contains($0.provider) }
+    }
+
+    static let prompt = "Use the storage-rescue skill to free up space on this Mac. Survey first, then ask me before you move or delete anything."
+
+    /// The arguments that open an interactive session with the prompt sent.
+    /// Kimi Code can't take a first prompt and stay open, so it gets none and
+    /// the script puts the prompt on the clipboard instead.
+    func arguments(model: String?) -> [String] {
+        let modelArguments = model.map { [modelFlag, $0] } ?? []
+        switch self {
+        case .gemini: return modelArguments + ["-i", Self.prompt]
+        case .opencode: return modelArguments + ["--prompt", Self.prompt]
+        case .devin: return modelArguments + ["--", Self.prompt]
+        case .kimi: return modelArguments
+        case .claude, .codex, .cursor, .pi, .grok: return modelArguments + [Self.prompt]
+        }
+    }
+
+    /// A login zsh script that starts the first of `executables` it finds.
+    func script(model: String?) -> String {
+        func quoted(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let arguments = arguments(model: model).map(quoted).joined(separator: " ")
+        var lines = ["#!/bin/zsh -l", "cd ~"]
+        if self == .kimi {
+            lines.append("printf '%s' \(quoted(Self.prompt)) | pbcopy")
+            lines.append("echo 'Nano copied the cleanup prompt. Paste it into Kimi Code to start.'")
+        }
+        for executable in executables {
+            lines.append("command -v \(executable) >/dev/null && exec \(executable) \(arguments)")
+        }
+        lines.append("echo \(quoted("Nano couldn't find \(executable) on your PATH."))")
+        return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// Starts the agent in Terminal with Storage Rescue. The agent asks before
+    /// every move or deletion; its questions reach the island as agent cards.
+    func startCleanup(model: String?) throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Nano Storage Cleanup.command")
+        try script(model: model).write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+        NSWorkspace.shared.open(url)
+    }
+}
+
+/// Storage Rescue by Da7-Tech (MIT), an instruction-only skill, pinned to one
+/// commit. Nano installs it into the cleanup agent's skills folder while the
+/// Bit is on and removes only a copy it installed itself.
+enum StorageRescueSkill {
+    static let commit = "9c3082b06181b6c21f88104dec8d129209901bb9"
+    static let files = [
+        "SKILL.md", "LICENSE",
+        "references/app-data.md", "references/external-drives.md", "references/offload-protocol.md",
+        "references/reclaim-catalog.md", "references/system-data.md",
+    ]
+    private static let marker = ".installed-by-nano"
+
+    static func folder(for agent: StorageCleanupAgent, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL {
+        agent.skillsFolder(home: home).appendingPathComponent("storage-rescue", isDirectory: true)
+    }
+
+    static func isInstalled(for agent: StorageCleanupAgent, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
+        FileManager.default.fileExists(atPath: folder(for: agent, home: home).appendingPathComponent("SKILL.md").path)
+    }
+
+    /// Downloads every file before anything lands in the skills folder, so a
+    /// failed download leaves no half skill behind. An existing copy the
+    /// user installed is left as it is.
+    static func install(for agent: StorageCleanupAgent) async throws {
+        let destination = folder(for: agent)
+        let fileManager = FileManager.default
+        if isInstalled(for: agent), !fileManager.fileExists(atPath: destination.appendingPathComponent(marker).path) { return }
+        let staging = fileManager.temporaryDirectory.appendingPathComponent("storage-rescue-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fileManager.removeItem(at: staging) }
+        for file in files {
+            let source = URL(string: "https://raw.githubusercontent.com/Da7-Tech/storage-rescue/\(commit)/skills/storage-rescue/\(file)")!
+            let (data, response) = try await URLSession.shared.data(from: source)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let target = staging.appendingPathComponent(file)
+            try fileManager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: target)
+        }
+        try Data().write(to: staging.appendingPathComponent(marker))
+        try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if fileManager.fileExists(atPath: destination.path) { try fileManager.removeItem(at: destination) }
+        try fileManager.moveItem(at: staging, to: destination)
+    }
+
+    static func remove(for agent: StorageCleanupAgent, home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+        let destination = folder(for: agent, home: home)
+        guard FileManager.default.fileExists(atPath: destination.appendingPathComponent(marker).path) else { return }
+        try? FileManager.default.removeItem(at: destination)
+    }
+}

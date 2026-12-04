@@ -37,6 +37,10 @@ struct IslandNotificationView: View {
                 QuillSuggestionCard(correction: correction, viewModel: viewModel)
                     .opacity(revealed ? 1 : 0)
                     .animation(notificationRevealAnimation, value: revealed)
+            } else if case let .lowStorage(disk) = notification.payload {
+                LowStorageCard(disk: disk, viewModel: viewModel)
+                    .opacity(revealed ? 1 : 0)
+                    .animation(notificationRevealAnimation, value: revealed)
             } else if case let .agent(attention) = notification.payload {
                 AgentNotificationCard(
                     attention: attention,
@@ -200,7 +204,7 @@ struct IslandNotificationView: View {
         case let .bluetooth(category, _):
             Image(systemName: category.symbol)
                 .font(.system(size: 12, weight: .semibold))
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage:
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
             EmptyView()
         }
     }
@@ -227,7 +231,7 @@ struct IslandNotificationView: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(connected ? Color.green : Color.white.opacity(0.5))
             }
-        case .timer, .system, .agent, .agentSetup, .update, .quillSuggestion, .usage:
+        case .timer, .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
             EmptyView()
         }
     }
@@ -284,7 +288,7 @@ struct IslandNotificationView: View {
                     Text(notification.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                 }
             }
-        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage:
+        case .system, .agent, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
             EmptyView()
         }
     }
@@ -314,7 +318,7 @@ struct IslandNotificationView: View {
                     .symbolRenderingMode(.hierarchical)
             }
             .foregroundStyle(notification.tint)
-        case .agent, .system, .agentSetup, .update, .quillSuggestion, .usage:
+        case .agent, .system, .agentSetup, .update, .quillSuggestion, .usage, .lowStorage:
             EmptyView()
         default:
             if let subtitle = notification.subtitle, !subtitle.isEmpty {
@@ -1289,54 +1293,11 @@ private struct AgentNotificationCard: View {
                 Text(title)
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: 8.5, weight: .bold))
+                        .font(.system(size: 9.5, weight: .bold))
                 }
             }
-            .font(.system(size: 10.5, weight: .semibold))
-            .lineLimit(1)
-            .frame(minWidth: 40, minHeight: 30)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(
-            AgentNotificationActionStyle(
-                prominent: prominent,
-                tint: providerTint
-            )
-        )
-    }
-}
-
-private struct AgentNotificationActionStyle: ButtonStyle {
-    let prominent: Bool
-    let tint: Color
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(prominent ? Color.black.opacity(0.9) : Color.white.opacity(0.9))
-            .padding(.horizontal, 10)
-            .background(
-                prominent
-                    ? Color(red: 0.94, green: 0.93, blue: 0.9).opacity(isEnabled ? 1 : 0.35)
-                    : Color.white.opacity(0.065),
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(
-                        prominent
-                            ? Color.white.opacity(isEnabled ? 0.65 : 0.14)
-                            : .white.opacity(0.24),
-                        lineWidth: 1
-                    )
-            }
-            // Keep a 40pt desktop hit target while the visible control stays
-            // compact at 30pt.
-            .padding(.vertical, 5)
-            .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.88 : 1)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: NanoMotion.control), value: configuration.isPressed)
+        .islandButton(prominent ? .primary : .secondary)
     }
 }
 
@@ -1466,7 +1427,7 @@ struct NotificationHistoryView: View {
     }
 }
 
-private struct NotificationHistoryIcon: View {
+struct NotificationHistoryIcon: View {
     let notification: IslandNotification
 
     var body: some View {
@@ -1790,7 +1751,9 @@ private struct UpdateNoticeCard: View {
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(.white.opacity(0.05), in: shape)
+        // Solid enough to read on the hybrid appearance, whose glass shows
+        // the desktop through the lower half of a tall card.
+        .background(Color(white: 0.09).opacity(0.94), in: shape)
         .overlay { shape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5) }
     }
 
@@ -1896,16 +1859,47 @@ private struct QuillSuggestionCard: View {
     }
 
     private func cardButton(_ title: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(prominent ? Color.black : Color.white)
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .background(prominent ? Color.white : Color.white.opacity(0.12), in: Capsule())
-                .contentShape(Capsule())
+        Button(title, action: action)
+            .islandButton(prominent ? .primary : .secondary)
+    }
+}
+
+/// The disk under the user's threshold, with Storage one press away.
+private struct LowStorageCard: View {
+    let disk: StorageDisk
+    @ObservedObject var viewModel: IslandViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "internaldrive")
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 36, height: 36)
+                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Only \(StorageModuleView.bytes(disk.free)) free on \(disk.name)")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("Storage can show what's safe to clear. Nothing is removed without asking.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 8) {
+                Spacer()
+                Button("Not now") { viewModel.dismissLowStorageAlert() }
+                    .islandButton(.secondary)
+                Button("Open Storage") { viewModel.openStorageFromAlert() }
+                    .islandButton(.primary)
+                    .keyboardShortcut(.defaultAction)
+            }
         }
-        .buttonStyle(.nanoPress)
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
+        .foregroundStyle(.white)
     }
 }
 
@@ -2012,16 +2006,8 @@ private struct AgentSetupCard: View {
     }
 
     private func setupButton(_ title: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(prominent ? Color.black : Color.white)
-                .padding(.horizontal, 12)
-                .frame(height: 28)
-                .background(prominent ? Color.white : Color.white.opacity(0.12), in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.nanoPress)
+        Button(title, action: action)
+            .islandButton(prominent ? .primary : .secondary)
     }
 }
 

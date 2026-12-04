@@ -1879,6 +1879,56 @@ final class IslandStateTests: XCTestCase {
     }
 
     @MainActor
+    func testWindowDragOpensSnapOnlyWhileItIsOn() {
+        let suiteName = "NanoTests.snapDrag.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        let viewModel = IslandViewModel(settings: settings, trayStorageURL: nil)
+
+        viewModel.beginWindowDrag()
+        XCTAssertEqual(viewModel.phase, .idleCompact, "Snap is a Bit, off until turned on")
+
+        settings.setEnabled(true, for: .snap)
+        viewModel.beginWindowDrag()
+        XCTAssertEqual(viewModel.phase, .dragTarget)
+        XCTAssertEqual(viewModel.activeModule, .snap)
+        viewModel.endWindowDrag()
+        XCTAssertEqual(viewModel.phase, .idleCompact)
+        XCTAssertNil(viewModel.activeModule)
+
+        viewModel.togglePinnedDashboard()
+        viewModel.beginWindowDrag()
+        viewModel.endWindowDrag()
+        XCTAssertEqual(viewModel.phase, .pinnedDashboard, "a pinned island goes back to what it was")
+    }
+
+    func testSnapZonesLandOnTheVisibleFrame() {
+        let visible = CGRect(x: 0, y: 40, width: 1000, height: 800)
+        let zones = Dictionary(SnapLayout.all.flatMap(\.zones).map { ($0.name, $0) }) { first, _ in first }
+        XCTAssertEqual(zones["Right half"]?.frame(in: visible), CGRect(x: 500, y: 40, width: 500, height: 800))
+        // Unit space starts at the top; AppKit's starts at the bottom.
+        XCTAssertEqual(zones["Top left"]?.frame(in: visible), CGRect(x: 0, y: 440, width: 500, height: 400))
+        XCTAssertEqual(zones["Fill the screen"]?.frame(in: visible), visible)
+        for layout in SnapLayout.all {
+            let area = layout.zones.reduce(0) { $0 + $1.rect.width * $1.rect.height }
+            XCTAssertEqual(area, 1, accuracy: 0.001, "\(layout.id) should cover the screen once")
+        }
+    }
+
+    @MainActor
+    func testSnapHitTestsZonesInsideATile() {
+        let snap = WindowSnapController()
+        snap.tileFrames = ["halves": CGRect(x: 100, y: 20, width: 66, height: 44),
+                           "quarters": CGRect(x: 200, y: 20, width: 66, height: 44)]
+        XCTAssertEqual(snap.target(at: CGPoint(x: 110, y: 40)), SnapTarget(layout: "halves", zone: 0))
+        XCTAssertEqual(snap.target(at: CGPoint(x: 160, y: 40)), SnapTarget(layout: "halves", zone: 1))
+        XCTAssertEqual(snap.target(at: CGPoint(x: 169, y: 40)), SnapTarget(layout: "halves", zone: 1), "the gap belongs to the nearest tile")
+        XCTAssertEqual(snap.target(at: CGPoint(x: 260, y: 60)), SnapTarget(layout: "quarters", zone: 3))
+        XCTAssertNil(snap.target(at: CGPoint(x: 100, y: 200)))
+    }
+
+    @MainActor
     func testTogglingDashboardDuringHUDOpensIt() {
         let suiteName = "NanoTests.hudToggle.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -2027,6 +2077,191 @@ final class IslandStateTests: XCTestCase {
 
         // The pin is the one thing that outranks hover, so it survives a module.
         XCTAssertEqual(viewModel.phase, .pinnedDashboard)
+    }
+
+    func testStorageSuggestsOnlyRuleFoldersOverTheMinimumBiggestFirst() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoStorage-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        func fill(_ path: String, bytes: Int) throws {
+            let url = home.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(repeating: 1, count: bytes).write(to: url)
+        }
+        try fill("Library/Developer/Xcode/DerivedData/App/build.o", bytes: 400_000)
+        try fill("Library/Developer/Xcode/Products/App.app", bytes: 100_000)
+        try fill(".npm/_cacache/blob", bytes: 200_000)
+        try fill("go/pkg/mod/tiny", bytes: 1_000)
+        try fill("Documents/report.pdf", bytes: 900_000)
+
+        let found = StorageStore.measure(StorageRule.all, home: home, minimumBytes: 50_000)
+
+        XCTAssertEqual(found.map(\.name), ["Xcode build data", "npm cache"], "Documents isn't a rule; Go is under the minimum")
+        XCTAssertGreaterThanOrEqual(found[0].bytes, 500_000, "a rule adds up all of its folders")
+        XCTAssertEqual(found[0].urls.count, 2, "only folders that exist are revealed")
+    }
+
+    func testStorageRescueRemovesOnlyTheCopyNanoInstalled() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoSkill-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let folder = StorageRescueSkill.folder(for: .claude, home: home)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("theirs".utf8).write(to: folder.appendingPathComponent("SKILL.md"))
+
+        StorageRescueSkill.remove(for: .claude, home: home)
+        XCTAssertTrue(StorageRescueSkill.isInstalled(for: .claude, home: home), "a copy the user installed stays")
+
+        try Data().write(to: folder.appendingPathComponent(".installed-by-nano"))
+        StorageRescueSkill.remove(for: .claude, home: home)
+        XCTAssertFalse(StorageRescueSkill.isInstalled(for: .claude, home: home))
+    }
+
+    func testStorageFindsOldNodeModulesAndIdleSimulators() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoFinds-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let now = Date()
+        let old = now.addingTimeInterval(-200 * 86_400)
+        func folder(_ path: String, modified: Date) throws -> URL {
+            let url = home.appendingPathComponent(path, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try Data(repeating: 1, count: 1_000).write(to: url.appendingPathComponent("blob"))
+            try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+            return url
+        }
+        _ = try folder("Projects/old-site/node_modules/dep/node_modules", modified: old)
+        let stale = try folder("Projects/old-site/node_modules", modified: old)
+        try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: stale.deletingLastPathComponent().path)
+        _ = try folder("Projects/app/node_modules", modified: now)
+
+        XCTAssertEqual(StorageStore.staleNodeModules(home: home, now: now).map(\.lastPathComponent), ["node_modules"])
+        XCTAssertEqual(StorageStore.staleNodeModules(home: home, now: now).first?.standardizedFileURL, stale.standardizedFileURL,
+                       "the fresh project and the nested copy are left out")
+
+        func device(lastUsed: Date?, state: Int) throws -> URL {
+            let url = try folder("Library/Developer/CoreSimulator/Devices/\(UUID().uuidString)", modified: now)
+            var plist: [String: Any] = ["state": state]
+            plist["lastUsedAt"] = lastUsed
+            try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+                .write(to: url.appendingPathComponent("device.plist"))
+            return url
+        }
+        let idle = try device(lastUsed: old, state: 1)
+        let never = try device(lastUsed: nil, state: 1)
+        _ = try device(lastUsed: now, state: 1)
+        _ = try device(lastUsed: old, state: 3)
+
+        XCTAssertEqual(Set(StorageStore.unusedSimulators(home: home, now: now).map(\.lastPathComponent)),
+                       [idle.lastPathComponent, never.lastPathComponent], "recent and booted devices stay")
+    }
+
+    func testStorageCleanupStartsEachAgentWithItsModelFlag() {
+        XCTAssertEqual(StorageCleanupAgent.allCases.map(\.provider).count, 9)
+        XCTAssertEqual(StorageCleanupAgent.claude.arguments(model: "sonnet"), ["--model", "sonnet", StorageCleanupAgent.prompt])
+        XCTAssertEqual(StorageCleanupAgent.gemini.arguments(model: "flash"), ["-m", "flash", "-i", StorageCleanupAgent.prompt])
+        XCTAssertEqual(StorageCleanupAgent.devin.arguments(model: nil), ["--", StorageCleanupAgent.prompt])
+        XCTAssertEqual(StorageCleanupAgent.kimi.arguments(model: "kimi-code/k3"), ["-m", "kimi-code/k3"], "Kimi gets the prompt by clipboard")
+
+        let script = StorageCleanupAgent.cursor.script(model: "it's")
+        XCTAssertTrue(script.contains("command -v cursor-agent >/dev/null && exec cursor-agent '--model' 'it'\\''s'"), script)
+        XCTAssertTrue(script.contains("command -v agent >/dev/null && exec agent"), "falls back to Cursor's new name")
+        XCTAssertTrue(StorageCleanupAgent.kimi.script(model: nil).contains("| pbcopy"))
+
+        for agent in StorageCleanupAgent.allCases {
+            XCTAssertFalse(["opus", "fable"].contains(agent.defaultModel ?? ""), "\(agent) defaults to a big model")
+            if let model = agent.defaultModel {
+                XCTAssertTrue(agent.models.contains { $0.id == model }, "\(agent)'s default is one of its presets")
+            }
+        }
+
+        let home = URL(fileURLWithPath: "/tmp/nano-home")
+        XCTAssertEqual(StorageCleanupAgent.pi.skillsFolder(home: home).path, "/tmp/nano-home/.pi/agent/skills")
+        XCTAssertEqual(StorageCleanupAgent.opencode.skillsFolder(home: home).path, "/tmp/nano-home/.config/opencode/skills")
+    }
+
+    @MainActor
+    func testStorageCleanupModelFollowsThePickPerAgent() {
+        let suiteName = "NanoTests.cleanupModel.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+
+        XCTAssertEqual(settings.storageCleanupModel(for: .claude), "sonnet")
+        settings.storageCleanupModels["claude"] = "haiku"
+        settings.storageCleanupModels["codex"] = ""
+        XCTAssertEqual(NanoSettings(defaults: defaults).storageCleanupModel(for: .claude), "haiku")
+        XCTAssertNil(NanoSettings(defaults: defaults).storageCleanupModel(for: .codex), "empty keeps the agent's default")
+        XCTAssertEqual(settings.storageCleanupModel(for: .gemini), "flash")
+    }
+
+    func testStorageReadsDockerSizesInPowersOfAThousand() {
+        XCTAssertEqual(StorageStore.dockerBytes("1.5GB"), 1_500_000_000)
+        XCTAssertEqual(StorageStore.dockerBytes("512kB"), 512_000)
+        XCTAssertEqual(StorageStore.dockerBytes("0B"), 0)
+        XCTAssertNil(StorageStore.dockerBytes("lots"))
+        XCTAssertEqual(StorageModuleView.shortBytes(136_800_000_000), "137 GB")
+        XCTAssertEqual(StorageModuleView.shortBytes(4_120_000_000), "4.1 GB")
+        XCTAssertEqual(StorageModuleView.shortBytes(512), "512 bytes")
+    }
+
+    @MainActor
+    func testLowSpaceAlertComesOnceADayUnderTheThreshold() {
+        let suiteName = "NanoTests.lowSpace.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = NanoSettings(defaults: defaults)
+        settings.completeOnboarding()
+        let model = IslandViewModel(settings: settings)
+        let roomy = StorageDisk(name: "Macintosh HD", free: 80_000_000_000, total: 500_000_000_000)
+        let full = StorageDisk(name: "Macintosh HD", free: 12_000_000_000, total: 500_000_000_000)
+        let now = Date()
+
+        model.alertIfStorageLow(now: now, disk: full)
+        XCTAssertNil(model.notificationCenter.current, "Storage is off")
+
+        settings.setEnabled(true, for: .storage)
+        model.alertIfStorageLow(now: now, disk: roomy)
+        XCTAssertNil(model.notificationCenter.current, "80 GB is over the 50 GB default")
+
+        model.alertIfStorageLow(now: now, disk: full)
+        XCTAssertEqual(model.notificationCenter.current?.coalesceKey, IslandNotification.lowStorageCoalesceKey)
+
+        model.dismissLowStorageAlert()
+        model.alertIfStorageLow(now: now.addingTimeInterval(3_600), disk: full)
+        XCTAssertNil(model.notificationCenter.current, "once a day")
+        model.alertIfStorageLow(now: now.addingTimeInterval(25 * 3_600), disk: full)
+        XCTAssertNotNil(model.notificationCenter.current)
+
+        model.dismissLowStorageAlert()
+        settings.storageLowSpaceGB = 0
+        model.alertIfStorageLow(now: now.addingTimeInterval(50 * 3_600), disk: full)
+        XCTAssertNil(model.notificationCenter.current, "Off turns it off")
+    }
+
+    @MainActor
+    func testChromePillGrowsForAFourthButton() {
+        XCTAssertEqual(IslandChromeMetrics.pillWidth(items: 2), 128)
+        XCTAssertEqual(IslandChromeMetrics.pillWidth(items: 3), 128)
+        XCTAssertEqual(IslandChromeMetrics.pillWidth(items: 4), 168)
+        let island = CGRect(x: 1000, y: 800, width: 600, height: 200)
+        let wide = IslandChromeMetrics.layout(belowIsland: island, pillItems: 4)
+        XCTAssertEqual(wide.pill.width, 168)
+        XCTAssertEqual(wide.cluster.midX, island.midX, accuracy: 1)
+    }
+
+    @MainActor
+    func testUnpinningWithAModuleOpenHandsTheIslandBackToHover() {
+        let suiteName = "NanoTests.unpinModule.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let viewModel = IslandViewModel(settings: NanoSettings(defaults: defaults))
+
+        viewModel.togglePin()
+        viewModel.openModule(.cue)
+        viewModel.togglePin()
+
+        // Hover closes it when the pointer leaves; pinnedDashboard would wait
+        // for a click outside.
+        XCTAssertFalse(viewModel.isPinned)
+        XCTAssertEqual(viewModel.phase, .hoverDashboard)
     }
 
     @MainActor
@@ -5524,5 +5759,70 @@ final class IslandChromeBarRoutingTests: XCTestCase {
         XCTAssertNil(IslandChromeBar.itemIndex(at: -1, count: 1, width: width))
         XCTAssertNil(IslandChromeBar.itemIndex(at: width + 1, count: 1, width: width))
         XCTAssertNil(IslandChromeBar.itemIndex(at: 10, count: 0, width: width))
+    }
+}
+
+@MainActor
+final class ChromeButtonSettingsTests: XCTestCase {
+    private func freshSettings() -> (NanoSettings, UserDefaults) {
+        let suite = "ChromeButtonSettingsTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return (NanoSettings(defaults: defaults), defaults)
+    }
+
+    func testDefaultsKeepTheOldBits() {
+        let (settings, _) = freshSettings()
+        XCTAssertEqual(settings.chromeButtons, [.cue, .mixer, .storage])
+    }
+
+    func testAddStopsAtFiveAndSkipsDuplicates() {
+        let (settings, _) = freshSettings()
+        settings.addChromeButton(.cue)
+        settings.addChromeButton(.music)
+        settings.addChromeButton(.agents)
+        settings.addChromeButton(.tray)
+        XCTAssertEqual(settings.chromeButtons, [.cue, .mixer, .storage, .music, .agents])
+        settings.addChromeButton(.volume)
+        XCTAssertEqual(settings.chromeButtons.count, 5)
+    }
+
+    func testMoveRemoveAndReload() {
+        let (settings, defaults) = freshSettings()
+        settings.moveChromeButton(.storage, to: 0)
+        settings.removeChromeButton(.mixer)
+        XCTAssertEqual(settings.chromeButtons, [.storage, .cue])
+        XCTAssertEqual(NanoSettings(defaults: defaults).chromeButtons, [.storage, .cue])
+    }
+
+    func testSavedJunkIsCleaned() {
+        let suite = "ChromeButtonSettingsTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.set(["music", "music", "battery", "nope", "cue", "mixer", "storage", "tray", "agents"], forKey: "chrome.buttons")
+        XCTAssertEqual(NanoSettings(defaults: defaults).chromeButtons, [.music, .cue, .mixer, .storage, .tray])
+    }
+
+    func testTurningABitOnAddsItsButtonWhenThereIsRoom() {
+        let (_, defaults) = freshSettings()
+        defaults.set(["cue", "mixer"], forKey: "chrome.buttons")
+        let reloaded = NanoSettings(defaults: defaults)
+        reloaded.setEnabled(true, for: .storage)
+        XCTAssertEqual(reloaded.chromeButtons.last, .storage)
+        XCTAssertTrue(reloaded.visibleChromeButtons.contains(.storage))
+    }
+
+    func testARemovedButtonStaysOffWhenItsBitTurnsBackOn() {
+        let (settings, _) = freshSettings()
+        settings.removeChromeButton(.mixer)
+        settings.setEnabled(false, for: .mixer)
+        settings.setEnabled(true, for: .mixer)
+        XCTAssertFalse(settings.chromeButtons.contains(.mixer))
+    }
+
+    func testHiddenWhileOff() {
+        let (settings, _) = freshSettings()
+        settings.setEnabled(false, for: .mixer)
+        XCTAssertFalse(settings.visibleChromeButtons.contains(.mixer))
+        XCTAssertTrue(settings.chromeButtons.contains(.mixer))
     }
 }

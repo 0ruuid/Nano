@@ -8,10 +8,13 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
     case island
     case dashboard
     case notifications
+    case bits
     case agents
     case voiceDictation
     case cue
     case mixer
+    case snap
+    case storage
     case permissions
     case privacy
     case support
@@ -24,13 +27,16 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .island: "Island"
         case .dashboard: "Dashboard"
         case .notifications: "Notifications"
+        case .bits: "Bits"
         case .agents: "Agents"
         case .voiceDictation: "Quill"
         case .cue: "Cue"
         case .mixer: "Mixer"
+        case .snap: "Snap"
+        case .storage: "Storage"
         case .permissions: "Permissions"
-        case .privacy: "Privacy & About"
-        case .support: "Support Nano"
+        case .privacy: "Nano & Privacy"
+        case .support: "Support & projects"
         }
     }
 
@@ -44,6 +50,9 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .voiceDictation: .radio
         case .cue: .listCheck
         case .privacy: .shieldCheck
+        case .bits: .blocks
+        case .snap: .columns
+        case .storage: .hardDrive
         // Mixer shows its own symbol, so it does not share General's glyph.
         case .island, .permissions, .mixer, .support: nil
         }
@@ -55,10 +64,13 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .island: "rectangle.topthird.inset.filled"
         case .dashboard: "square.grid.2x2"
         case .notifications: "bell"
+        case .bits: "puzzlepiece.extension"
         case .agents: "terminal"
         case .voiceDictation: "waveform"
         case .cue: "checklist"
         case .mixer: "slider.vertical.3"
+        case .snap: "rectangle.split.2x1"
+        case .storage: "internaldrive"
         case .permissions: "hand.raised"
         case .privacy: "lock.shield"
         case .support: "heart"
@@ -69,13 +81,15 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
     var keywords: [String] {
         switch self {
         case .general:
-            ["click to open", "auto-hide", "full screen", "hover", "display", "monitor", "features", "music", "calendar", "weather", "timer", "camera", "tray", "add-ons", "setup"]
+            ["click to open", "auto-hide", "full screen", "hover", "display", "monitor", "features", "music", "calendar", "weather", "timer", "camera", "tray", "setup"]
         case .island:
             ["appearance", "surface", "solid black", "liquid glass", "hybrid", "color", "opacity", "shape", "notch", "floating", "gradient", "tint"]
         case .dashboard:
             ["widgets", "layout", "slots", "drag", "customize"]
         case .notifications:
             ["volume", "brightness", "bluetooth", "airpods", "charging", "timer", "imessage", "media keys", "hud"]
+        case .bits:
+            ["add-ons", "store", "marketplace", "extensions", "plugins", "optional"]
         case .agents:
             ["claude", "codex", "cursor", "gemini", "tokens", "usage", "quota", "hooks", "remaining"]
         case .voiceDictation:
@@ -84,6 +98,10 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
             ["to-do", "prompt", "capture", "screenshot", "folders"]
         case .mixer:
             ["audio", "volume", "sound", "mute", "output", "headphones", "speaker"]
+        case .snap:
+            ["window", "rectangle", "tile", "layout", "split", "halves", "resize", "move"]
+        case .storage:
+            ["disk", "space", "free", "cleanup", "clean", "cache", "caches", "full", "storage rescue"]
         case .permissions:
             ["accessibility", "camera", "microphone", "location", "automation", "full disk access", "contacts", "grant"]
         case .privacy:
@@ -101,8 +119,23 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
             case .voiceDictation: settings.isEnabled(.voiceDictation)
             case .cue: settings.isEnabled(.cue)
             case .mixer: settings.isEnabled(.mixer)
+            case .snap: settings.isEnabled(.snap)
+            case .storage: settings.isEnabled(.storage)
             default: true
             }
+        }
+    }
+
+    /// The page a Bit gets while it's on.
+    static func page(for module: NanoModuleID) -> SettingsDestination? {
+        switch module {
+        case .agents: .agents
+        case .voiceDictation: .voiceDictation
+        case .cue: .cue
+        case .mixer: .mixer
+        case .snap: .snap
+        case .storage: .storage
+        default: nil
         }
     }
 
@@ -126,15 +159,14 @@ enum SettingsNavGroup: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// Only add-ons get a heading; the other groups are separated by space.
-    var title: String? {
-        self == .work ? "Add-ons" : nil
-    }
+    /// Groups are separated by space. Bits needs no heading: its store page
+    /// leads the group.
+    var title: String? { nil }
 
     var destinations: [SettingsDestination] {
         switch self {
         case .island: [.general, .island, .dashboard, .notifications]
-        case .work: [.agents, .voiceDictation, .cue, .mixer]
+        case .work: [.bits, .agents, .voiceDictation, .cue, .mixer, .snap, .storage]
         case .nano: [.permissions, .privacy, .support]
         }
     }
@@ -154,6 +186,20 @@ enum SettingsNavGroup: String, CaseIterable, Identifiable {
 enum SettingsChrome {
     /// Hard sRGB blue. `Color.accentColor` follows the Mac accent, which is green here.
     static let accent = Color(red: 10 / 255, green: 132 / 255, blue: 1)
+    /// Amber that stays readable on light and dark glass.
+    static let warning = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 1, green: 0.70, blue: 0.36, alpha: 1)
+            : NSColor(srgbRed: 0.65, green: 0.35, blue: 0.03, alpha: 1)
+    })
+    /// Green for a promise kept or a check that passed.
+    static let success = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.18, green: 0.75, blue: 0.44, alpha: 1)
+            : NSColor(srgbRed: 0.06, green: 0.47, blue: 0.24, alpha: 1)
+    })
+    /// The bright amber behind warning chips and their dots.
+    static let warningFill = Color(red: 1, green: 0.64, blue: 0.24)
 }
 
 enum SettingsMotion {
@@ -198,11 +244,18 @@ struct NanoSettingsView: View {
     @State private var iconPlayToken: [SettingsDestination: Int] = [:]
     @State private var query = ""
     @State private var searchSelection = 0
+    @State private var hoveredNav: SettingsDestination?
     /// The row a search result pointed at; cleared after a moment.
     @State private var highlight: String?
     @Namespace private var tabNamespace
 
     private static let paneTop = "settings.pane.top"
+    @State private var paneGeneration = 0
+
+    private struct PaneID: Hashable {
+        let destination: SettingsDestination
+        let generation: Int
+    }
 
     // Update the handle and destination together if the creator's profile changes.
     static let creatorHandle = "@valenxi"
@@ -234,7 +287,7 @@ struct NanoSettingsView: View {
                     // instead of stacking one above the other for a moment.
                     ZStack(alignment: .topLeading) {
                         selectedPane
-                            .id(destination ?? .general)
+                            .id(PaneID(destination: destination ?? .general, generation: paneGeneration))
                             .transition(SettingsMotion.pageTransition)
                             .frame(maxWidth: .infinity, alignment: .topLeading)
                             .padding(30)
@@ -248,6 +301,9 @@ struct NanoSettingsView: View {
                 .scrollIndicators(.never)
                 // A new page starts at its top, not at the old page's scroll.
                 .onChange(of: destination) { _, _ in
+                    proxy.scrollTo(Self.paneTop, anchor: .top)
+                }
+                .onChange(of: paneGeneration) { _, _ in
                     proxy.scrollTo(Self.paneTop, anchor: .top)
                 }
                 .task(id: highlight) {
@@ -274,8 +330,8 @@ struct NanoSettingsView: View {
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .shadow(color: .black.opacity(colorScheme == .dark ? 0.28 : 0.10), radius: 18, y: 8)
             .padding(.top, SettingsWindowChrome.titlebarClearance)
-            .padding(.bottom, 12)
-            .padding(.trailing, 12)
+            .padding(.bottom, 8)
+            .padding(.trailing, 8)
         }
         .background {
             SettingsWindowSurface(reduceTransparency: reduceTransparency, colorScheme: colorScheme)
@@ -296,7 +352,9 @@ struct NanoSettingsView: View {
             let leavingVoice = destination == .voiceDictation && !enabledModules.contains(.voiceDictation)
             let leavingCue = destination == .cue && !enabledModules.contains(.cue)
             let leavingMixer = destination == .mixer && !enabledModules.contains(.mixer)
-            guard leavingAgents || leavingVoice || leavingCue || leavingMixer else { return }
+            let leavingSnap = destination == .snap && !enabledModules.contains(.snap)
+            let leavingStorage = destination == .storage && !enabledModules.contains(.storage)
+            guard leavingAgents || leavingVoice || leavingCue || leavingMixer || leavingSnap || leavingStorage else { return }
             select(.general, playIcon: false)
         }
     }
@@ -313,21 +371,26 @@ struct NanoSettingsView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
 
-            ScrollView {
-                Group {
-                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        navigation
-                    } else {
-                        searchResults
+            ScrollViewReader { proxy in
+                ScrollView {
+                    Group {
+                        if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                            navigation
+                        } else {
+                            searchResults
+                        }
                     }
+                    .padding(.horizontal, 12)
+                    .animation(SettingsMotion.page(reduceMotion), value: destination)
                 }
-                .padding(.horizontal, 12)
-                .animation(SettingsMotion.page(reduceMotion), value: destination)
+                .scrollIndicators(.never)
+                // Arrow keys move the highlight; keep it in view.
+                .onChange(of: searchSelection) { _, index in
+                    proxy.scrollTo("search.\(index)", anchor: nil)
+                }
             }
-            .scrollIndicators(.never)
 
             VStack(alignment: .leading, spacing: 10) {
-                reportBugButton
                 brand
             }
             .padding(.horizontal, 20)
@@ -379,14 +442,27 @@ struct NanoSettingsView: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 28)
-        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, 9)
+        .frame(height: 30)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5)
+        }
     }
 
     private var navigation: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(SettingsNavGroup.visible(settings: settings)) { group in
+        let groups = SettingsNavGroup.visible(settings: settings)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(groups) { group in
+                if group != groups.first {
+                    // Whole points: a half-point line dropped out on some rows.
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.08))
+                        .frame(height: 1)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 8)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     if let title = group.title {
                         Text(title)
@@ -407,26 +483,23 @@ struct NanoSettingsView: View {
         let selected = destination == item
         let missing = item == .permissions ? permissions.missing.count : 0
 
-        return HStack(spacing: 9) {
+        return Button { select(item) } label: { HStack(spacing: 9) {
             Group {
                 if let hoverIcon = item.hoverIcon {
-                    SettingsHoverIconView(icon: hoverIcon, playToken: iconPlayToken[item, default: 0], size: 13)
+                    SettingsHoverIconView(icon: hoverIcon, playToken: iconPlayToken[item, default: 0], size: 14)
                 } else {
                     Image(systemName: item.symbol)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
                 }
             }
-            .frame(width: 22, height: 22)
-            .background(
-                selected ? Color.white.opacity(0.22) : Color.primary.opacity(0.09),
-                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-            )
+            .frame(width: 18, height: 22)
+            .foregroundStyle(selected ? SettingsChrome.accent : Color.secondary)
             Text(item.title)
-                .font(.system(size: 13))
+                .font(.system(size: 13, weight: selected ? .medium : .regular))
                 .lineLimit(1)
             Spacer(minLength: 4)
             if item == .privacy {
-                UpdateWaitingDot(checker: viewModel.updateChecker, selected: selected)
+                UpdateWaitingDot(checker: viewModel.updateChecker)
             }
             if missing > 0 {
                 Text("\(missing)")
@@ -438,19 +511,27 @@ struct NanoSettingsView: View {
                     .help("\(missing) permission\(missing == 1 ? "" : "s") not granted")
             }
         }
-        .foregroundStyle(selected ? Color.white : Color.primary)
-        .padding(.horizontal, 6)
+        // White on dark glass; white would vanish on light glass, so foreground there.
+        .foregroundStyle(selected && colorScheme == .dark ? Color.white : Color.primary)
+        .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
         .background {
             if selected {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(SettingsChrome.accent)
+                    .fill(Color.primary.opacity(0.08))
                     .matchedGeometryEffect(id: "settings-tab-pill", in: tabNamespace)
                     .transition(.opacity)
+            } else if hoveredNav == item {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { select(item) }
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hoveredNav = item } else if hoveredNav == item { hoveredNav = nil }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.title)
         .accessibilityValue(missing > 0 ? "\(missing) not granted" : "")
@@ -486,6 +567,7 @@ struct NanoSettingsView: View {
                     detail: item.detail,
                     selected: index == searchSelection
                 ) { open(item) }
+                .id("search.\(index)")
             }
             if !pages.isEmpty {
                 Text("Pages")
@@ -552,19 +634,6 @@ struct NanoSettingsView: View {
         highlight = item.anchor
     }
 
-    private var reportBugButton: some View {
-        Button {
-            NSWorkspace.shared.open(NanoLinks.reportBug)
-        } label: {
-            Label("Report a Bug", systemImage: "ant")
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Opens a GitHub issue in your browser with your Nano and macOS versions filled in")
-    }
-
     private var brand: some View {
         HStack(spacing: 8) {
             NanoMark()
@@ -583,6 +652,9 @@ struct NanoSettingsView: View {
     }
 
     private func select(_ item: SettingsDestination, playIcon: Bool = true) {
+        // Picking the page you're on rebuilds it, so a drilled-in page
+        // goes back to its top level.
+        if item == (destination ?? .general) { paneGeneration += 1 }
         withAnimation(SettingsMotion.page(reduceMotion)) {
             destination = item
         }
@@ -602,6 +674,8 @@ struct NanoSettingsView: View {
             DashboardSettingsPane(settings: settings, viewModel: viewModel)
         case .notifications:
             NotificationSettingsPane(settings: settings, viewModel: viewModel, permissions: permissions)
+        case .bits:
+            BitsSettingsPane(settings: settings, viewModel: viewModel, open: { select($0) })
         case .agents:
             AgentSettingsPane(settings: settings, viewModel: viewModel)
         case .voiceDictation:
@@ -610,6 +684,10 @@ struct NanoSettingsView: View {
             MixerSettingsPane(settings: settings, store: viewModel.mixerStore, viewModel: viewModel) { viewModel.openModule(.mixer) }
         case .cue:
             CueSettingsPane(settings: settings, store: viewModel.cueStore, viewModel: viewModel)
+        case .snap:
+            SnapSettingsPane(settings: settings)
+        case .storage:
+            StorageSettingsPane(settings: settings, viewModel: viewModel, store: viewModel.storageStore) { viewModel.openModule(.storage) }
         case .permissions:
             PermissionsSettingsPane(monitor: permissions)
         case .privacy:
@@ -635,9 +713,6 @@ struct SettingsWindowSurface: View {
     var reduceTransparency: Bool
     var colorScheme: ColorScheme
 
-    private var glassIntensity: Double { 0.72 }
-    private var blackOpacity: Double { 0.84 }
-
     var body: some View {
         if reduceTransparency {
             Color(nsColor: .windowBackgroundColor)
@@ -645,20 +720,12 @@ struct SettingsWindowSurface: View {
             ZStack {
                 settingsGlass
 
+                // Full-strength blur and a heavy wash: the desktop's colour
+                // comes through, the text of windows behind does not.
                 if colorScheme == .dark {
-                    LinearGradient(
-                        stops: [
-                            .init(color: Color.black.opacity(blackOpacity), location: 0),
-                            .init(color: Color.black.opacity(blackOpacity * 0.92), location: 0.58),
-                            .init(color: Color.black.opacity(0.68), location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                    Color.black.opacity(0.68)
                 } else {
-                    // Nearly solid in light mode. A thin white wash left the
-                    // window behind readable through the glass.
-                    Color(nsColor: .windowBackgroundColor).opacity(0.94)
+                    Color(red: 0.98, green: 0.976, blue: 0.965).opacity(0.62)
                 }
             }
         }
@@ -670,14 +737,11 @@ struct SettingsWindowSurface: View {
             if #available(macOS 26.0, *) {
                 Color.clear
                     .glassEffect(.regular, in: .rect(cornerRadius: 0))
-                    .opacity(0.34 + (glassIntensity * 0.66))
+                Rectangle().fill(.thickMaterial)
             } else {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .opacity(0.34 + (glassIntensity * 0.66))
+                Rectangle().fill(.thickMaterial)
             }
 
-            Color.black.opacity(colorScheme == .dark ? 0.035 + (glassIntensity * 0.145) : 0)
         }
     }
 }
@@ -685,8 +749,6 @@ struct SettingsWindowSurface: View {
 struct SettingsContentPaneBackground: View {
     var reduceTransparency: Bool
     var colorScheme: ColorScheme
-
-    private var intensity: Double { 0.72 }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -696,20 +758,169 @@ struct SettingsContentPaneBackground: View {
             } else if #available(macOS 26.0, *) {
                 Color.clear
                     .glassEffect(.regular, in: shape)
-                    .opacity(0.34 + (intensity * 0.66))
             } else {
-                shape
-                    .fill(.ultraThinMaterial)
-                    .opacity(0.34 + (intensity * 0.66))
+                shape.fill(.thickMaterial)
             }
 
             if !reduceTransparency {
-                shape.fill(
-                    colorScheme == .dark
-                        ? Color.black.opacity(0.46)
-                        : Color.white.opacity(0.10 + (intensity * 0.18))
-                )
+                shape.fill(colorScheme == .dark ? Color.black.opacity(0.3) : Color.white.opacity(0.4))
             }
+        }
+    }
+}
+
+// MARK: - Bits
+
+/// The Bits store: every optional feature, with a switch, a way to its page,
+/// and credit for the project it came from.
+private struct BitsSettingsPane: View {
+    @ObservedObject var settings: NanoSettings
+    @ObservedObject var viewModel: IslandViewModel
+    let open: (SettingsDestination) -> Void
+
+    var body: some View {
+        SettingsPage(
+            title: "Bits",
+            subtitle: "Optional features. Each stays off, and downloads nothing, until you turn it on.",
+            trailing: AnyView(
+                Text("\(NanoBit.all.filter { settings.isEnabled($0.module) }.count) of \(NanoBit.all.count) on")
+                    .font(.system(size: 11.5))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
+            ),
+            plainHeader: true
+        ) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(NanoBit.all) { bit in
+                    BitCard(bit: bit, settings: settings, viewModel: viewModel, open: open)
+                        .settingsAnchor("bit.\(bit.module.rawValue)")
+                }
+            }
+
+            SettingsSection("Request a Bit") {
+                HStack(spacing: 12) {
+                    SettingsIconTile(symbol: "plus.square.dashed", size: 34)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Suggest an open-source project")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("Open an issue on GitHub with the project, what it would do, and how it could look in Nano.")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Request a Bit") { NSWorkspace.shared.open(NanoLinks.requestBit) }
+                        .buttonStyle(.nano(.quiet))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+            }
+            .settingsAnchor("bits.request")
+        }
+    }
+}
+
+/// A Bit on the Bits page: its live view over its colours, then what it is,
+/// who made it, and a way to its page. Off dims the view.
+private struct BitCard: View {
+    let bit: NanoBit
+    @ObservedObject var settings: NanoSettings
+    @ObservedObject var viewModel: IslandViewModel
+    let open: (SettingsDestination) -> Void
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let module = bit.module
+        let on = settings.isEnabled(module)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack {
+                SettingsGlow(colors: SettingsStageGlow.bit(module)).opacity(0.45)
+                Rectangle().fill(.ultraThinMaterial).opacity(0.6)
+                art
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 0, maxWidth: .infinity)
+                    // Laid out at full width, then drawn a little smaller so
+                    // three rows fit the 92 pt strip.
+                    .scaleEffect(0.86)
+                    .allowsHitTesting(false)
+            }
+            .frame(height: 92)
+            .frame(minWidth: 0, maxWidth: .infinity)
+            .clipped()
+            .opacity(on ? 1 : 0.4)
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1) }
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(module.title).font(.system(size: 13, weight: .semibold))
+                    Spacer(minLength: 8)
+                    SettingsModuleSwitch(module: module, settings: settings)
+                }
+                Text(module.featureDescription)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                HStack(spacing: 8) {
+                    if let source = bit.source {
+                        credit(source)
+                    } else {
+                        Text("Made by Nano").font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                    }
+                    Spacer(minLength: 8)
+                    if let page = SettingsDestination.page(for: module) {
+                        Button("Settings") { open(page) }
+                            .buttonStyle(.nano(.quiet))
+                            .accessibilityLabel("\(module.title) settings")
+                    }
+                }
+            }
+            .padding(12)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.04), in: shape)
+        .background(colorScheme == .dark ? Color.clear : Color.white.opacity(0.45), in: shape)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.1 : 0.08), lineWidth: 0.5) }
+    }
+
+    @ViewBuilder
+    private var art: some View {
+        switch bit.module {
+        case .agents: AgentStageArt(sessions: viewModel.sessionStore)
+        case .voiceDictation: QuillStageArt(settings: settings, history: viewModel.voiceDictation.history)
+        case .cue: CueStageArt(store: viewModel.cueStore)
+        case .mixer: MixerStageArt(store: viewModel.mixerStore)
+        case .storage: StorageStageArt(store: viewModel.storageStore, measures: settings.isEnabled(.storage))
+        case .snap:
+            // Four fit a half-width card; the page shows all of them.
+            HStack(spacing: 6) {
+                ForEach(SnapLayout.all.prefix(4)) { layout in
+                    SnapLayoutTile(layout: layout)
+                        .environment(\.colorScheme, .dark)
+                        .background(.black, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+            }
+            .fixedSize()
+            .accessibilityHidden(true)
+        default: EmptyView()
+        }
+    }
+
+    private func credit(_ source: NanoBit.Source) -> some View {
+        HStack(spacing: 6) {
+            Image(source.avatar)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 16, height: 16)
+                .clipShape(Circle())
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+                .accessibilityHidden(true)
+            Link("\(source.project) (\(source.license))", destination: source.repository)
+                .font(.system(size: 11.5))
+                .lineLimit(1)
         }
     }
 }
@@ -724,14 +935,32 @@ private struct GeneralSettingsPane: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let features: [NanoModuleID] = [.music, .calendar, .weather, .timer, .camera, .tray]
-    private let addOns: [NanoModuleID] = [.agents, .voiceDictation, .cue, .mixer]
 
     var body: some View {
-        SettingsPage(title: "General", symbol: "gearshape", subtitle: "How Nano opens, and what it shows.") {
+        SettingsPage(
+            title: "General",
+            subtitle: "How Nano opens, and what it shows.",
+            trailing: AnyView(
+                Button("Replay setup") {
+                    NotificationCenter.default.post(name: .nanoReplayOnboarding, object: nil)
+                }
+                .buttonStyle(.nano(.quiet))
+                .help("Walk through features and Bits again. Your settings stay.")
+                .settingsAnchor("setup.replay")
+            ),
+            art: AnyView(GeneralStageArt(
+                settings: settings,
+                permissions: permissions,
+                updates: viewModel.updateChecker,
+                loginItem: viewModel.loginItem,
+                features: features,
+                toggle: toggle
+            ))
+        ) {
             if !permissions.missing.isEmpty {
                 SettingsBanner(
                     title: "\(permissions.missing.count) permission\(permissions.missing.count == 1 ? "" : "s") not granted",
-                    detail: blockedDetail,
+                    detail: permissions.blockedSummary,
                     action: "Review"
                 ) { open(.permissions) }
             }
@@ -771,91 +1000,93 @@ private struct GeneralSettingsPane: View {
                 .settingsAnchor("open.autoHide")
             }
 
-            SettingsSection(
-                "Shown in the island",
-                trailing: "\(features.filter(settings.isEnabled).count) of \(features.count) on"
-            ) {
+            if settings.isEnabled(.music) {
+                SettingsSection("Music") {
+                    SettingsRow("Player", subtitle: "Which app the island's music controls follow.") {
+                        Picker("Player", selection: $settings.preferredMediaPlayer) {
+                            Text("Automatic").tag(MediaPlayerKind?.none)
+                            ForEach(MediaPlayerKind.allCases) { player in
+                                Text(player.title).tag(Optional(player))
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .controlSize(.small)
+                        .fixedSize()
+                    }
+                    .settingsAnchor("music.player")
+                }
+            }
+        }
+    }
+
+    private func toggle(_ module: NanoModuleID) {
+        withAnimation(SettingsMotion.accordion(reduceMotion)) {
+            settings.setEnabled(!settings.isEnabled(module), for: module)
+        }
+    }
+}
+
+/// General's stage art: the island's features as chips to switch, then the
+/// version and how Nano opens.
+private struct GeneralStageArt: View {
+    @ObservedObject var settings: NanoSettings
+    @ObservedObject var permissions: NanoPermissionMonitor
+    @ObservedObject var updates: NanoUpdateChecker
+    @ObservedObject var loginItem: NanoLoginItem
+    let features: [NanoModuleID]
+    let toggle: (NanoModuleID) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 6) {
                 ForEach(features, id: \.self) { module in
-                    featureRow(module)
+                    chip(module)
                         .settingsAnchor("feature.\(module.rawValue)")
                 }
             }
-
-            SettingsSection("Add-ons", footer: "Each add-on gets its own page in the sidebar while it's on.") {
-                ForEach(addOns, id: \.self) { module in
-                    SettingsRow(module.title, symbol: module.symbol, subtitle: module.featureDescription) {
-                        if settings.isEnabled(module), let page = page(for: module) {
-                            Button("Settings…") { open(page) }
-                                .controlSize(.small)
-                        }
-                        moduleToggle(module)
-                    }
-                    .settingsAnchor("addon.\(module.rawValue)")
-                }
-            }
-
-            SettingsSection {
-                SettingsRow("Replay setup", subtitle: "Walk through features and add-ons again. Your settings stay.") {
-                    Button("Replay") {
-                        NotificationCenter.default.post(name: .nanoReplayOnboarding, object: nil)
-                    }
-                    .controlSize(.small)
-                }
-                .settingsAnchor("setup.replay")
-            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Shown in the island: \(features.filter(settings.isEnabled).count) of \(features.count) on")
+            SettingsStageFacts(facts: facts)
         }
     }
 
-    @ViewBuilder
-    private func featureRow(_ module: NanoModuleID) -> some View {
-        let blocker = settings.isEnabled(module) ? requiredPermission(module).flatMap { kind in
-            permissions.missing.contains(kind) ? kind : nil
-        } : nil
-        // A Mac with no camera has nothing to preview. The switch stays usable
-        // only to turn the feature off.
+    private func chip(_ module: NanoModuleID) -> some View {
+        let on = settings.isEnabled(module)
+        let blocker = on ? requiredPermission(module).flatMap { permissions.missing.contains($0) ? $0 : nil } : nil
+        // A Mac with no camera has nothing to preview. The chip can only turn it off.
         let noCamera = module == .camera && permissions.state(for: .camera) == .unavailable
-
-        SettingsRow(
-            module.title,
+        let help = noCamera ? "No camera is connected to this Mac."
+            : blocker.map { "\(module.title) needs \($0.title) access" }
+            ?? "\(module.title): \(on ? "on" : "off"). Click to switch."
+        return SettingsStageChip(
+            title: module.title,
             symbol: module.symbol,
-            subtitle: noCamera
-                ? "No camera is connected to this Mac."
-                : (blocker.map { "Needs \($0.title) access" } ?? module.featureDescription),
-            subtitleIsWarning: blocker != nil
-        ) {
-            if let blocker {
-                Button("Grant") { permissions.handle(blocker) }
-                    .controlSize(.small)
-            }
-            if module == .music, settings.isEnabled(.music) {
-                Picker("Player", selection: $settings.preferredMediaPlayer) {
-                    Text("Automatic").tag(MediaPlayerKind?.none)
-                    ForEach(MediaPlayerKind.allCases) { player in
-                        Text(player.title).tag(Optional(player))
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .controlSize(.small)
-                .fixedSize()
-                .help("Preferred music player")
-            }
-            moduleToggle(module)
-                .disabled(noCamera && !settings.isEnabled(module))
-        }
+            isOn: on,
+            needsAttention: blocker != nil,
+            help: help
+        ) { toggle(module) }
+        .disabled(noCamera && !on)
+        .accessibilityLabel(module.title)
+        .accessibilityValue(on ? (blocker == nil ? "On" : "On, needs \(blocker!.title) access") : "Off")
+        .accessibilityAddTraits(.isToggle)
     }
 
-    private func moduleToggle(_ module: NanoModuleID) -> some View {
-        Toggle(module.title, isOn: Binding(
-            get: { settings.isEnabled(module) },
-            set: { enabled in
-                withAnimation(SettingsMotion.accordion(reduceMotion)) {
-                    settings.setEnabled(enabled, for: module)
-                }
-            }
-        ))
-        .labelsHidden()
-        .toggleStyle(HeroSwitchToggleStyle(showsLabel: false))
+    private var facts: [SettingsStageFact] {
+        var facts = [SettingsStageFact(value: "Nano \(NanoAppInfo.version)", label: updateLabel)]
+        facts.append(.init(label: loginItem.isEnabled || loginItem.needsApproval ? "Opens at login" : "Opens when you launch it"))
+        facts.append(.init(label: settings.followActiveDisplay ? "Follows the active display" : "Stays on one display"))
+        return facts
+    }
+
+    private var updateLabel: String {
+        switch updates.status {
+        case .available(let update): "· \(update.version) is out"
+        case .checking: "checking for updates"
+        case .failed: "couldn't check for updates"
+        case .current, .noReleases: "up to date"
+        case .idle: ""
+        }
     }
 
     private func requiredPermission(_ module: NanoModuleID) -> NanoPermissionKind? {
@@ -865,52 +1096,6 @@ private struct GeneralSettingsPane: View {
         case .camera: .camera
         default: nil
         }
-    }
-
-    private func page(for module: NanoModuleID) -> SettingsDestination? {
-        switch module {
-        case .agents: .agents
-        case .voiceDictation: .voiceDictation
-        case .cue: .cue
-        case .mixer: .mixer
-        default: nil
-        }
-    }
-
-    /// Names what the missing permissions switch off, most noticeable first.
-    private var blockedDetail: String {
-        let order: [NanoPermissionKind] = [
-            .calendar, .location, .microphone, .fullDisk, .camera,
-            .accessibility, .automation, .bluetooth, .contacts, .screenRecording, .reminders,
-        ]
-        let blocked = order.filter(permissions.missing.contains).map { kind in
-            switch kind {
-            case .calendar: "Calendar"
-            case .location: "weather"
-            case .microphone: "dictation"
-            case .camera: "the camera preview"
-            case .fullDisk: "macOS notifications"
-            case .accessibility: "auto-paste"
-            case .automation: "music controls"
-            case .bluetooth: "accessory alerts"
-            case .contacts: "sender photos"
-            case .screenRecording: "Sketch"
-            case .reminders: "Reminders sync"
-            }
-        }
-        guard !blocked.isEmpty else { return "" }
-        let named = Array(blocked.prefix(3))
-        let rest = blocked.count - named.count
-        var list: String
-        if rest > 0 {
-            list = named.joined(separator: ", ") + " and \(rest) more"
-        } else if named.count == 1 {
-            list = named[0]
-        } else {
-            list = named.dropLast().joined(separator: ", ") + " and " + named[named.count - 1]
-        }
-        list = list.prefix(1).uppercased() + list.dropFirst()
-        return list + (blocked.count == 1 ? " is" : " are") + " off until you grant access."
     }
 }
 
@@ -929,11 +1114,9 @@ private struct IslandSettingsPane: View {
     var body: some View {
         SettingsPage(
             title: "Island",
-            symbol: SettingsDestination.island.symbol,
-            subtitle: "Shape, size and surface. The preview follows what you change."
+            subtitle: "Shape, size and surface. The preview follows what you change.",
+            art: AnyView(IslandLivePreview(settings: settings, focus: focus, idleSize: viewModel.idleIslandSize))
         ) {
-            IslandLivePreview(settings: settings, focus: focus, idleSize: viewModel.idleIslandSize)
-
             VStack(alignment: .leading, spacing: 18) {
                     SettingsSection {
                         SettingsRow("Shape") {
@@ -1162,12 +1345,20 @@ private enum IslandPreviewFocus {
 /// 300), drawn with the live appearance values.
 private struct IslandLivePreview: View {
     @ObservedObject var settings: NanoSettings
-    let focus: IslandPreviewFocus
+    var focus: IslandPreviewFocus = .surface
     /// The closed island's size on this display.
     let idleSize: CGSize
 
     private var attached: Bool { settings.placement == .attached }
-    private let sceneHeight: CGFloat = 230
+    /// Tall enough for the open island and its bar, plus the floating gap.
+    private var sceneHeight: CGFloat {
+        let islandHeight = ((attached ? 22 : 0) + DashboardLayout.fullHeight + DashboardLayout.inset * 2) * islandScale
+        let top: CGFloat = attached ? 0 : 20 + settings.islandGeometry.floatingTopOffset
+        return max(180, top + islandHeight + (IslandChromeMetrics.gap + IslandChromeMetrics.height) * barScale + 22)
+    }
+    /// The real bar at the island's half scale is too small to read, so the
+    /// preview draws it a little larger.
+    private let barScale: CGFloat = 0.7
     private let islandWidth: CGFloat = 380
     private var islandScale: CGFloat { islandWidth / 760 }
 
@@ -1202,7 +1393,12 @@ private struct IslandLivePreview: View {
                     if focus.showsIdleIsland {
                         idleIsland
                     } else {
-                        island
+                        VStack(spacing: IslandChromeMetrics.gap * barScale) {
+                            island
+                            ChromeBarPreview(settings: settings)
+                                .scaleEffect(barScale, anchor: .top)
+                                .frame(height: IslandChromeMetrics.height * barScale, alignment: .top)
+                        }
                     }
                 }
                 .padding(.top, attached ? 0 : 20 + settings.islandGeometry.floatingTopOffset)
@@ -1303,6 +1499,47 @@ private struct IslandLivePreview: View {
     }
 }
 
+/// The pill under the open island as it is now: Home, then the saved buttons
+/// whose features are on, beside Settings and Pin. Drawn only, never pressed.
+private struct ChromeBarPreview: View {
+    @ObservedObject var settings: NanoSettings
+
+    var body: some View {
+        let modules = settings.visibleChromeButtons
+        HStack(spacing: IslandChromeMetrics.clusterGap) {
+            IslandChromeBar(homeSelected: true, homeEnabled: false, modules: modules, onHome: {})
+                .frame(width: IslandChromeMetrics.pillWidth(items: 1 + modules.count), height: IslandChromeMetrics.height)
+                .background { surface }
+            HStack(spacing: 8) {
+                Image(systemName: "gearshape")
+                Image(systemName: "pin")
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: IslandChromeMetrics.utilityWidth, height: IslandChromeMetrics.height)
+            .background { surface }
+        }
+        .allowsHitTesting(false)
+        .animation(.easeOut(duration: 0.2), value: modules)
+        .accessibilityElement()
+        .accessibilityLabel("Buttons under the island: " + (["Home"] + modules.map(\.title)).joined(separator: ", "))
+    }
+
+    private var surface: some View {
+        IslandSurfaceBackground(
+            appearance: settings.appearance,
+            blackOpacity: settings.blackOpacity,
+            glassIntensity: settings.blurIntensity,
+            gradientMidpoint: settings.gradientMidpoint,
+            surfaceColor: settings.surfaceColor,
+            glassTintColor: settings.glassTintColor,
+            cornerRadius: IslandChromeMetrics.height / 2
+        )
+        .clipShape(Capsule())
+        .overlay { Capsule().strokeBorder(Color.white.opacity(settings.appearance == .solidBlack ? 0.08 : 0.2), lineWidth: 1) }
+    }
+}
+
 // MARK: - Dashboard
 
 private struct DashboardSettingsPane: View {
@@ -1313,45 +1550,283 @@ private struct DashboardSettingsPane: View {
     var body: some View {
         SettingsPage(
             title: "Dashboard",
-            symbol: SettingsDestination.dashboard.symbol,
-            subtitle: "Drag features into slots, or click a slot to choose.",
+            subtitle: "What the open island shows. Drag features into slots, or click a slot to choose.",
             trailing: AnyView(HStack(spacing: 8) {
-                Button("Restore Default") { confirmingRestore = true }
+                Button("Restore default") { confirmingRestore = true }
+                    .buttonStyle(.nano(.quiet))
                     .confirmationDialog("Restore the default dashboard?", isPresented: $confirmingRestore) {
                         Button("Restore default", role: .destructive) { settings.resetDashboardLayout() }
                     } message: {
-                        Text("Your current layout is replaced.")
+                        Text("Your current layout is replaced. Buttons under the island stay as they are.")
                     }
                 Button(viewModel.phase == .pinnedDashboard ? "Close Dashboard" : "Open Dashboard") {
                     viewModel.togglePinnedDashboard()
                 }
-                .buttonStyle(.borderedProminent)
-            }
-            .controlSize(.small))
+                .buttonStyle(.nano(.primary))
+            })
         ) {
-            SettingsCard {
+            SettingsSection("Slots") {
                 DashboardEditor(settings: settings, viewModel: viewModel)
+                    .padding(SettingsRowMetrics.horizontalPadding)
             }
             .settingsAnchor("dashboard.editor")
+
+            ChromeButtonsEditor(settings: settings)
+                .settingsAnchor("dashboard.buttons")
         }
+    }
+}
+
+/// "Buttons under the island": Home first and fixed, then the saved buttons,
+/// reordered by dragging or from each row's menu.
+private struct ChromeButtonsEditor: View {
+    @ObservedObject var settings: NanoSettings
+    @State private var dragging: NanoModuleID?
+
+    private var count: Int { 1 + settings.chromeButtons.count }
+    private var total: Int { 1 + NanoSettings.maxChromeButtons }
+    private var hidden: Int { settings.chromeButtons.count - settings.visibleChromeButtons.count }
+
+    var body: some View {
+        SettingsSection(
+            "Buttons under the island",
+            trailing: settings.chromeButtons.count > 1 ? "Drag to reorder" : nil,
+            footer: "Up to \(total) fit under the island. A feature that's off can't be added until you turn it on. With a row selected, ⌥↑ and ⌥↓ move it."
+        ) {
+            SettingsRow(
+                "Home",
+                symbol: "house.fill",
+                subtitle: "Back to the dashboard",
+                leading: AnyView(handle(locked: true))
+            ) {
+                Text("Always first")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+            }
+
+            ForEach(Array(settings.chromeButtons.enumerated()), id: \.element) { index, module in
+                row(module, index: index)
+            }
+
+            HStack(spacing: 10) {
+                addMenu
+                Spacer()
+                Text(hidden > 0 ? "\(count) of \(total), \(hidden) hidden" : "\(count) of \(total)")
+                    .font(.system(size: 11.5))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
+            .frame(minHeight: 44)
+        }
+    }
+
+    private func row(_ module: NanoModuleID, index: Int) -> some View {
+        let on = settings.isEnabled(module)
+        let isBit = [NanoModuleID.cue, .mixer, .storage].contains(module)
+        return SettingsRow(
+            module.title,
+            symbol: module.symbol,
+            subtitle: on ? module.featureDescription : "Off in \(isBit ? "Bits" : "General"), so it's hidden for now.",
+            leading: AnyView(handle(locked: false))
+        ) {
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) { settings.removeChromeButton(module) }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .frame(width: 22, height: 22)
+                    .background(Color.primary.opacity(0.08), in: Circle())
+            }
+            .buttonStyle(.nanoPress)
+            .foregroundStyle(.secondary)
+            .help("Remove \(module.title)")
+            .accessibilityLabel("Remove \(module.title)")
+        }
+        .opacity(on ? 1 : 0.6)
+        .opacity(dragging == module ? 0.4 : 1)
+        .background(Color.primary.opacity(0.001))
+        .onDrag {
+            dragging = module
+            return NSItemProvider(object: module.rawValue as NSString)
+        }
+        .onDrop(of: [.text], delegate: ChromeButtonDrop(target: module, settings: settings, dragging: $dragging))
+        .task(id: dragging == module) {
+            // A drag that's cancelled or dropped off the rows never calls
+            // performDrop, so clear it once the button is up.
+            guard dragging == module else { return }
+            while !Task.isCancelled, dragging == module {
+                try? await Task.sleep(for: .milliseconds(150))
+                if NSEvent.pressedMouseButtons & 1 == 0 { dragging = nil }
+            }
+        }
+        .contextMenu {
+            Button("Move up") { move(module, by: -1) }.disabled(index == 0)
+            Button("Move down") { move(module, by: 1) }.disabled(index == settings.chromeButtons.count - 1)
+            Divider()
+            Button("Remove \(module.title)") {
+                withAnimation(.easeOut(duration: 0.18)) { settings.removeChromeButton(module) }
+            }
+        }
+        .focusable()
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: .down) { press in
+            guard press.modifiers.contains(.option) else { return .ignored }
+            move(module, by: press.key == .upArrow ? -1 : 1)
+            return .handled
+        }
+        .accessibilityAction(named: "Move up") { move(module, by: -1) }
+        .accessibilityAction(named: "Move down") { move(module, by: 1) }
+    }
+
+    private func move(_ module: NanoModuleID, by offset: Int) {
+        guard let index = settings.chromeButtons.firstIndex(of: module) else { return }
+        withAnimation(.easeOut(duration: 0.18)) { settings.moveChromeButton(module, to: index + offset) }
+    }
+
+    private func handle(locked: Bool) -> some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(.tertiary)
+            .opacity(locked ? 0.35 : 1)
+            .accessibilityHidden(true)
+    }
+
+    private var addMenu: some View {
+        let free = NanoSettings.chromeButtonChoices.filter { !settings.chromeButtons.contains($0) }
+        let bits: [NanoModuleID] = [.cue, .mixer, .storage]
+        return Menu {
+            Section("Features") {
+                ForEach(free.filter { !bits.contains($0) }, id: \.self) { menuItem($0, offIn: "General") }
+            }
+            Section("Bits") {
+                ForEach(free.filter(bits.contains), id: \.self) { menuItem($0, offIn: "Bits") }
+            }
+        } label: {
+            Label("Add button", systemImage: "plus")
+        }
+        .menuStyle(.button)
+        .buttonStyle(.nano(.quiet))
+        .fixedSize()
+        .disabled(settings.chromeButtons.count >= NanoSettings.maxChromeButtons || free.isEmpty)
+        .help(settings.chromeButtons.count >= NanoSettings.maxChromeButtons ? "All \(total) places are taken. Remove one to add another." : "Add a button under the island")
+    }
+
+    @ViewBuilder
+    private func menuItem(_ module: NanoModuleID, offIn page: String) -> some View {
+        let on = settings.isEnabled(module)
+        Button {
+            withAnimation(.easeOut(duration: 0.18)) { settings.addChromeButton(module) }
+        } label: {
+            Label(on ? module.title : "\(module.title), off in \(page)", systemImage: module.symbol)
+        }
+        .disabled(!on)
+    }
+}
+
+/// Moves the dragged button to the row it's over, live, so the list shows
+/// where it will land.
+private struct ChromeButtonDrop: DropDelegate {
+    let target: NanoModuleID
+    let settings: NanoSettings
+    @Binding var dragging: NanoModuleID?
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging, dragging != target,
+              let index = settings.chromeButtons.firstIndex(of: target) else { return }
+        withAnimation(.easeOut(duration: 0.18)) { settings.moveChromeButton(dragging, to: index) }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        dragging = nil
+        return true
     }
 }
 
 // MARK: - Notifications
 
+/// The pages Notifications drills into, for events with their own settings.
+private enum NotificationDrill {
+    case system, mediaKeys
+}
+
 private struct NotificationSettingsPane: View {
     @ObservedObject var settings: NanoSettings
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject var permissions: NanoPermissionMonitor
+    @State private var drill: NotificationDrill?
+    /// Into a page slides left, back out slides right.
+    @State private var drillingIn = true
+    @Environment(\.settingsHighlight) private var highlight
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        SettingsPage(
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 0) {
+                Color.clear.frame(height: 0).id(Self.top)
+                drillContent
+            }
+            .onChange(of: drill) { _, _ in proxy.scrollTo(Self.top, anchor: .top) }
+        }
+    }
+
+    private static let top = "notif.top"
+
+    private var drillContent: some View {
+        Group {
+            switch drill {
+            case .system:
+                SystemNotificationSettingsPage(settings: settings, viewModel: viewModel) { go(nil) }
+            case .mediaKeys:
+                MediaKeySettingsPage(settings: settings, viewModel: viewModel) { go(nil) }
+            case nil:
+                eventList
+            }
+        }
+        .id(drill)
+        .transition(drillTransition)
+        // Search for a drilled setting opens its page; anything else on
+        // Notifications comes back to the list.
+        .onChange(of: highlight, initial: true) { _, target in
+            guard let target, target.hasPrefix("notif.") else { return }
+            drill = target == "notif.mediaKeys" ? .mediaKeys
+                : target.hasPrefix("notif.system.") ? .system : nil
+        }
+    }
+
+    private var drillTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        let lead: Edge = drillingIn ? .trailing : .leading
+        let trail: Edge = drillingIn ? .leading : .trailing
+        return .asymmetric(insertion: .move(edge: lead), removal: .move(edge: trail))
+    }
+
+    private func go(_ page: NotificationDrill?) {
+        // The page leaving keeps the transition it last drew with, so the
+        // direction has to land a frame before the page changes.
+        drillingIn = page != nil
+        Task { @MainActor in
+            withAnimation(NanoMotion.smooth(0.32)) { drill = page }
+        }
+    }
+
+    private var eventList: some View {
+        let sources = visibleSources
+        let on = sources.filter(settings.isNotificationEnabled).count
+        var facts = [SettingsStageFact(value: "\(on) of \(sources.count)", label: "on")]
+        if settings.isEnabled(.agents) {
+            facts.append(.init(label: "Agent updates stay six seconds. Approvals and questions stay until you answer."))
+        }
+        return SettingsPage(
             title: "Notifications",
-            symbol: "bell",
-            subtitle: "Events that open the island on their own. Click a preview to see it live."
+            subtitle: "Events that open the island on their own. Click a preview to see it live.",
+            glow: SettingsStageGlow.notifications,
+            art: AnyView(NotificationStageCard(center: viewModel.notificationCenter)),
+            facts: facts
         ) {
             SettingsSection("Events") {
-                ForEach(visibleSources, id: \.self) { source in
+                ForEach(sources, id: \.self) { source in
                     let needsAccess = source == .system && permissions.missing.contains(.fullDisk)
                     SettingsRow(
                         source.title,
@@ -1366,26 +1841,43 @@ private struct NotificationSettingsPane: View {
                         ))
                         .labelsHidden()
                         .toggleStyle(HeroSwitchToggleStyle(showsLabel: false))
+                        chevron(source)
                     }
                     .settingsAnchor("notif.\(source.rawValue)")
                 }
             }
-
-            if settings.isNotificationEnabled(.volume) || settings.isNotificationEnabled(.brightness) {
-                MediaKeySettingsCard(settings: settings, viewModel: viewModel)
-                    .settingsAnchor("notif.mediaKeys")
-            }
-
-            if settings.isNotificationEnabled(.system) {
-                SystemNotificationSettingsCard(settings: settings, viewModel: viewModel)
-            }
-
-            if settings.isEnabled(.agents) {
-                Text("Agent updates stay for six seconds. Approvals and questions stay until you answer.")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-            }
         }
+    }
+
+    /// Every row keeps the slot, so the switches line up.
+    @ViewBuilder
+    private func chevron(_ source: IslandNotificationSource) -> some View {
+        if let page = drillPage(source) {
+            Button { go(page) } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.nanoPress)
+            .help("\(drillTitle(page)) settings")
+            .accessibilityLabel("\(drillTitle(page)) settings")
+        } else {
+            Color.clear.frame(width: 20, height: 28).accessibilityHidden(true)
+        }
+    }
+
+    private func drillPage(_ source: IslandNotificationSource) -> NotificationDrill? {
+        switch source {
+        case .system: .system
+        case .volume, .brightness: .mediaKeys
+        default: nil
+        }
+    }
+
+    private func drillTitle(_ page: NotificationDrill) -> String {
+        page == .system ? "macOS notifications" : "Media keys"
     }
 
     private func summary(_ source: IslandNotificationSource) -> String {
@@ -1489,58 +1981,176 @@ private struct NotificationSettingsPane: View {
     }
 }
 
-/// Everything specific to mirroring macOS notifications: access, quiet
-/// rules, iMessage extras, and the per-app mute list.
-private struct MediaKeySettingsCard: View {
+/// The newest real notification, drawn as it lands on the island. Message
+/// text stays out of Settings: a macOS notification shows only its app.
+private struct NotificationStageCard: View {
+    @ObservedObject var center: IslandNotificationCenter
+
+    var body: some View {
+        let latest = center.recents.first
+        HStack(spacing: 11) {
+            Group {
+                if let latest {
+                    NotificationHistoryIcon(notification: latest)
+                } else {
+                    Image(systemName: "bell.badge")
+                        .font(.system(size: 14, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(latest.map(headline) ?? "Nothing has landed yet")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .lineLimit(1)
+                Text(detail(latest))
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(width: 380, height: 58)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+        }
+        .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(latest.map { "Latest notification: \(headline($0)), \(detail($0))" } ?? "No notifications yet")
+    }
+
+    private func headline(_ item: IslandNotification) -> String {
+        item.systemContent?.appName ?? item.title
+    }
+
+    private func detail(_ item: IslandNotification?) -> String {
+        guard let item else { return "Events you turn on below land here. Click a preview to try one." }
+        if item.systemContent != nil { return "macOS notification" }
+        return item.subtitle ?? item.source.title
+    }
+}
+
+/// "‹ Notifications" above a drilled page's own title.
+private struct NotificationDrillPage<Trailing: View, Content: View>: View {
+    let title: String
+    let subtitle: String
+    let back: () -> Void
+    @ViewBuilder let trailing: Trailing
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button(action: back) {
+                HStack(spacing: 3) {
+                    Image(systemName: "chevron.left").font(.system(size: 11, weight: .semibold))
+                        .accessibilityHidden(true)
+                    Text("Notifications")
+                }
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(SettingsChrome.accent)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.nanoPress)
+            .keyboardShortcut("[", modifiers: .command)
+            .help("Back to Notifications")
+            .accessibilityLabel("Back to Notifications")
+            SettingsPage(title: title, subtitle: subtitle, trailing: AnyView(trailing), plainHeader: true) {
+                content
+            }
+        }
+    }
+}
+
+private struct MediaKeySettingsPage: View {
     @ObservedObject var settings: NanoSettings
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject private var interceptor: MediaKeyInterceptor
+    let back: () -> Void
 
-    init(settings: NanoSettings, viewModel: IslandViewModel) {
+    init(settings: NanoSettings, viewModel: IslandViewModel, back: @escaping () -> Void) {
         self.settings = settings
         self.viewModel = viewModel
+        self.back = back
         _interceptor = ObservedObject(wrappedValue: viewModel.mediaKeyInterceptor)
     }
 
     var body: some View {
-        SettingsCard(spacing: 12) {
-            SettingsGroupTitle(
-                title: "Media keys",
-                detail: "Let Nano handle the volume and brightness keys so only its HUD appears."
-            )
-
-            Toggle(isOn: $settings.hudReplacesSystemHUD) {
-                labeled("Replace the macOS HUD", replaceDetail)
-            }
-            .onChange(of: settings.hudReplacesSystemHUD) { _, on in
-                if on { NanoAccessibilityPermission.requestIfNeeded() }
-            }
-            if interceptor.status == .needsAccessibility {
-                Button("Open Accessibility Settings") {
-                    NanoAccessibilityPermission.requestIfNeeded()
-                }
-                .font(.system(size: 12))
+        NotificationDrillPage(
+            title: "Media keys",
+            subtitle: "Volume and brightness share these. Nano can take the keys so only its HUD appears.",
+            back: back
+        ) {
+            EmptyView()
+        } content: {
+            SettingsSection("Events") {
+                eventToggle(.volume)
+                eventToggle(.brightness)
             }
 
-            if settings.hudReplacesSystemHUD {
-                let noAdjustableDisplay = DisplayBrightnessService.controllableDisplay == nil
-                Toggle(isOn: $settings.hudReplacesVolumeKeys) {
-                    labeled("Volume keys", "Including mute. Option-Shift steps in quarter increments, like macOS.")
+            SettingsSection("Keys") {
+                SettingsRow(
+                    "Replace the macOS HUD",
+                    subtitle: replaceDetail,
+                    subtitleIsWarning: interceptor.status == .needsAccessibility || interceptor.status == .failed
+                ) {
+                    if interceptor.status == .needsAccessibility {
+                        Button("Grant") { NanoAccessibilityPermission.requestIfNeeded() }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                    }
+                    switchFor($settings.hudReplacesSystemHUD, "Replace the macOS HUD")
                 }
-                Toggle(isOn: $settings.hudReplacesBrightnessKeys) {
-                    labeled(
-                        "Brightness keys",
-                        noAdjustableDisplay
-                            ? "No adjustable display found, so macOS keeps handling these keys."
-                            : "Adjusts the built-in display."
+                .onChange(of: settings.hudReplacesSystemHUD) { _, on in
+                    if on { NanoAccessibilityPermission.requestIfNeeded() }
+                }
+                .settingsAnchor("notif.mediaKeys")
+
+                if settings.hudReplacesSystemHUD {
+                    let noAdjustableDisplay = DisplayBrightnessService.controllableDisplay == nil
+                    SettingsToggleRow(
+                        "Volume keys",
+                        subtitle: "Including mute. Option-Shift steps in quarter increments, like macOS.",
+                        isOn: $settings.hudReplacesVolumeKeys
                     )
-                }
-                .disabled(noAdjustableDisplay)
-                Toggle(isOn: $settings.hudVolumeFeedbackSound) {
-                    labeled("Play feedback sound", "The macOS tick when the volume changes.")
+                    SettingsToggleRow(
+                        "Brightness keys",
+                        subtitle: noAdjustableDisplay
+                            ? "No adjustable display found, so macOS keeps handling these keys."
+                            : "Adjusts the built-in display.",
+                        isOn: $settings.hudReplacesBrightnessKeys
+                    )
+                    .disabled(noAdjustableDisplay)
+                    .opacity(noAdjustableDisplay ? 0.45 : 1)
+                    SettingsToggleRow(
+                        "Play feedback sound",
+                        subtitle: "The macOS tick when the volume changes.",
+                        isOn: $settings.hudVolumeFeedbackSound
+                    )
                 }
             }
         }
+    }
+
+    private func eventToggle(_ source: IslandNotificationSource) -> some View {
+        SettingsToggleRow(
+            source.title,
+            symbol: source.symbol,
+            subtitle: source == .volume ? "Show the island when the volume keys change." : "Show the island when the brightness keys change.",
+            isOn: Binding(
+                get: { settings.isNotificationEnabled(source) },
+                set: { settings.setNotificationEnabled($0, for: source) }
+            )
+        )
+    }
+
+    private func switchFor(_ value: Binding<Bool>, _ label: String) -> some View {
+        Toggle(label, isOn: value)
+            .labelsHidden()
+            .toggleStyle(HeroSwitchToggleStyle(showsLabel: false))
     }
 
     private var replaceDetail: String {
@@ -1553,29 +2163,23 @@ private struct MediaKeySettingsCard: View {
             "Volume and brightness keys go to Nano first. Sliders in Control Center still show the Apple HUD."
         }
     }
-
-    private func labeled(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
 }
 
-private struct SystemNotificationSettingsCard: View {
+/// macOS notifications: access, how cards look, calls, iMessage, and the
+/// per-app mute list.
+private struct SystemNotificationSettingsPage: View {
     @ObservedObject var settings: NanoSettings
     @ObservedObject var viewModel: IslandViewModel
     @ObservedObject private var store: NotificationCenterStore
     @ObservedObject private var contacts: ContactPhotoProvider
     @ObservedObject private var suppressor: NativeBannerSuppressor
     @State private var tick = 0
+    let back: () -> Void
 
-    init(settings: NanoSettings, viewModel: IslandViewModel) {
+    init(settings: NanoSettings, viewModel: IslandViewModel, back: @escaping () -> Void) {
         self.settings = settings
         self.viewModel = viewModel
+        self.back = back
         _store = ObservedObject(wrappedValue: viewModel.notificationStore)
         _contacts = ObservedObject(wrappedValue: viewModel.contactPhotos)
         _suppressor = ObservedObject(wrappedValue: viewModel.bannerSuppressor)
@@ -1583,113 +2187,152 @@ private struct SystemNotificationSettingsCard: View {
 
     var body: some View {
         let _ = tick
-        SettingsCard(spacing: 12) {
-            accessRow
-            Divider()
-
-            Toggle(isOn: $settings.systemNotificationsShowBody) {
-                labeled("Show message text", "Display the body of each notification, not only its title.")
-            }
-            Toggle(isOn: $settings.systemNotificationsShowActions) {
-                labeled(
-                    "Show app buttons",
-                    "Complete, Archive, Snooze and other buttons the app registered appear on the card. They press the matching macOS banner button, so they work best with the banner visible."
-                )
-            }
-            Toggle(isOn: $settings.systemNotificationsHidePreviewsOnCamera) {
-                labeled(
-                    "Hide previews while the camera is on",
-                    "While any app is using the camera, as on a FaceTime or Zoom call, cards show only the app name. Sharing your screen without the camera is not covered."
-                )
-            }
-            .onChange(of: settings.systemNotificationsHidePreviewsOnCamera) { _, on in
-                if on { viewModel.cameraMonitor.start() } else { viewModel.cameraMonitor.stop() }
-            }
-            Toggle(isOn: $settings.systemNotificationsCatchUp) {
-                labeled(
-                    "Catch up after sleep or lock",
-                    "One \"While you were away\" card sums up what arrived while the Mac was asleep or locked. Tap it to open the Notifications history."
-                )
-            }
-            Toggle(isOn: $settings.systemNotificationsHideNativeBanner) {
-                labeled(
-                    "Handle notifications with Nano",
-                    NanoAccessibilityPermission.isTrusted
-                        ? "Keep agent actions in Nano and dismiss matching native banners when macOS allows it."
-                        : "Close the matching macOS banner once the island shows it. Needs Accessibility, which Nano already asks for."
-                )
-            }
-
-            if settings.systemNotificationsHideNativeBanner {
-                if let status = suppressor.setupStatus {
-                    Text(status).font(.system(size: 11)).foregroundStyle(.secondary)
+        NotificationDrillPage(
+            title: "macOS notifications",
+            subtitle: "iMessage, calls, Mail and every other app, shown on the island as they arrive.",
+            back: back
+        ) {
+            Toggle("macOS notifications", isOn: Binding(
+                get: { settings.isNotificationEnabled(.system) },
+                set: { settings.setNotificationEnabled($0, for: .system) }
+            ))
+            .labelsHidden()
+            .toggleStyle(HeroSwitchToggleStyle(showsLabel: false))
+        } content: {
+            SettingsSection {
+                SettingsRow(
+                    accessTitle,
+                    symbol: accessSymbol,
+                    subtitle: accessDetail,
+                    subtitleIsWarning: store.access == .needsFullDiskAccess || store.access == .unavailable
+                ) {
+                    if store.access == .needsFullDiskAccess {
+                        Button("Grant") { openPrivacySettings(NanoPermissionKind.fullDisk.settingsAnchor) }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
+                            .accessibilityLabel("Grant Full Disk Access")
+                    }
                 }
-                ForEach(suppressor.issues) { issue in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Banner setup needed for \(issue.appName)")
-                            .font(.system(size: 12, weight: .semibold))
-                        Text(issue.outcome == .grouped
-                             ? "macOS only offers a group-wide dismissal. Set up for me turns off this app’s Desktop banners while keeping Allow Notifications and Notification Center on. You can restore Desktop banners in macOS settings."
-                             : "Nano could not verify that this banner disappeared. Check Accessibility access or turn off this app's Desktop banners while leaving Allow Notifications on.")
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                        HStack {
+                .settingsAnchor("notif.system.access")
+            }
+
+            SettingsSection("Cards") {
+                SettingsToggleRow(
+                    "Show message text",
+                    subtitle: "Display the body of each notification, not only its title.",
+                    isOn: $settings.systemNotificationsShowBody
+                )
+                .settingsAnchor("notif.system.body")
+                SettingsToggleRow(
+                    "Show app buttons",
+                    subtitle: "Complete, Archive, Snooze and the other buttons an app registered. They press the matching macOS banner button, so they work best with the banner visible.",
+                    isOn: $settings.systemNotificationsShowActions
+                )
+                .settingsAnchor("notif.system.actions")
+                SettingsToggleRow(
+                    "Hide previews while the camera is on",
+                    subtitle: "On a FaceTime or Zoom call, cards show only the app name. Sharing your screen without the camera isn't covered.",
+                    isOn: $settings.systemNotificationsHidePreviewsOnCamera
+                )
+                .settingsAnchor("notif.system.camera")
+                .onChange(of: settings.systemNotificationsHidePreviewsOnCamera) { _, on in
+                    if on { viewModel.cameraMonitor.start() } else { viewModel.cameraMonitor.stop() }
+                }
+                SettingsToggleRow(
+                    "Catch up after sleep or lock",
+                    subtitle: "One \"While you were away\" card sums up what arrived. Click it to open the history.",
+                    isOn: $settings.systemNotificationsCatchUp
+                )
+                .settingsAnchor("notif.system.catchUp")
+                SettingsToggleRow(
+                    "Handle notifications with Nano",
+                    subtitle: NanoAccessibilityPermission.isTrusted
+                        ? "Keep agent actions in Nano and dismiss matching macOS banners when macOS allows it."
+                        : "Close the matching macOS banner once the island shows it. Needs Accessibility, which Nano already asks for.",
+                    isOn: $settings.systemNotificationsHideNativeBanner
+                )
+                .settingsAnchor("notif.system.banners")
+                if settings.systemNotificationsHideNativeBanner {
+                    if let status = suppressor.setupStatus {
+                        SettingsRow(status)
+                    }
+                    ForEach(suppressor.issues) { issue in
+                        SettingsRow(
+                            "Banner setup needed for \(issue.appName)",
+                            subtitle: issue.outcome == .grouped
+                                ? "macOS only offers a group-wide dismissal. Set up for me turns off this app's Desktop banners and keeps Notification Center on."
+                                : "Nano couldn't confirm the banner closed. Check Accessibility, or turn off this app's Desktop banners and keep Allow Notifications on.",
+                            subtitleIsWarning: true
+                        ) {
+                            Button("Open settings") { suppressor.openSettings(for: issue) }
+                                .controlSize(.small)
                             Button("Set up for me") {
                                 Task { await suppressor.configureDesktopBanners(for: issue, storeReady: store.access == .ready) }
                             }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.small)
                             .disabled(suppressor.setupInProgress || store.access != .ready)
-                            Button("Open settings") { suppressor.openSettings(for: issue) }
                         }
                     }
                 }
             }
 
-            Divider()
-            Text("Calls")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Text("FaceTime and iPhone calls show who is ringing while the macOS banner is up. Answer or decline on that banner; macOS gives no other way to do it. Tap the card to open FaceTime. Add FaceTime or Phone to Muted apps below to turn this off.")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            CallWatcherDiagnosticsRow(watcher: viewModel.callWatcher)
-
-            Divider()
-            Text("iMessage")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Toggle(isOn: $settings.systemNotificationsInlineReply) {
-                labeled("Reply from the island", "Type a reply inside the card. macOS asks once to let Nano control Messages.")
-            }
-            Toggle(isOn: $settings.systemNotificationsContactPhotos) {
-                labeled("Sender photos", contactsDetail)
-            }
-            Toggle(isOn: $settings.systemNotificationsMarkReadAfterReply) {
-                labeled(
-                    "Mark read after replying",
-                    "Open the conversation in Messages behind your windows once a reply sends, so the unread badge clears. Messages may show its window."
+            SettingsSection(
+                "Calls",
+                footer: "Answer or decline on the macOS banner; macOS gives no other way. Mute FaceTime or Phone below to turn this off."
+            ) {
+                SettingsRow(
+                    "Who's calling",
+                    symbol: "phone.fill",
+                    subtitle: "FaceTime and iPhone calls show the caller while the macOS banner is up. Click the card to open FaceTime."
                 )
+                .settingsAnchor("notif.system.calls")
+                CallWatcherDiagnosticsRow(watcher: viewModel.callWatcher)
+                    .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
+                    .frame(minHeight: 40)
             }
-            .onChange(of: settings.systemNotificationsContactPhotos) { _, on in
-                if on { contacts.requestAccess() }
-            }
-            if settings.systemNotificationsContactPhotos, contacts.authorization != .authorized {
-                Button(contacts.authorization == .notDetermined ? "Allow Contacts" : "Open Contacts privacy settings") {
-                    if contacts.authorization == .notDetermined {
-                        contacts.requestAccess()
-                    } else {
-                        openPrivacySettings("Privacy_Contacts")
+
+            SettingsSection("iMessage") {
+                SettingsToggleRow(
+                    "Reply from the island",
+                    subtitle: "Type a reply inside the card. macOS asks once to let Nano control Messages.",
+                    isOn: $settings.systemNotificationsInlineReply
+                )
+                .settingsAnchor("notif.system.reply")
+                SettingsRow(
+                    "Sender photos",
+                    subtitle: contactsDetail,
+                    subtitleIsWarning: settings.systemNotificationsContactPhotos && contacts.authorization != .authorized
+                        && contacts.authorization != .notDetermined
+                ) {
+                    if settings.systemNotificationsContactPhotos, contacts.authorization != .authorized {
+                        Button(contacts.authorization == .notDetermined ? "Allow" : "Grant") {
+                            if contacts.authorization == .notDetermined {
+                                contacts.requestAccess()
+                            } else {
+                                openPrivacySettings("Privacy_Contacts")
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
                     }
+                    Toggle("Sender photos", isOn: $settings.systemNotificationsContactPhotos)
+                        .labelsHidden()
+                        .toggleStyle(HeroSwitchToggleStyle(showsLabel: false))
                 }
-                .font(.system(size: 12))
+                .onChange(of: settings.systemNotificationsContactPhotos) { _, on in
+                    if on { contacts.requestAccess() }
+                }
+                .settingsAnchor("notif.system.photos")
+                SettingsToggleRow(
+                    "Mark read after replying",
+                    subtitle: "Opens the conversation in Messages behind your windows so the unread badge clears. Messages may show its window.",
+                    isOn: $settings.systemNotificationsMarkReadAfterReply
+                )
+                .settingsAnchor("notif.system.markRead")
             }
 
-            Divider()
-            excludedApps
-
-            Text("Tip: in System Settings → Notifications, set an app's alert style to None but keep Allow Notifications on. macOS still records it, so it reaches the island without a second banner.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            mutedApps
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             contacts.refreshAuthorization()
@@ -1698,33 +2341,76 @@ private struct SystemNotificationSettingsCard: View {
         }
     }
 
+    @ViewBuilder
+    private var mutedApps: some View {
+        let excluded = settings.systemNotificationExcludedApps.sorted {
+            SystemNotificationAppInfo.name(for: $0).localizedCaseInsensitiveCompare(
+                SystemNotificationAppInfo.name(for: $1)
+            ) == .orderedAscending
+        }
+        SettingsSection(
+            "Muted apps",
+            trailing: excluded.isEmpty ? nil : "\(excluded.count) muted",
+            footer: "Tip: in System Settings, set an app's alert style to None but keep Allow Notifications on. It still reaches the island, without a second banner."
+        ) {
+            SettingsRow(
+                "Mute an app",
+                subtitle: excluded.isEmpty ? "Every app comes through. Mute one here or from a card in the history." : nil
+            ) {
+                Button("Add app…") { pickApp() }
+                    .controlSize(.small)
+            }
+            .settingsAnchor("notif.system.mute")
+            ForEach(excluded, id: \.self) { bundleID in
+                appRow(bundleID, action: "Unmute") {
+                    settings.setSystemNotificationExcluded(false, bundleID: bundleID)
+                    viewModel.syncNotificationSources()
+                }
+            }
+        }
+
+        let recentApps = recentSystemApps.filter { !settings.isSystemNotificationExcluded(bundleID: $0) }
+        if !recentApps.isEmpty {
+            SettingsSection("Recently seen") {
+                ForEach(recentApps, id: \.self) { bundleID in
+                    appRow(bundleID, action: "Mute") {
+                        settings.setSystemNotificationExcluded(true, bundleID: bundleID)
+                        viewModel.syncNotificationSources()
+                    }
+                }
+            }
+        }
+    }
+
+    private func appRow(_ bundleID: String, action: String, perform: @escaping () -> Void) -> some View {
+        HStack(spacing: SettingsRowMetrics.iconSpacing) {
+            Group {
+                if let icon = SystemNotificationAppInfo.icon(for: bundleID) {
+                    Image(nsImage: icon).resizable().scaledToFit()
+                } else {
+                    Image(systemName: "app.dashed")
+                }
+            }
+            .frame(width: SettingsRowMetrics.iconSize, height: SettingsRowMetrics.iconSize)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(SystemNotificationAppInfo.name(for: bundleID)).font(.system(size: 13, weight: .medium))
+                Text(bundleID).font(.system(size: 11)).foregroundStyle(.tertiary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action, action: perform).controlSize(.small)
+        }
+        .padding(.horizontal, SettingsRowMetrics.horizontalPadding)
+        .padding(.vertical, 8)
+        .frame(minHeight: 46)
+        ._trait(SettingsRowTextInset.self, SettingsRowMetrics.textInsetWithIcon)
+    }
+
     private var contactsDetail: String {
         switch contacts.authorization {
         case .authorized: "Show the sender's contact photo on iMessage cards."
         case .notDetermined: "Show the sender's contact photo on iMessage cards. Asks for Contacts access."
         default: "Contacts access is off for Nano. Allow it in System Settings to show sender photos."
-        }
-    }
-
-    @ViewBuilder
-    private var accessRow: some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: accessSymbol)
-                .foregroundStyle(accessTint)
-                .frame(width: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(accessTitle).font(.system(size: 13, weight: .semibold))
-                Text(accessDetail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 12)
-            if store.access != .ready {
-                Button("Open Full Disk Access") {
-                    openPrivacySettings(NanoPermissionKind.fullDisk.settingsAnchor)
-                }
-            }
         }
     }
 
@@ -1746,81 +2432,12 @@ private struct SystemNotificationSettingsCard: View {
         case .unavailable:
             "macOS did not expose a readable notification store. Nano keeps retrying."
         case .idle:
-            "Turn on Notifications above to start."
+            "Turn on macOS notifications above to start."
         }
     }
 
     private var accessSymbol: String {
         store.access == .ready ? "checkmark.seal.fill" : "exclamationmark.triangle.fill"
-    }
-
-    private var accessTint: Color {
-        store.access == .ready ? Color(red: 0.20, green: 0.78, blue: 0.35) : .orange
-    }
-
-    @ViewBuilder
-    private var excludedApps: some View {
-        HStack {
-            Text("Muted apps")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Spacer()
-            Button("Add app…") { pickApp() }
-                .font(.system(size: 12))
-        }
-        let excluded = settings.systemNotificationExcludedApps.sorted {
-            SystemNotificationAppInfo.name(for: $0).localizedCaseInsensitiveCompare(
-                SystemNotificationAppInfo.name(for: $1)
-            ) == .orderedAscending
-        }
-        if excluded.isEmpty {
-            Text("Every app comes through. Mute an app here or from a card in the Notifications history.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else {
-            ForEach(excluded, id: \.self) { bundleID in
-                HStack(spacing: 10) {
-                    if let icon = SystemNotificationAppInfo.icon(for: bundleID) {
-                        Image(nsImage: icon).resizable().scaledToFit().frame(width: 18, height: 18)
-                    } else {
-                        Image(systemName: "app.dashed").frame(width: 18)
-                    }
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(SystemNotificationAppInfo.name(for: bundleID)).font(.system(size: 12.5))
-                        Text(bundleID).font(.system(size: 10)).foregroundStyle(.tertiary)
-                    }
-                    Spacer()
-                    Button("Unmute") {
-                        settings.setSystemNotificationExcluded(false, bundleID: bundleID)
-                        viewModel.syncNotificationSources()
-                    }
-                    .font(.system(size: 12))
-                }
-            }
-        }
-
-        let recentApps = recentSystemApps.filter { !settings.isSystemNotificationExcluded(bundleID: $0) }
-        if !recentApps.isEmpty {
-            Text("Recently seen")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.tertiary)
-            ForEach(recentApps, id: \.self) { bundleID in
-                HStack(spacing: 10) {
-                    if let icon = SystemNotificationAppInfo.icon(for: bundleID) {
-                        Image(nsImage: icon).resizable().scaledToFit().frame(width: 18, height: 18)
-                    } else {
-                        Image(systemName: "app.dashed").frame(width: 18)
-                    }
-                    Text(SystemNotificationAppInfo.name(for: bundleID)).font(.system(size: 12.5))
-                    Spacer()
-                    Button("Mute") {
-                        settings.setSystemNotificationExcluded(true, bundleID: bundleID)
-                        viewModel.syncNotificationSources()
-                    }
-                    .font(.system(size: 12))
-                }
-            }
-        }
     }
 
     private var recentSystemApps: [String] {
@@ -1848,13 +2465,59 @@ private struct SystemNotificationSettingsCard: View {
         viewModel.syncNotificationSources()
     }
 
-    private func labeled(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+}
+
+/// The sessions Nano sees right now, the ones that need you first.
+private struct AgentStageArt: View {
+    @ObservedObject var sessions: AgentSessionStore
+
+    var body: some View {
+        let shown = Array(sessions.sessions
+            .filter(\.hasVisibleWork)
+            .sorted { rank($0) < rank($1) || (rank($0) == rank($1) && $0.lastActivityAt > $1.lastActivityAt) }
+            .prefix(3))
+        SettingsStageWell {
+            if shown.isEmpty {
+                Text("No sessions right now. Start Claude Code, Codex or another agent and it shows up here.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(shown, id: \.id) { session in
+                        HStack(spacing: 8) {
+                            AgentLogoTile(provider: session.provider, size: 20)
+                            Text(session.project?.name ?? session.projectName)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .lineLimit(1)
+                            if session.phase != .needsYou {
+                                Text(session.statusWord())
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 8)
+                            if session.phase == .needsYou {
+                                SettingsStageTag(text: "Waiting for you", tint: SettingsChrome.warning)
+                            } else if session.subagentsWorking > 0 {
+                                SettingsStageTag(
+                                    text: "\(session.subagentsWorking) subagent\(session.subagentsWorking == 1 ? "" : "s")",
+                                    tint: SettingsChrome.accent
+                                )
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+
+    private func rank(_ session: AgentSession) -> Int {
+        switch session.phase {
+        case .needsYou: 0
+        case .working: 1
+        case .done: 2
+        case .idle: 3
         }
     }
 }
@@ -1868,8 +2531,14 @@ private struct AgentSettingsPane: View {
     var body: some View {
         SettingsPage(
             title: "Agents",
-            symbol: "terminal",
-            subtitle: "Which coding agents Nano watches, and how usage reads."
+            subtitle: "Which coding agents Nano watches, and how usage reads.",
+            trailing: AnyView(SettingsModuleSwitch(module: .agents, settings: settings)),
+            glow: SettingsStageGlow.bit(.agents),
+            art: AnyView(AgentStageArt(sessions: viewModel.sessionStore)),
+            facts: [
+                SettingsStageFact(value: "\(AgentProviderID.supported.filter(settings.isAgentProviderEnabled).count)", label: "tracked"),
+                SettingsStageFact(label: installedHookCount == 0 ? "Live hooks off" : "Live hooks on"),
+            ]
         ) {
             if installedHookCount == 0, !AgentHookBridge.installationProviders(AgentHookReviewSheet.hookable).isEmpty {
                 SettingsBanner(
@@ -1960,9 +2629,7 @@ private struct AgentSettingsPane: View {
 
     private func providerRow(_ provider: AgentProviderID) -> some View {
         HStack(spacing: 11) {
-            AgentBrandMark(provider: provider, size: 18)
-                .frame(width: 24, height: 24)
-                .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            AgentLogoTile(provider: provider)
             Text(provider.title)
                 .font(.system(size: 13, weight: .medium))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -2209,57 +2876,45 @@ struct AgentHookReviewSheet: View {
 struct SupportSettingsPane: View {
     var body: some View {
         SettingsPage(
-            title: "Support Nano",
-            symbol: "heart",
-            subtitle: "Nano is free and open source, with no paywall, trial or account."
+            title: "Support & projects",
+            subtitle: "Nano is free and open source, with no paywall, trial or account. A one-time tip on Ko-fi keeps it going, and Nano works the same either way.",
+            trailing: AnyView(
+                Link(destination: NanoLinks.tip) {
+                    Label("Support on Ko-fi", systemImage: "cup.and.saucer.fill")
+                }
+                .buttonStyle(.nano(.primary))
+                .help("Opens ko-fi.com/valenxi in your browser")
+                .settingsAnchor("support.tip")
+            ),
+            glow: SettingsStageGlow.support
         ) {
-            SettingsCard(spacing: 16) {
-                HStack(alignment: .top, spacing: 14) {
-                    NanoMark()
-                        .frame(width: 40, height: 40)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("If Nano saves you time, you can buy me a coffee")
-                            .font(.system(size: 15, weight: .semibold))
-                        Text("A one-time tip on Ko-fi helps me keep building Nano and the other tools I make. It's never needed, and Nano works exactly the same either way, but every tip is greatly appreciated.")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+            SettingsSection("More apps I make", trailing: NanoSettingsView.creatorHandle) {
+                HStack(alignment: .top, spacing: 12) {
+                    ProjectCard(
+                        title: "Quill for Windows",
+                        detail: "Nano's dictation as its own Windows app. Free and open source.",
+                        platform: "Windows",
+                        symbol: "waveform",
+                        glow: SettingsStageGlow.bit(.voiceDictation),
+                        action: ("View on GitHub", URL(string: "https://github.com/valenxi0/Quill")!)
+                    )
+                    ProjectCard(
+                        title: "Screenie",
+                        detail: "Screenshots and screen recordings for Windows.",
+                        platform: "Windows",
+                        tag: "Beta, looking for testers",
+                        symbol: "camera.viewfinder",
+                        glow: SettingsStageGlow.support,
+                        action: NanoSettingsView.creatorURL.map { ("DM \(NanoSettingsView.creatorHandle) on X", $0) }
+                    )
                 }
-                HStack(spacing: 10) {
-                    Link(destination: NanoLinks.tip) {
-                        Label("Support on Ko-fi", systemImage: "cup.and.saucer.fill")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 16)
-                            .frame(height: 32)
-                            .background(SettingsChrome.accent, in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.nanoPress)
-                    .help("Opens ko-fi.com/valenxi in your browser")
-                    Text("ko-fi.com/valenxi")
-                        .font(.system(size: 12))
-                        .foregroundStyle(.tertiary)
-                        .textSelection(.enabled)
-                }
-                // Lined up with the text, not the mark.
-                .padding(.leading, 54)
+                .padding(12)
             }
-            .settingsAnchor("support.tip")
+            .settingsAnchor("support.projects")
 
-            SettingsSection("Other ways to help", footer: "All of these are free.") {
+            SettingsSection("Other ways to help", footer: "Both are free.") {
                 SettingsRow("Star Nano on GitHub", symbol: "star", subtitle: "Helps other people find it") {
                     Button("Open…") { NSWorkspace.shared.open(NanoLinks.sourceCode) }
-                        .controlSize(.small)
-                }
-                SettingsRow("See my other projects", symbol: "square.stack.3d.up", subtitle: "Quill for Windows and the rest of my public repos") {
-                    Button("Open…") { NSWorkspace.shared.open(NanoLinks.otherProjects) }
-                        .controlSize(.small)
-                }
-                .settingsAnchor("support.projects")
-                SettingsRow("Report a bug or share an idea", symbol: "ladybug") {
-                    Button("Report…") { NSWorkspace.shared.open(NanoLinks.reportBug) }
                         .controlSize(.small)
                 }
                 if let creator = NanoSettingsView.creatorURL {
@@ -2273,37 +2928,78 @@ struct SupportSettingsPane: View {
     }
 }
 
+/// Another app of mine: its art over its colours, where it runs, and one way in.
+private struct ProjectCard: View {
+    let title: String
+    let detail: String
+    let platform: String
+    var tag: String?
+    let symbol: String
+    let glow: [Color]
+    let action: (title: String, url: URL)?
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            ZStack {
+                SettingsGlow(colors: glow).opacity(0.45)
+                Rectangle().fill(.ultraThinMaterial).opacity(0.6)
+                Image(systemName: symbol)
+                    .font(.system(size: 26, weight: .medium))
+                    .foregroundStyle(.primary.opacity(0.8))
+                    .accessibilityHidden(true)
+            }
+            .frame(height: 72)
+            .frame(maxWidth: .infinity)
+            .clipped()
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(title).font(.system(size: 13, weight: .semibold))
+                    Text(platform)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                }
+                if let tag {
+                    SettingsStageTag(text: tag, tint: SettingsChrome.warning)
+                }
+                Text(detail)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                if let action {
+                    Link(destination: action.url) { Text(action.title) }
+                        .buttonStyle(.nano(.quiet))
+                }
+            }
+            .padding(12)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color.primary.opacity(0.04), in: shape)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.1 : 0.08), lineWidth: 0.5) }
+    }
+}
+
 private struct PrivacySettingsPane: View {
     @ObservedObject var settings: NanoSettings
-    let updates: NanoUpdateChecker
+    @ObservedObject var updates: NanoUpdateChecker
     let open: (SettingsDestination) -> Void
+
+    private static let promises = [
+        "No account, no analytics, no ads",
+        "Agents, cues, and dictation stay on this Mac",
+        "Usage checks go straight to each provider",
+        "Weather sends only your saved location",
+    ]
 
     var body: some View {
         SettingsPage(
-            title: "Privacy & About",
-            symbol: "lock.shield",
-            subtitle: "What Nano stores, and what it never sends."
+            glow: SettingsStageGlow.privacy,
+            art: AnyView(stage)
         ) {
-            SettingsCard {
-                HStack(spacing: 14) {
-                    NanoMark()
-                        .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Nano")
-                            .font(.system(size: 20, weight: .bold, design: .rounded))
-                        Text("Version \(NanoAppInfo.version) (\(NanoAppInfo.build))")
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if let url = NanoSettingsView.creatorURL {
-                        Link("Made by \(NanoSettingsView.creatorHandle)", destination: url)
-                            .font(.system(size: 12))
-                    }
-                }
-            }
-            .settingsAnchor("privacy.about")
-
             SettingsSection("Updates") {
                 SettingsToggleRow(
                     "Check for updates automatically",
@@ -2311,45 +3007,171 @@ private struct PrivacySettingsPane: View {
                     isOn: $settings.checksForUpdates
                 )
                 .settingsAnchor("updates.automatic")
-                UpdateStatusRow(checker: updates)
-                    .settingsAnchor("updates.check")
+                if showsStatusRow {
+                    UpdateStatusRow(checker: updates)
+                }
+                SettingsRow("What's new", subtitle: "The changelog for every release") {
+                    Button("Open…") { NSWorkspace.shared.open(NanoLinks.changelog) }
+                        .controlSize(.small)
+                }
             }
             .onChange(of: settings.checksForUpdates) { _, isOn in
                 if isOn { updates.checkIfDue() }
             }
 
             SettingsSection("Feedback", footer: "Opens a GitHub issue in your browser, with your Nano and macOS versions filled in.") {
-                SettingsRow("Report a bug", symbol: "ant") {
+                SettingsRow("Report a bug", symbol: "ant.fill") {
                     Button("Report…") { NSWorkspace.shared.open(NanoLinks.reportBug) }
                         .controlSize(.small)
                 }
                 .settingsAnchor("feedback.bug")
-                SettingsRow("Request a feature", symbol: "lightbulb") {
+                SettingsRow("Request a feature", symbol: "lightbulb.fill") {
                     Button("Request…") { NSWorkspace.shared.open(NanoLinks.requestFeature) }
                         .controlSize(.small)
                 }
             }
 
-            SettingsSection("Privacy") {
-                SettingsRow("No account, no analytics, no ads", symbol: "checkmark.shield")
-                SettingsRow("Agents, cues, and dictation stay on this Mac", symbol: "internaldrive")
-                SettingsRow("Usage checks go straight to each agent's provider", symbol: "arrow.left.arrow.right")
-                SettingsRow("Weather sends only your saved location", symbol: "location")
-            }
-
             SettingsSection("Related") {
-                SettingsRow("Permissions", symbol: "hand.raised", subtitle: "Calendar, camera, microphone, and the rest") {
-                    Button("Open") { open(.permissions) }
-                        .controlSize(.small)
-                }
+                relatedRow("Permissions", symbol: "hand.raised.fill", subtitle: "Calendar, camera, microphone, and the rest", page: .permissions)
                 if settings.isEnabled(.agents) {
-                    SettingsRow("Agent hooks", symbol: "terminal", subtitle: "Review or remove the files Nano edits") {
-                        Button("Open") { open(.agents) }
-                            .controlSize(.small)
-                    }
+                    relatedRow("Agent hooks", symbol: "terminal.fill", subtitle: "Review or remove the files Nano edits", page: .agents)
                 }
             }
         }
+    }
+
+    /// The stage carries the version and check, so the row shows only when
+    /// there's more to say: an update to download, or a failure.
+    private var showsStatusRow: Bool {
+        switch updates.status {
+        case .available, .failed: true
+        default: false
+        }
+    }
+
+    private var stage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 14) {
+                FilledNanoMark().frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Nano")
+                        .font(.system(size: 20, weight: .semibold))
+                        .accessibilityLabel("Nano & Privacy")
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("settings.page.title")
+                        .testProbe("settings.page.title.Nano & Privacy")
+                    HStack(spacing: 0) {
+                        Text("Version \(NanoAppInfo.version) (\(NanoAppInfo.build)). ")
+                        if let url = NanoSettingsView.creatorURL {
+                            Text("Made by ")
+                            Link(NanoSettingsView.creatorHandle, destination: url).underline()
+                        }
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                }
+                Spacer(minLength: 12)
+                statusBadge
+                Button(updates.available == nil ? "Check now" : "Download") {
+                    if updates.available == nil { updates.checkNow() } else { updates.download() }
+                }
+                .buttonStyle(.nano(updates.available == nil ? .quiet : .primary))
+                .disabled(updates.status == .checking)
+                .settingsAnchor("updates.check")
+            }
+            .settingsAnchor("privacy.about")
+
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 8) {
+                ForEach(Self.promises, id: \.self) { promise in
+                    Label {
+                        Text(promise).font(.system(size: 12))
+                    } icon: {
+                        Image(systemName: "checkmark.shield.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(SettingsChrome.success)
+                    }
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("What Nano stores, and what it never sends")
+        }
+    }
+
+    @ViewBuilder
+    private var statusBadge: some View {
+        let (text, tint): (String?, Color) = switch updates.status {
+        case .current: ("Up to date", SettingsChrome.success)
+        case .checking: ("Checking…", .secondary)
+        case .available(let update): ("\(update.version) is out", SettingsChrome.accent)
+        case .failed: ("Couldn't check", SettingsChrome.warning)
+        case .idle, .noReleases: (nil, .secondary)
+        }
+        if let text {
+            HStack(spacing: 5) {
+                Circle().fill(tint).frame(width: 6, height: 6)
+                Text(text).font(.system(size: 11.5, weight: .medium))
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 9)
+            .frame(height: 22)
+            .background(tint.opacity(0.14), in: Capsule())
+        }
+    }
+
+    private func relatedRow(_ title: String, symbol: String, subtitle: String, page: SettingsDestination) -> some View {
+        RelatedRow(title: title, symbol: symbol, subtitle: subtitle) { open(page) }
+    }
+}
+
+/// A row that opens another page: a chevron, and a faint fill on hover.
+private struct RelatedRow: View {
+    let title: String
+    let symbol: String
+    let subtitle: String
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            SettingsRow(title, symbol: symbol, subtitle: subtitle) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .background(Color.primary.opacity(hovered ? 0.05 : 0))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityLabel("Open \(title)")
+    }
+}
+
+/// The Nano mark, white in both themes, with a black backing so its eyes
+/// and notch read filled on any glass.
+struct FilledNanoMark: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            ZStack {
+                RoundedRectangle(cornerRadius: side * 0.21, style: .continuous)
+                    .fill(Color.black)
+                    .padding(side * 0.05)
+                NanoMark(color: .white)
+                    .shadow(color: .black.opacity(colorScheme == .light ? 0.45 : 0), radius: 0.5)
+                    .shadow(color: .black.opacity(colorScheme == .light ? 0.16 : 0), radius: 5, y: 2)
+            }
+            .frame(width: side, height: side)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -2388,16 +3210,15 @@ private struct LoginItemRow: View {
     }
 }
 
-/// Beside Privacy & About while an update is waiting. Blue, so it doesn't
+/// Beside Nano & Privacy while an update is waiting. Blue, so it doesn't
 /// read as a problem the way the orange permissions count does.
 private struct UpdateWaitingDot: View {
     @ObservedObject var checker: NanoUpdateChecker
-    let selected: Bool
 
     var body: some View {
         if let update = checker.available {
             Circle()
-                .fill(selected ? Color.white : Color.accentColor)
+                .fill(SettingsChrome.accent)
                 .frame(width: 8, height: 8)
                 .help("Nano \(update.version) is available")
         }

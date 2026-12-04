@@ -35,6 +35,8 @@ enum NanoLinks {
     static let otherProjects = URL(string: "https://github.com/valenxi0?tab=repositories")!
     /// Built from the same GitHub releases the update checker reads.
     static let changelog = URL(string: "https://trynano.app/changelog")!
+    /// Opens .github/ISSUE_TEMPLATE/bit_request.yml.
+    static let requestBit = URL(string: "https://github.com/\(repository)/issues/new?template=bit_request.yml")!
 
     /// What the update checker reads: the newest published release, skipping
     /// drafts and prereleases. See `NanoUpdateChecker.Feed`.

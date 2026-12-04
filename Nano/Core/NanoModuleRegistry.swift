@@ -15,6 +15,53 @@ struct NanoModuleDescriptor: Equatable, Sendable {
     let notificationSources: Set<IslandNotificationSource>
 }
 
+/// An optional feature from Settings › Bits. It stays off, and downloads
+/// nothing, until it's turned on; then it gets its own settings page.
+struct NanoBit: Identifiable, Sendable {
+    /// The open-source project a Bit is built from. Its card and page link the
+    /// repository to credit it.
+    struct Source: Sendable {
+        let project: String
+        let author: String
+        let license: String
+        let repository: URL
+
+        var credit: (title: String, url: URL) {
+            ("Based on \(project) by \(author) (\(license))", repository)
+        }
+
+        /// The repository owner's GitHub picture, bundled so Settings makes
+        /// no network request: `avatar-<owner>` in the asset catalog.
+        var avatar: String {
+            "avatar-" + (repository.pathComponents.dropFirst().first ?? author)
+        }
+    }
+
+    let module: NanoModuleID
+    var source: Source?
+
+    var id: NanoModuleID { module }
+
+    static let all: [NanoBit] = [
+        NanoBit(module: .agents),
+        NanoBit(module: .voiceDictation),
+        NanoBit(module: .cue),
+        NanoBit(module: .mixer),
+        NanoBit(module: .snap, source: Source(
+            project: "Rectangle",
+            author: "Ryan Hanson",
+            license: "MIT",
+            repository: URL(string: "https://github.com/rxhanson/Rectangle")!
+        )),
+        NanoBit(module: .storage, source: Source(
+            project: "BeautifulDisk",
+            author: "Vaibhav Pathak",
+            license: "MIT",
+            repository: URL(string: "https://github.com/vkpdeveloper/beautifuldisk")!
+        )),
+    ]
+}
+
 enum NanoModuleRegistry {
     private static let defaults: Set<NanoModuleID> = [
         .calendar, .timer, .camera, .weather, .agents, .music, .cue,
@@ -98,7 +145,7 @@ enum NanoModuleRegistry {
         case .timer: Set(DashboardArea.allCases)
         case .camera: [.area3, .area4, .area5, .area6]
         case .battery: [.area3, .area4]
-        case .bluetooth, .volume, .brightness, .voiceDictation, .notificationLabs, .mixer: []
+        case .bluetooth, .volume, .brightness, .voiceDictation, .notificationLabs, .mixer, .snap, .storage: []
         }
     }
 
@@ -134,6 +181,8 @@ enum NanoModuleRegistry {
         case .notificationLabs: "Notifications"
         case .cue: "Cue"
         case .mixer: "Mixer"
+        case .snap: "Snap"
+        case .storage: "Storage"
         }
     }
 
@@ -154,6 +203,8 @@ enum NanoModuleRegistry {
         case .notificationLabs: "bell.badge.fill"
         case .cue: "checklist"
         case .mixer: "slider.vertical.3"
+        case .snap: "rectangle.split.2x1"
+        case .storage: "internaldrive"
         }
     }
 
@@ -174,6 +225,8 @@ enum NanoModuleRegistry {
         case .notificationLabs: "Recent macOS and Nano alerts, with reply for iMessage."
         case .cue: "Stash to-dos, prompts, and screenshots per project."
         case .mixer: "Adjust volume and mute for each app on your Mac."
+        case .snap: "Drag a window to the island and drop it on a layout to place it."
+        case .storage: "See which caches fill your disk, and let an agent clean up, asking first."
         }
     }
 }

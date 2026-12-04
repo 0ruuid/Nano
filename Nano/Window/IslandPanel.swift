@@ -25,7 +25,16 @@ enum IslandChromeMetrics {
     /// the recording state stays visible over any open module.
     static let voiceWidth: CGFloat = 176
 
-    static var clusterWidth: CGFloat { pillWidth + clusterGap + utilityWidth }
+    /// The pill holds Home plus the chosen buttons whose features are on.
+    static func pillWidth(items: Int) -> CGFloat {
+        let fit = CGFloat(items) * IslandChromeBar.itemSize + CGFloat(max(items - 1, 0)) * IslandChromeBar.itemSpacing + 16
+        return max(pillWidth, fit)
+    }
+
+    @MainActor
+    static func pillItems(_ settings: NanoSettings) -> Int {
+        1 + settings.visibleChromeButtons.count
+    }
 
     static func dockedSize(for notification: IslandNotification, islandWidth: CGFloat) -> CGSize {
         CGSize(width: islandWidth, height: notification.contentSize.height + 16)
@@ -53,9 +62,10 @@ enum IslandChromeMetrics {
 
     /// `showsVoice` must match what `IslandRootView.chromeIsland` draws, or the
     /// pill is visible but not clickable.
-    static func layout(belowIsland islandRect: CGRect, showsVoice: Bool = false) -> Layout {
+    static func layout(belowIsland islandRect: CGRect, showsVoice: Bool = false, pillItems: Int = 3) -> Layout {
         let y = islandRect.minY - gap - height
-        let width = clusterWidth + (showsVoice ? voiceWidth + clusterGap : 0)
+        let pillWidth = pillWidth(items: pillItems)
+        let width = pillWidth + clusterGap + utilityWidth + (showsVoice ? voiceWidth + clusterGap : 0)
         var x = (islandRect.midX - width / 2).rounded()
         var voice: CGRect?
         if showsVoice {
@@ -549,6 +559,7 @@ final class IslandPanelController {
     /// mouse-down handler that ran late would record the drag's own count.
     private var dragCountWhileUp = NSPasteboard(name: .drag).changeCount
     private var holdableDragCheck: (count: Int, isHoldable: Bool)?
+    private var windowDragEndScheduled = false
     private var fileDragEndScheduled = false
     private var hitTargetUpdateScheduled = false
     private var isShowingContextMenu = false
@@ -903,6 +914,7 @@ final class IslandPanelController {
 
     private func updateHoverState() {
         guard panel.isVisible else { return }
+        updateWindowSnap()
         let inside = pointerIsOverIsland() || pointerIsWithinExitMargin()
         // Cue's list takes image files itself ("Drop to save as a cue").
         // Switching to the tray here took that drop target away mid-drag.
@@ -911,6 +923,26 @@ final class IslandPanelController {
             viewModel.beginFileDrag()
         }
         setPointerInside(inside)
+    }
+
+    /// A window dragged toward the island opens Snap's layouts. Over them,
+    /// the zone under the pointer becomes the drop target: the app being
+    /// dragged holds the mouse, so the island gets no hover events of its own.
+    private func updateWindowSnap() {
+        let snap = viewModel.windowSnap
+        guard settings.isEnabled(.snap), snap.isDraggingWindow else { return }
+        let mouse = NSEvent.mouseLocation
+        guard viewModel.phase == .dragTarget else {
+            let screen = panel.screen ?? targetScreen()
+            let island = islandScreenRect
+            if mouse.y >= screen.frame.maxY - 96, abs(mouse.x - island.midX) < island.width / 2 + 120 {
+                viewModel.beginWindowDrag()
+            }
+            return
+        }
+        guard viewModel.activeModule == .snap else { return }
+        let point = hostingView.convert(panel.convertPoint(fromScreen: mouse), from: nil)
+        snap.hover(snap.target(at: point), on: panel.screen)
     }
 
     /// Cursor vs the drawn island in screen space. View-coordinate conversion
@@ -973,11 +1005,11 @@ final class IslandPanelController {
             ).contains(mouse)
         }
 
-        guard viewModel.phase.showsChrome else { return false }
+        guard viewModel.showsChrome else { return false }
 
         // Same screen-space math as the island — not view conversion, which
         // placed the icon pill in the wrong place and collapsed on the way down.
-        let chrome = IslandChromeMetrics.layout(belowIsland: island, showsVoice: showsVoiceChrome)
+        let chrome = IslandChromeMetrics.layout(belowIsland: island, showsVoice: showsVoiceChrome, pillItems: IslandChromeMetrics.pillItems(settings))
         return IslandChromeMetrics.stayOpenBounds(
             islandRect: island,
             clusterRect: chrome.cluster
@@ -995,9 +1027,9 @@ final class IslandPanelController {
                 belowIsland: island,
                 size: IslandChromeMetrics.dockedSize(for: dockedNotification, islandWidth: island.width)
             ))
-        } else if viewModel.phase.showsChrome {
+        } else if viewModel.showsChrome {
             stayOpen = stayOpen.union(
-                IslandChromeMetrics.layout(belowIsland: island, showsVoice: showsVoiceChrome).cluster
+                IslandChromeMetrics.layout(belowIsland: island, showsVoice: showsVoiceChrome, pillItems: IslandChromeMetrics.pillItems(settings)).cluster
             )
         }
         return IslandChromeMetrics.exitBounds(stayOpen: stayOpen).contains(NSEvent.mouseLocation)
@@ -1119,6 +1151,19 @@ final class IslandPanelController {
 
     /// A file drag ends with the button's release, wherever that is. The drop
     /// itself is delivered just after, so give it a moment to land.
+    /// The snap controller ends a drop on mouse-up. This only catches a
+    /// mouse-up its monitor never saw, so it waits long enough not to race it.
+    private func finishWindowDrag() {
+        guard !windowDragEndScheduled else { return }
+        windowDragEndScheduled = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard let self else { return }
+            windowDragEndScheduled = false
+            if NSEvent.pressedMouseButtons & 1 == 0 { viewModel.windowSnap.cancel() }
+        }
+    }
+
     private func finishFileDrag() {
         guard !fileDragEndScheduled else { return }
         fileDragEndScheduled = true
@@ -1197,15 +1242,18 @@ final class IslandPanelController {
         let nearTop = mouse.y >= screen.frame.maxY - 96
         noteButtonUp()
         if viewModel.phase == .dragTarget, NSEvent.pressedMouseButtons & 1 == 0 {
-            finishFileDrag()
+            if viewModel.activeModule == .snap { finishWindowDrag() } else { finishFileDrag() }
         }
         // A file on its way to the island opens it from any state, HUDs and
         // pinned modules included, so those are polled while one is dragged.
         let draggingFile = nearTop && viewModel.phase != .dragTarget && isDraggingHoldable()
+        // A window on its way opens Snap from a pinned island or a HUD too.
+        let draggingWindow = nearTop && viewModel.windowSnap.isDraggingWindow
         let hoverEnabled = viewModel.phase == .idleCompact
             || viewModel.phase == .hoverDashboard
             || viewModel.phase == .dragTarget
             || draggingFile
+            || draggingWindow
         if hoverEnabled, nearTop || isPointerInside || viewModel.phase == .hoverDashboard {
             updateHoverState()
         }
@@ -1226,6 +1274,12 @@ final class IslandPanelController {
         guard nearTop else { return NanoHoverCadence.idle }
         if panelScreen?.displayID != screen.displayID { reposition() }
         noteButtonUp()
+        // A window dragged to the hidden island opens Snap, as on a shown one.
+        if viewModel.windowSnap.isDraggingWindow {
+            updateWindowSnap()
+            if viewModel.phase == .dragTarget { syncPanelVisibility() }
+            return NanoHoverCadence.active
+        }
         if pointerIsOverIsland() {
             if isDraggingHoldable() { viewModel.beginFileDrag() }
             setPointerInside(true)
@@ -1299,8 +1353,8 @@ final class IslandPanelController {
                 size: IslandChromeMetrics.dockedSize(for: $0, islandWidth: rect.width)
             )
         }
-        let chrome = docked == nil && viewModel.phase.showsChrome
-            ? IslandChromeMetrics.layout(belowIsland: rect, showsVoice: showsVoiceChrome)
+        let chrome = docked == nil && viewModel.showsChrome
+            ? IslandChromeMetrics.layout(belowIsland: rect, showsVoice: showsVoiceChrome, pillItems: IslandChromeMetrics.pillItems(settings))
             : nil
         let signature = HitSignature(
             rect: rect,
