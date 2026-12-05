@@ -316,6 +316,16 @@
         }
       }
     },
+    "%@ free": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ boş"
+          }
+        }
+      }
+    },
     "%@ free of %@": {
       "localizations": {
         "tr": {
@@ -652,6 +662,16 @@
         }
       }
     },
+    "%@ to clear": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ temizlenebilir"
+          }
+        }
+      }
+    },
     "%@ tokens": {
       "localizations": {
         "tr": {
@@ -878,6 +898,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · satır %lld"
+          }
+        }
+      }
+    },
+    "%@ · muted": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · kapalı"
+          }
+        }
+      }
+    },
+    "%@ · on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · açık"
           }
         }
       }
@@ -1907,6 +1947,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "+%lld adım daha"
+          }
+        }
+      }
+    },
+    "+%lld more · %@ to clear": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%1$lld tane daha · %2$@ temizlenebilir"
           }
         }
       }
@@ -5253,12 +5303,22 @@
         }
       }
     },
-    "Click to open it full size": {
+    "Click or press Escape to close": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tam boyutta açmak için tıkla"
+            "value": "Kapatmak için tıkla ya da Escape'e bas"
+          }
+        }
+      }
+    },
+    "Click to see it larger": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Büyük görmek için tıkla"
           }
         }
       }
@@ -10645,6 +10705,16 @@
         }
       }
     },
+    "Measuring…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ölçülüyor…"
+          }
+        }
+      }
+    },
     "Media keys": {
       "localizations": {
         "tr": {
@@ -10701,6 +10771,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mesajlar, Mail ve diğerleri %@ üzerinde görünür. Okumak için Tam Disk Erişimi gerekir."
+          }
+        }
+      }
+    },
+    "Mic muted": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon kapalı"
+          }
+        }
+      }
+    },
+    "Mic on": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mikrofon açık"
           }
         }
       }
@@ -10811,6 +10901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mixer"
+          }
+        }
+      }
+    },
+    "Mixer needs audio access before it can set each app's volume. Click to set it up.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixer, her uygulamanın sesini ayarlamak için ses erişimine ihtiyaç duyar. Kurmak için tıkla."
           }
         }
       }
@@ -12515,6 +12615,16 @@
         }
       }
     },
+    "Nothing big to clear": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temizlenecek büyük bir şey yok"
+          }
+        }
+      }
+    },
     "Nothing big to clear. Anything under 50 MB is left out.": {
       "localizations": {
         "tr": {
@@ -12621,6 +12731,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Çalan bir şey yok"
+          }
+        }
+      }
+    },
+    "Nothing playing. Apps show up here when they make sound.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalan bir şey yok. Uygulamalar ses çıkardığında burada görünür."
           }
         }
       }
@@ -16735,6 +16855,16 @@
         }
       }
     },
+    "Set up Mixer": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixer'ı kur"
+          }
+        }
+      }
+    },
     "Set up a session": {
       "localizations": {
         "tr": {
@@ -17511,6 +17641,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Karla Karışık Yağmur"
+          }
+        }
+      }
+    },
+    "Sliders need the width. Mixer fits Wide, a Status strip or a quick mic mute.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydırıcılar genişlik ister. Mixer Geniş, Durum şeridi ya da hızlı mikrofon kapatmaya sığar."
           }
         }
       }
@@ -18761,6 +18901,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "İndirilen dosya doğrulanamadı. Yeniden denemek temiz bir kopya indirir."
+          }
+        }
+      }
+    },
+    "The full list is the Storage panel. Here it's free space and what to clear.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tam liste Depolama panelinde. Burada boş alan ve temizlenebilecekler var."
           }
         }
       }
@@ -22065,6 +22215,16 @@
         }
       }
     },
+    "free": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "boş"
+          }
+        }
+      }
+    },
     "free of %@": {
       "localizations": {
         "tr": {
@@ -22361,6 +22521,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "şimdi"
+          }
+        }
+      }
+    },
+    "of %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ içinden"
           }
         }
       }

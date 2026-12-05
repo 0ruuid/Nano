@@ -403,6 +403,10 @@ struct DashboardWidget: View {
             DashboardTrayWidget(store: viewModel.trayStore, settings: settings)
         case .battery:
             DashboardBatteryWidget(service: viewModel.systemStatusService, slot: slot)
+        case .storage:
+            DashboardStorageWidget(store: viewModel.storageStore, slot: slot)
+        case .mixer:
+            DashboardMixerWidget(store: viewModel.mixerStore, slot: slot, toggleMic: viewModel.toggleMixerMicrophone)
         case .camera:
             DashboardLauncherWidget(
                 slot: slot,
@@ -1702,6 +1706,292 @@ private struct DashboardBatteryWidget: View {
         if battery.isPluggedIn { return String(localized: "Plugged in") }
         guard let minutes = battery.timeRemainingMinutes, minutes > 0 else { return String(localized: "On battery") }
         return String(localized: "\(minutes / 60)h \(minutes % 60)m left")
+    }
+}
+
+// MARK: - Storage
+
+/// Free space, and what could go. A tap opens Storage, where the clearing is.
+private struct DashboardStorageWidget: View {
+    @ObservedObject var store: StorageStore
+    let slot: DashboardSlot
+
+    var body: some View {
+        Group {
+            switch slot {
+            case .quick: quick
+            case .strip: strip
+            default: medium
+            }
+        }
+        .onAppear { store.refreshIfStale() }
+    }
+
+    private var usedFraction: Double {
+        guard let disk = store.disk, disk.total > 0 else { return 0 }
+        return Double(disk.used) / Double(disk.total)
+    }
+
+    private var freeText: String {
+        store.disk.map { StorageModuleView.shortBytes($0.free) } ?? "—"
+    }
+
+    private var quick: some View {
+        VStack(spacing: 3) {
+            Image(systemName: "internaldrive")
+                .font(.system(size: 15, weight: .semibold))
+            Text(freeText)
+                .font(DashboardStyle.digits(11))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .help(String(localized: "\(freeText) free"))
+    }
+
+    private var strip: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "internaldrive")
+                .font(.system(size: 18))
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text("\(freeText) free")
+                        .font(DashboardStyle.digits(14))
+                    Spacer(minLength: 4)
+                    if store.suggestedBytes > 0 {
+                        Text("\(StorageModuleView.shortBytes(store.suggestedBytes)) to clear")
+                            .font(.system(size: 10))
+                            .foregroundStyle(DashboardStyle.tertiary)
+                    }
+                }
+                .lineLimit(1)
+                DashboardBar(value: usedFraction)
+            }
+        }
+    }
+
+    private var medium: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            DashboardStyle.label(String(localized: "Storage"), symbol: "internaldrive")
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(freeText).font(DashboardStyle.digits(26))
+                Text("free").font(.system(size: 12)).foregroundStyle(DashboardStyle.secondary)
+            }
+            .padding(.top, 10)
+            DashboardBar(value: usedFraction, height: 5)
+                .padding(.top, 8)
+            if let disk = store.disk {
+                Text("of \(StorageModuleView.shortBytes(disk.total))")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DashboardStyle.tertiary)
+                    .padding(.top, 5)
+            }
+            Spacer(minLength: 8)
+            if let top = store.suggestions.first {
+                HStack {
+                    Text(top.name).lineLimit(1)
+                    Spacer(minLength: 6)
+                    Text(StorageModuleView.shortBytes(top.bytes))
+                        .monospacedDigit()
+                        .foregroundStyle(DashboardStyle.secondary)
+                }
+                .font(.system(size: 11.5, weight: .medium))
+                if store.suggestions.count > 1 {
+                    Text("+\(store.suggestions.count - 1) more · \(StorageModuleView.shortBytes(store.suggestedBytes)) to clear")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(DashboardStyle.tertiary)
+                        .lineLimit(1)
+                        .padding(.top, 2)
+                }
+            } else {
+                Text(store.isScanning ? "Measuring…" : "Nothing big to clear")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(DashboardStyle.tertiary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+// MARK: - Mixer
+
+/// Each playing app's volume, the output, and the mic. Sliders and buttons
+/// act in place; a tap elsewhere opens Mixer.
+private struct DashboardMixerWidget: View {
+    @ObservedObject var store: MixerStore
+    let slot: DashboardSlot
+    let toggleMic: () -> Void
+
+    var body: some View {
+        switch slot {
+        case .quick: quick
+        case .strip: strip
+        default: wide
+        }
+    }
+
+    private var micButton: some View {
+        Button(action: toggleMic) {
+            Image(systemName: store.isMicMuted ? "mic.slash.fill" : "mic.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(store.isMicMuted ? Color(red: 1, green: 0.48, blue: 0.44) : .white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.nanoPress)
+        .accessibilityLabel(store.isMicMuted ? String(localized: "Unmute microphone") : String(localized: "Mute microphone"))
+        .help(store.isMicMuted ? String(localized: "Unmute microphone") : String(localized: "Mute microphone"))
+    }
+
+    private var quick: some View {
+        VStack(spacing: 3) {
+            micButton.frame(height: 22)
+            Text(store.isMicMuted ? "Mic muted" : "Mic on")
+                .font(.system(size: 10))
+                .foregroundStyle(store.isMicMuted ? Color(red: 1, green: 0.55, blue: 0.5) : DashboardStyle.secondary)
+        }
+    }
+
+    /// The app most likely being listened to: one playing, else the first.
+    private var lead: MixerApp? {
+        store.visibleApps.first(where: \.isRunning) ?? store.visibleApps.first
+    }
+
+    private var strip: some View {
+        HStack(spacing: 10) {
+            if let app = lead, store.isConfigured {
+                icon(app, size: 26)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) {
+                        Text(app.name).font(.system(size: 12, weight: .semibold))
+                        Text("· \(store.outputName)").font(.system(size: 10.5)).foregroundStyle(DashboardStyle.tertiary)
+                    }
+                    .lineLimit(1)
+                    fader(app)
+                }
+            } else {
+                Image(systemName: "slider.vertical.3").font(.system(size: 16))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.outputName).font(.system(size: 12, weight: .semibold))
+                    Text(store.isConfigured ? "Nothing playing" : "Set up Mixer")
+                        .font(.system(size: 10))
+                        .foregroundStyle(DashboardStyle.tertiary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private var wide: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                DashboardStyle.label("Mixer", symbol: "slider.vertical.3")
+                Spacer()
+                outputMenu
+            }
+            if !store.isConfigured {
+                Spacer()
+                Text("Mixer needs audio access before it can set each app's volume. Click to set it up.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(DashboardStyle.secondary)
+                Spacer()
+            } else if store.visibleApps.isEmpty {
+                Spacer()
+                Text("Nothing playing. Apps show up here when they make sound.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(DashboardStyle.secondary)
+                Spacer()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(store.visibleApps.prefix(4).enumerated()), id: \.element.id) { index, app in
+                        if index > 0 { Rectangle().fill(.white.opacity(0.07)).frame(height: 1) }
+                        row(app)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            if let input = store.inputName {
+                HStack(spacing: 5) {
+                    Image(systemName: store.isMicMuted ? "mic.slash.fill" : "mic.fill")
+                    Text(store.isMicMuted ? "\(input) · muted" : "\(input) · on")
+                }
+                .font(.system(size: 10))
+                .foregroundStyle(store.isMicMuted ? Color(red: 1, green: 0.55, blue: 0.5) : DashboardStyle.tertiary)
+                .lineLimit(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var outputMenu: some View {
+        Menu {
+            ForEach(store.outputs) { output in
+                Button {
+                    store.selectOutput(output)
+                } label: {
+                    if output.id == store.outputID {
+                        Label(output.name, systemImage: "checkmark")
+                    } else {
+                        Text(output.name)
+                    }
+                }
+            }
+        } label: {
+            Text(store.outputName).font(.system(size: 11, weight: .semibold))
+            + Text(" ")
+            + Text(Image(systemName: "chevron.down")).font(.system(size: 8, weight: .semibold))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Output device")
+        .help("Change the Mac's output device")
+    }
+
+    private func row(_ app: MixerApp) -> some View {
+        HStack(spacing: 10) {
+            icon(app, size: 20)
+            Text(app.name)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(app.isRunning ? .white : DashboardStyle.secondary)
+                .lineLimit(1)
+                .frame(width: 110, alignment: .leading)
+            fader(app)
+            Text(app.preference.isMuted ? "—" : "\(Int((app.preference.volume * 100).rounded()))")
+                .font(.system(size: 11)).monospacedDigit()
+                .foregroundStyle(DashboardStyle.secondary)
+                .frame(width: 30, alignment: .trailing)
+            Button { store.toggleMute(app.id) } label: {
+                Image(systemName: app.preference.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(app.preference.isMuted ? Color(red: 1, green: 0.42, blue: 0.4) : .white.opacity(0.8))
+                    .frame(width: 22, height: 22)
+                    .background(.white.opacity(0.08), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(app.preference.isMuted ? String(localized: "Unmute \(app.name)") : String(localized: "Mute \(app.name)"))
+        }
+        .frame(height: 32)
+    }
+
+    private func fader(_ app: MixerApp) -> some View {
+        MixerFader(
+            value: Binding(get: { app.preference.volume }, set: { store.setVolume($0, for: app.id) }),
+            maxValue: 2,
+            muted: app.preference.isMuted,
+            label: "\(app.name) volume"
+        )
+    }
+
+    private func icon(_ app: MixerApp, size: CGFloat) -> some View {
+        Group {
+            if let icon = app.icon {
+                Image(nsImage: icon).resizable().interpolation(.high)
+            } else {
+                Image(systemName: "app.fill").resizable()
+            }
+        }
+        .frame(width: size, height: size)
     }
 }
 

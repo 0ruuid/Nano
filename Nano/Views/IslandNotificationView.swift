@@ -2222,6 +2222,7 @@ private struct AgentSetupCard: View {
 struct AgentOptionPreviewBox: View {
     let preview: String?
     let height: CGFloat
+    @State private var hovering = false
 
     var body: some View {
         if let preview, let image = IslandAgentAttention.previewImage(preview) {
@@ -2257,12 +2258,24 @@ struct AgentOptionPreviewBox: View {
         .frame(height: height)
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: 24, height: 24)
+                .background(.black.opacity(0.55), in: Circle())
+                .padding(8)
+                .opacity(hovering ? 1 : 0)
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
-        .onTapGesture { NSWorkspace.shared.open(url) }
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .onTapGesture { PreviewImageViewer.shared.show(url) }
         .accessibilityLabel(String(localized: "Preview image"))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { NSWorkspace.shared.open(url) }
-        .help(String(localized: "Click to open it full size"))
+        .accessibilityAction { PreviewImageViewer.shared.show(url) }
+        .help(String(localized: "Click to see it larger"))
     }
 
     private func missing(_ url: URL) -> some View {
@@ -2291,6 +2304,97 @@ struct AgentOptionPreviewBox: View {
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         .accessibilityLabel(preview ?? String(localized: "No preview for this choice"))
+    }
+}
+
+/// A question's picture, large, over the screen it was clicked on. A click
+/// anywhere or Escape closes it.
+@MainActor
+final class PreviewImageViewer {
+    static let shared = PreviewImageViewer()
+    private var panel: NSPanel?
+    private var monitors: [Any] = []
+
+    func show(_ url: URL) {
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        Task {
+            let image = await Task.detached(priority: .userInitiated) { NSImage(contentsOf: url) }.value
+            guard let image, let screen else { return }
+            present(image, on: screen)
+        }
+    }
+
+    private func present(_ image: NSImage, on screen: NSScreen) {
+        close()
+        let visible = screen.visibleFrame
+        let natural = image.size
+        guard natural.width > 0, natural.height > 0 else { return }
+        // Small pictures grow to be readable, up to three times; large ones
+        // shrink to fit 85% of the screen.
+        let scale = min(visible.width * 0.85 / natural.width, visible.height * 0.85 / natural.height, 3)
+        let size = CGSize(width: (natural.width * scale).rounded(), height: (natural.height * scale).rounded())
+        let frame = CGRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2,
+                           width: size.width, height: size.height)
+
+        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .popUpMenu
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.contentView = NSHostingView(rootView: PreviewImageViewerView(image: image) { [weak self] in self?.close() })
+        panel.alphaValue = 0
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
+        self.panel = panel
+
+        let escape: (NSEvent) -> Void = { [weak self] event in
+            if event.keyCode == 53 { self?.close() }
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { escape($0); return $0 }) {
+            monitors.append(local)
+        }
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: escape) {
+            monitors.append(global)
+        }
+        // A click outside, in another app, closes it too.
+        if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            self?.close()
+        }) {
+            monitors.append(outside)
+        }
+    }
+
+    func close() {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        guard let panel else { return }
+        self.panel = nil
+        NSAnimationContext.runAnimationGroup({ $0.duration = 0.12; panel.animator().alphaValue = 0 }, completionHandler: {
+            panel.orderOut(nil)
+        })
+    }
+}
+
+private struct PreviewImageViewerView: View {
+    let image: NSImage
+    let close: () -> Void
+
+    var body: some View {
+        Image(nsImage: image)
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: close)
+            .accessibilityLabel(String(localized: "Preview image"))
+            .accessibilityAction(named: Text("Close"), close)
+            .help(String(localized: "Click or press Escape to close"))
     }
 }
 

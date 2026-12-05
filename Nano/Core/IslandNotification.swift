@@ -414,7 +414,7 @@ struct IslandAgentAttention: Equatable, Sendable {
     static let choiceColumnWidth: CGFloat = 230
     static let optionPreviewVisibleLines = 14
 
-    static let optionPreviewImageHeight: CGFloat = 200
+    static let optionPreviewImageHeight: CGFloat = 240
 
     /// A preview that is a picture: an image path or URL on a line of its
     /// own, or the first Markdown image in it.

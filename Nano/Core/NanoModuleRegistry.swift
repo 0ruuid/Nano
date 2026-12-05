@@ -99,13 +99,13 @@ enum NanoModuleRegistry {
         let preferredOrder: [NanoModuleID]
         switch area {
         case .area1:
-            preferredOrder = primaryFeatures
+            preferredOrder = primaryFeatures + [.mixer]
         case .area2:
-            preferredOrder = [.music, .calendar, .timer, .weather, .agents]
+            preferredOrder = [.music, .calendar, .timer, .weather, .agents, .storage]
         case .area3, .area4:
-            preferredOrder = [.music, .weather, .agents, .calendar, .timer, .battery, .camera]
+            preferredOrder = [.music, .weather, .agents, .calendar, .timer, .battery, .camera, .mixer, .storage]
         case .area5, .area6:
-            preferredOrder = [.camera, .timer, .agents, .weather]
+            preferredOrder = [.camera, .timer, .agents, .weather, .mixer, .storage]
         }
         return preferredOrder.filter { descriptor(for: $0).dashboardAreas.contains(area) }
     }
@@ -123,6 +123,8 @@ enum NanoModuleRegistry {
         case (.tray, _): return String(localized: "Too small to drop files onto. Tray needs the Wide slot.")
         case (.camera, _): return String(localized: "Camera is a launcher. A live feed here would keep the camera on.")
         case (.battery, _): return String(localized: "Battery is one number. It fits a Status strip.")
+        case (.storage, .wide): return String(localized: "The full list is the Storage panel. Here it's free space and what to clear.")
+        case (.mixer, .medium): return String(localized: "Sliders need the width. Mixer fits Wide, a Status strip or a quick mic mute.")
         default: return String(localized: "\(descriptor(for: module).dashboardTitle) doesn't fit a \(slot.title) slot.")
         }
     }
@@ -145,7 +147,9 @@ enum NanoModuleRegistry {
         case .timer: Set(DashboardArea.allCases)
         case .camera: [.area3, .area4, .area5, .area6]
         case .battery: [.area3, .area4]
-        case .bluetooth, .volume, .brightness, .voiceDictation, .notificationLabs, .mixer, .snap, .storage: []
+        case .storage: [.area2, .area3, .area4, .area5, .area6]
+        case .mixer: [.area1, .area3, .area4, .area5, .area6]
+        case .bluetooth, .volume, .brightness, .voiceDictation, .notificationLabs, .snap: []
         }
     }
 

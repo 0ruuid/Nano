@@ -465,7 +465,7 @@ private struct MixerAppRow: View {
 }
 
 /// Custom fader so boost past 100% can be drawn, snapped to, and announced.
-private struct MixerFader: View {
+struct MixerFader: View {
     @Binding var value: Double
     var maxValue: Double = 1
     var muted = false

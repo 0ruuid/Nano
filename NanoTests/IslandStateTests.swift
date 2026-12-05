@@ -36,8 +36,11 @@ final class IslandStateTests: XCTestCase {
 
     func testModuleRegistryOwnsDashboardCompatibility() {
         XCTAssertEqual(DashboardArea.area1.compatibleModules, [
-            .music, .weather, .agents, .cue, .tray, .calendar, .timer,
+            .music, .weather, .agents, .cue, .tray, .calendar, .timer, .mixer,
         ])
+        XCTAssertEqual(NanoModuleRegistry.slots(for: .storage), [.medium, .strip, .quick])
+        XCTAssertEqual(NanoModuleRegistry.slots(for: .mixer), [.wide, .strip, .quick])
+        XCTAssertNil(NanoModuleRegistry.slots(for: .snap).first, "Snap works by dragging a window up")
         XCTAssertTrue(DashboardArea.area3.compatibleModules.contains(.battery))
         XCTAssertTrue(DashboardArea.area3.compatibleModules.contains(.music))
         XCTAssertFalse(DashboardArea.area5.compatibleModules.contains(.music))

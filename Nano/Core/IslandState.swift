@@ -1592,7 +1592,7 @@ final class IslandViewModel: ObservableObject {
     /// The shortcut pressed: flip every input's mute and flash the island HUD.
     /// It bypasses the per-source notification setting — a mute the user asked
     /// for must always confirm itself.
-    private func toggleMixerMicrophone() {
+    func toggleMixerMicrophone() {
         guard settings.isEnabled(.mixer) else { return }
         mixerStore.toggleMicMute()
         presentHUD(.microphone(muted: mixerStore.isMicMuted))
@@ -2544,6 +2544,9 @@ final class IslandViewModel: ObservableObject {
         }
         if settings.isEnabled(.weather) {
             refreshWeather()
+        }
+        if settings.isEnabled(.storage), DashboardArea.allCases.contains(where: { settings.visibleDashboardFeature(in: $0) == .storage }) {
+            storageStore.refreshIfStale()
         }
     }
 
