@@ -25,6 +25,9 @@ struct AgentModuleView: View {
     /// The choice whose preview a question card shows, by request: the one
     /// under the pointer, else the first.
     @State private var previewedOptions: [String: Int] = [:]
+    /// A question's picked choice, by request. A click picks; Send answers,
+    /// so a stray click never answers the agent.
+    @State private var pickedOptions: [String: Int] = [:]
     @State private var copiedReplySessionID: String?
     /// Height of the newest exchange, which sizes the conversation's window.
     @State private var newestTurnHeight: CGFloat = 0
@@ -1080,7 +1083,7 @@ struct AgentModuleView: View {
             preview(for: request.preview)
 
             if request.kind == .question, request.options.contains(where: { $0.preview != nil }) {
-                let shown = previewedOptions[request.id] ?? request.options.first?.id
+                let shown = previewedOptions[request.id] ?? pickedOptions[request.id] ?? request.options.first?.id
                 AgentOptionPreviewBox(
                     preview: request.options.first { $0.id == shown }?.preview,
                     height: IslandAgentAttention(request).optionPreviewBoxHeight
@@ -1107,11 +1110,25 @@ struct AgentModuleView: View {
                         .frame(maxWidth: .infinity)
                         .help(String(localized: "This command can destroy work. Hold to allow it."))
                     } else {
-                    Button { hooks.respond(to: request.id, choice: option.id) } label: {
+                    let picked = request.kind == .question && pickedOptions[request.id] == option.id
+                    Button {
+                        if request.kind == .question {
+                            pickedOptions[request.id] = option.id
+                            previewedOptions[request.id] = option.id
+                        } else {
+                            hooks.respond(to: request.id, choice: option.id)
+                        }
+                    } label: {
                         HStack(spacing: 6) {
                             Text(AgentApprovalCopy.optionLabel(option, preview: request.preview))
                                 .lineLimit(1)
                                 .truncationMode(.tail)
+                            if picked {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(tint)
+                                    .accessibilityHidden(true)
+                            }
                             if keyed, primary || option.id == 0 {
                                 Text(command + (primary ? "\u{21A9}" : "esc"))
                                     .font(.system(size: 9.5, weight: .semibold, design: .rounded))
@@ -1128,18 +1145,44 @@ struct AgentModuleView: View {
                         .frame(maxWidth: .infinity)
                         .frame(height: 32)
                         .background(
-                            primary ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.white.opacity(0.09)),
+                            primary ? AnyShapeStyle(Color.white)
+                                : picked ? AnyShapeStyle(tint.opacity(0.2)) : AnyShapeStyle(Color.white.opacity(0.09)),
                             in: Capsule()
                         )
+                        .overlay { if picked { Capsule().strokeBorder(tint.opacity(0.6), lineWidth: 1) } }
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.nanoPress)
+                    .accessibilityAddTraits(picked ? .isSelected : [])
                     .keyboardShortcut(Self.shortcut(primary: primary, cancel: option.id == 0, modifiers: modifiers))
                     .help(option.detail ?? option.label)
                     .onHover { inside in
                         if inside, option.preview != nil { previewedOptions[request.id] = option.id }
                     }
                     }
+                }
+
+                if request.kind == .question, !request.options.isEmpty {
+                    let picked = pickedOptions[request.id]
+                    Button {
+                        guard let picked else { return }
+                        hooks.respond(to: request.id, choice: picked)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text("Send")
+                            Image(systemName: "arrow.right").font(.system(size: 9.5, weight: .bold))
+                        }
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 16)
+                        .frame(height: 32)
+                        .background(Color.white.opacity(picked == nil ? 0.35 : 1), in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.nanoPress)
+                    .fixedSize()
+                    .disabled(picked == nil)
+                    .help(picked == nil ? String(localized: "Pick an answer first") : String(localized: "Send this answer"))
                 }
 
                 if request.options.isEmpty {

@@ -854,7 +854,22 @@ final class IslandStateTests: XCTestCase {
         let suiteName = "NanoTests.\(name).\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         let settings = NanoSettings(defaults: defaults)
-        return (settings, IslandViewModel(settings: settings), { defaults.removePersistentDomain(forName: suiteName) })
+        return (settings, Self.sidedIsland(settings), { defaults.removePersistentDomain(forName: suiteName) })
+    }
+
+    /// An island that shows its sides whatever is open on this Mac. Left
+    /// idle, it folds into the notch unless music, a tray item or a cue
+    /// happens to need the sides, so the sizes these tests check depended
+    /// on the machine. An agent waiting on the user always opens them.
+    @MainActor
+    static func sidedIsland(_ settings: NanoSettings) -> IslandViewModel {
+        settings.cueShowsCompactCount = false
+        let model = IslandViewModel(settings: settings, trayStorageURL: nil)
+        var session = AgentSession(id: "sides", provider: .claude, projectName: "Nano", lastActivityAt: Date())
+        session.isActive = true
+        model.sessionStore.applyIncrementalSessions([session])
+        model.sessionStore.applyLiveSignals([:], waiting: ["sides"])
+        return model
     }
 
     func testStandardIslandGeometryIsTheOriginalLook() {
@@ -1126,15 +1141,20 @@ final class IslandStateTests: XCTestCase {
         let settings = NanoSettings(defaults: defaults)
         settings.autoHide = true
         settings.placement = .attached
-        let viewModel = IslandViewModel(settings: settings)
+        // Music, agents, the tray and Cue's count would each keep the
+        // island out, and they read this Mac's own state.
+        settings.setEnabled(false, for: .music)
+        settings.setEnabled(false, for: .agents)
+        settings.cueShowsCompactCount = false
+        let viewModel = IslandViewModel(settings: settings, trayStorageURL: nil)
         viewModel.notchWidth = 185
         viewModel.notchHeight = 38
         XCTAssertTrue(viewModel.tucksWhenIdle)
 
-        let compact = viewModel.preferredSize
         viewModel.setTucked(true)
         XCTAssertEqual(viewModel.preferredSize, CGSize(width: 185, height: 38), "Hidden behind the notch")
-        XCTAssertEqual(viewModel.hoverSize, compact, "Hovering still finds it where the island sits")
+        XCTAssertEqual(viewModel.hoverSize, CGSize(width: 185 + 132 * 2 + 44, height: 44),
+                       "Hovering still finds it where the island sits with its sides")
 
         viewModel.pointerEntered()
         try? await Task.sleep(for: .milliseconds(400))
@@ -1376,7 +1396,7 @@ final class IslandStateTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let settings = NanoSettings(defaults: defaults)
         settings.placement = .floating
-        let viewModel = IslandViewModel(settings: settings)
+        let viewModel = Self.sidedIsland(settings)
         viewModel.notchWidth = 104
         viewModel.notchHeight = 37
 
@@ -2359,6 +2379,30 @@ final class IslandStateTests: XCTestCase {
         XCTAssertEqual(StorageAgentScan.shortPath("/tmp/skills/storage-rescue/SKILL.md"), "/tmp/skills/storage-rescue")
         XCTAssertEqual(StorageAgentScan.shortPath("/tmp/.npm"), "/tmp/.npm")
         XCTAssertEqual(StorageAgentScan.read(["type": "item.completed", "item": ["text": "NANO_ITEM not json"]]).items, [])
+    }
+
+    @MainActor
+    func testStorageAgentScanRunsOnlyAgentsWithAReadOnlyMode() {
+        let scan = StorageAgentScan()
+        XCTAssertEqual(StorageCleanupAgent.allCases.filter(StorageAgentScan.supports), [.claude, .codex, .gemini, .cursor, .pi, .devin])
+        XCTAssertTrue(scan.arguments(for: .codex, model: nil).contains("read-only"))
+        XCTAssertEqual(Array(scan.arguments(for: .gemini, model: "flash").suffix(4)), ["--approval-mode", "plan", "-m", "flash"])
+        XCTAssertTrue(scan.arguments(for: .cursor, model: nil).contains("ask"))
+        XCTAssertTrue(scan.arguments(for: .pi, model: nil).contains("read,grep,find,ls"))
+        XCTAssertTrue(scan.arguments(for: .devin, model: nil).contains("auto"))
+        for agent in StorageCleanupAgent.allCases where StorageAgentScan.supports(agent) {
+            let arguments = scan.arguments(for: agent, model: nil)
+            for unsafe in ["--yolo", "--force", "--always-approve", "--auto", "--dangerously-skip-permissions"] {
+                XCTAssertFalse(arguments.contains(unsafe), "\(agent) must never get \(unsafe)")
+            }
+        }
+        // Streamed pieces and plain text both reach the parser.
+        let pi = StorageAgentScan.read(["type": "message_update", "assistantMessageEvent": ["type": "text_delta", "delta": "NANO_ITEM {\"path\": \"/a\"}\n"]])
+        XCTAssertEqual(pi.partial, "NANO_ITEM {\"path\": \"/a\"}\n")
+        XCTAssertTrue(pi.items.isEmpty, "a piece waits until its line is whole")
+        let gemini = StorageAgentScan.read(["type": "message", "role": "assistant", "content": "NANO_IT", "delta": true])
+        XCTAssertEqual(gemini.partial, "NANO_IT")
+        XCTAssertEqual(StorageAgentScan.parse("NANO_ITEM {\"path\": \"/b\", \"name\": \"B\"}").items.map(\.name), ["B"])
     }
 
     func testStorageAgentScanOffersOnlySafePlacesInsideHome() throws {

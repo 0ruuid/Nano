@@ -724,8 +724,8 @@ enum StorageRescueSkill {
 
 /// The cleanup agent surveys the Mac in the background, read-only, and its
 /// finds join the Storage list as they arrive. Nano does any removing, and
-/// only on the user's click. Claude Code and Codex can run this way; the
-/// other agents still open in Terminal.
+/// only on the user's click. Kimi Code, Grok and OpenCode have no mode that
+/// is sure to only read, so they still open in Terminal and ask there.
 @MainActor
 final class StorageAgentScan: ObservableObject {
     enum Phase: Equatable {
@@ -749,7 +749,10 @@ final class StorageAgentScan: ObservableObject {
     var isScanning: Bool { phase == .scanning }
 
     static func supports(_ agent: StorageCleanupAgent) -> Bool {
-        agent == .claude || agent == .codex
+        switch agent {
+        case .claude, .codex, .gemini, .cursor, .pi, .devin: true
+        case .kimi, .grok, .opencode: false
+        }
     }
 
     /// Hook events from a run in here belong to this scan, not to a session.
@@ -785,9 +788,25 @@ final class StorageAgentScan: ObservableObject {
                     "--allowedTools", "Bash(du:*)", "Bash(ls:*)", "Bash(stat:*)", "Bash(df:*)", "Bash(mdls:*)", "Read", "Glob", "Grep", "Skill",
                     "--disallowedTools", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch"]
                 + modelArguments
-        default:
+        case .codex:
             // Codex's read-only sandbox refuses any write.
             return ["exec", "--json", "--sandbox", "read-only", "--skip-git-repo-check"] + modelArguments + [Self.prompt]
+        case .gemini:
+            // Plan mode reads, lists and searches; anything else is denied
+            // when there's no one to ask. Nano measures sizes itself.
+            return ["-p", Self.prompt, "-o", "stream-json", "--approval-mode", "plan"] + modelArguments
+        case .cursor:
+            // Ask mode answers without changing anything; never --force.
+            return ["-p", Self.prompt, "--output-format", "stream-json", "--mode", "ask"] + modelArguments
+        case .pi:
+            // Pi asks for nothing, so it only gets tools that read.
+            return ["-p", "--mode", "json", "--no-session", "--tools", "read,grep,find,ls"] + modelArguments + [Self.prompt]
+        case .devin:
+            // Auto runs only reads; writes and shell are refused without a
+            // person to approve them. It prints plain text.
+            return ["-p", Self.prompt, "--permission-mode", "auto", "--respect-workspace-trust", "false"] + modelArguments
+        case .kimi, .grok, .opencode:
+            return []
         }
     }
 
@@ -799,6 +818,7 @@ final class StorageAgentScan: ObservableObject {
         foundCount = 0
         seenPaths = []
         buffer = Data()
+        partialText = ""
         lastError = nil
 
         try? FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
@@ -806,7 +826,8 @@ final class StorageAgentScan: ObservableObject {
         let arguments = arguments(for: agent, model: model).map(quoted).joined(separator: " ")
         // A login shell, so the agent is found on the user's own PATH.
         var lines = ["cd \(quoted(Self.directory.path))"]
-        for executable in agent.executables {
+        // Only Cursor's own name: a bare `agent` on PATH can be another CLI.
+        for executable in agent == .cursor ? ["cursor-agent"] : agent.executables {
             lines.append("command -v \(executable) >/dev/null && exec \(executable) \(arguments) </dev/null")
         }
         lines.append("echo 'NANO_MISSING' >&2; exit 127")
@@ -863,11 +884,28 @@ final class StorageAgentScan: ObservableObject {
         }
     }
 
+    /// Streamed pieces of a message, until a line is whole.
+    private var partialText = ""
+
     private func handle(line: Data) {
-        guard let event = try? JSONSerialization.jsonObject(with: line) else { return }
+        // Devin prints plain text rather than JSON.
+        guard let event = try? JSONSerialization.jsonObject(with: line) else {
+            if let text = String(data: line, encoding: .utf8) { take(Self.parse(text)) }
+            return
+        }
         let found = Self.read(event)
-        if let path = found.looking.last { looking = Self.shortPath(path) }
         if let error = found.error { lastError = error }
+        take(found)
+        guard !found.partial.isEmpty else { return }
+        partialText += found.partial
+        guard let end = partialText.lastIndex(of: "\n") else { return }
+        let whole = String(partialText[...end])
+        partialText = String(partialText[partialText.index(after: end)...])
+        take(Self.parse(whole))
+    }
+
+    private func take(_ found: (items: [Item], looking: [String], error: String?, partial: String)) {
+        if let path = found.looking.last { looking = Self.shortPath(path) }
         for item in found.items where seenPaths.insert(item.path).inserted {
             measure(item)
         }
@@ -882,11 +920,49 @@ final class StorageAgentScan: ObservableObject {
     /// The finds, the places looked at, and any error, from one line of the
     /// agent's JSON stream. Claude and Codex nest text and commands
     /// differently, so every string is read by its key.
-    nonisolated static func read(_ event: Any) -> (items: [Item], looking: [String], error: String?) {
+    nonisolated static func read(_ event: Any) -> (items: [Item], looking: [String], error: String?, partial: String) {
         var items: [Item] = []
         var looking: [String] = []
         var error: String?
+        var partial = ""
         func text(_ string: String) {
+            let parsed = parse(string)
+            items += parsed.items
+            looking += parsed.looking
+        }
+        func walk(_ value: Any, key: String?) {
+            if let dictionary = value as? [String: Any] {
+                if dictionary["type"] as? String == "error" || dictionary["type"] as? String == "turn.failed" {
+                    error = (dictionary["message"] as? String)
+                        ?? ((dictionary["error"] as? [String: Any])?["message"] as? String)
+                }
+                // Gemini marks a streamed piece of a message with delta: true.
+                if dictionary["delta"] as? Bool == true, let piece = dictionary["content"] as? String {
+                    partial += piece
+                    return
+                }
+                for (key, child) in dictionary { walk(child, key: key) }
+            } else if let array = value as? [Any] {
+                array.forEach { walk($0, key: key) }
+            } else if let string = value as? String {
+                switch key {
+                case "text", "result", "content": text(string)
+                // Pi streams a message in pieces.
+                case "delta": partial += string
+                case "command": if let path = commandPath(string) { looking.append(path) }
+                default: break
+                }
+            }
+        }
+        walk(event, key: nil)
+        return (items, looking, error, partial)
+    }
+
+    /// The NANO_ lines in a piece of the agent's text.
+    nonisolated static func parse(_ string: String) -> (items: [Item], looking: [String], error: String?, partial: String) {
+        var items: [Item] = []
+        var looking: [String] = []
+        do {
             for raw in string.split(separator: "\n") {
                 let line = raw.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "`"))
                 if line.hasPrefix("NANO_LOOKING ") {
@@ -903,25 +979,7 @@ final class StorageAgentScan: ObservableObject {
                 }
             }
         }
-        func walk(_ value: Any, key: String?) {
-            if let dictionary = value as? [String: Any] {
-                if dictionary["type"] as? String == "error" || dictionary["type"] as? String == "turn.failed" {
-                    error = (dictionary["message"] as? String)
-                        ?? ((dictionary["error"] as? [String: Any])?["message"] as? String)
-                }
-                for (key, child) in dictionary { walk(child, key: key) }
-            } else if let array = value as? [Any] {
-                array.forEach { walk($0, key: key) }
-            } else if let string = value as? String {
-                switch key {
-                case "text", "result": text(string)
-                case "command": if let path = commandPath(string) { looking.append(path) }
-                default: break
-                }
-            }
-        }
-        walk(event, key: nil)
-        return (items, looking, error)
+        return (items, looking, nil, "")
     }
 
     /// The folder a read command looks at: its last argument that is a path.
