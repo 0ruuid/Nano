@@ -63,7 +63,7 @@ struct IslandModuleView: View {
                 case .snap:
                     SnapModuleView(snap: viewModel.windowSnap)
                 case .storage:
-                    StorageModuleView(store: viewModel.storageStore, viewModel: viewModel)
+                    StorageModuleView(store: viewModel.storageStore, scan: viewModel.storageAgentScan, viewModel: viewModel)
                 case .bluetooth, .brightness:
                     AdjustmentUnavailableView(module: module)
                 }

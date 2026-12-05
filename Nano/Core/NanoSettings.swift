@@ -348,6 +348,7 @@ final class NanoSettings: ObservableObject {
         static let chromeButtonsRemoved = "chrome.buttons.removed"
         static let enabledAgentProviders = "agents.enabledProviders"
         static let answersCodexApprovals = "agents.answersCodexApprovals"
+        static let holdToAllowDestructive = "agents.holdToAllowDestructive"
         static let weatherLocationName = "weather.locationName"
         static let weatherLatitude = "weather.latitude"
         static let weatherLongitude = "weather.longitude"
@@ -740,6 +741,10 @@ final class NanoSettings: ObservableObject {
     /// its own window and the island only shows that it is waiting.
     @Published var answersCodexApprovals: Bool {
         didSet { defaults.set(answersCodexApprovals, forKey: Key.answersCodexApprovals) }
+    }
+    /// Off by default: Allow is one click. On, destructive commands take a held press.
+    @Published var holdToAllowDestructive: Bool {
+        didSet { defaults.set(holdToAllowDestructive, forKey: Key.holdToAllowDestructive) }
     }
 
     /// The compact island briefly widens to name a new song.
@@ -1275,6 +1280,7 @@ final class NanoSettings: ObservableObject {
         calendarLayout = defaults.string(forKey: Key.calendarLayout).flatMap(CalendarLayout.init(rawValue:)) ?? .month
         musicAnnouncesTrackChanges = defaults.object(forKey: Key.musicAnnouncesTrackChanges) as? Bool ?? true
         answersCodexApprovals = defaults.object(forKey: Key.answersCodexApprovals) as? Bool ?? true
+        holdToAllowDestructive = defaults.bool(forKey: Key.holdToAllowDestructive)
         trayRemovesAfterDragOut = defaults.object(forKey: Key.trayRemovesAfterDragOut) as? Bool ?? false
         trayShowsCompactCount = defaults.object(forKey: Key.trayShowsCompactCount) as? Bool ?? true
         checksForUpdates = defaults.object(forKey: Key.checksForUpdates) as? Bool ?? true

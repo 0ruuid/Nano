@@ -1254,6 +1254,7 @@ final class AgentAlwaysAllowTests: XCTestCase {
     @MainActor
     func testDestructiveCommandIsNeverOfferedDontAskAgain() async throws {
         let bridge = AgentHookBridge()
+        bridge.holdsDestructiveAllows = true
         let data = try payload([
             "hook_event_name": "PermissionRequest", "session_id": "always-3",
             "tool_name": "Bash", "tool_input": ["command": "rm -rf build"],
@@ -1270,6 +1271,23 @@ final class AgentAlwaysAllowTests: XCTestCase {
                       "an allow without a held press is ignored")
         bridge.respond(to: request.id, choice: 0)
         _ = await reply.value
+    }
+
+    @MainActor
+    func testDestructiveCommandAllowsWithOneClickByDefault() async throws {
+        let bridge = AgentHookBridge()
+        let data = try payload([
+            "hook_event_name": "PermissionRequest", "session_id": "click-1",
+            "tool_name": "Bash", "tool_input": ["command": "rm -rf build"],
+            "permission_suggestions": [readSuggestion, editSuggestion],
+        ])
+        let reply = Task { await bridge.handle(data) }
+        let request = try await waitForPending(bridge)
+        XCTAssertFalse(request.needsHeldAllow)
+        XCTAssertEqual(request.options.map(\.id), [0, 1], "still no don't-ask-again for a destructive command")
+        bridge.respond(to: request.id, choice: 1)
+        _ = await reply.value
+        XCTAssertFalse(bridge.pending.contains { $0.id == request.id && $0.outcome == nil })
     }
 
     func testDestructiveCommands() {

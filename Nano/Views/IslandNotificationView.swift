@@ -806,22 +806,28 @@ private struct AgentNotificationCard: View {
     }
 
     private var completionRow: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(Color(red: 0.36, green: 0.82, blue: 0.5))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(attention.displayHeadline)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .lineLimit(1)
+        HStack(spacing: 12) {
+            providerLogo
+            VStack(alignment: .leading, spacing: 5) {
+                Text(attention.displayHeadline).font(.system(size: 15, weight: .semibold))
                 if let notice = viewModel.agentJumpNotices[attention.requestID] {
-                    Text(notice).font(.system(size: 10.5)).foregroundStyle(Color.orange.opacity(0.9)).lineLimit(1)
-                } else if !completionSummary.isEmpty {
-                    Text(completionSummary).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.45)).lineLimit(1)
+                    Text(notice).font(.system(size: 11)).foregroundStyle(Color.orange.opacity(0.9)).lineLimit(2)
+                } else {
+                    Text(completionSummary).font(.system(size: 11)).foregroundStyle(.white.opacity(0.6)).lineLimit(2)
                 }
             }
             Spacer(minLength: 12)
-            quietButton(String(localized: "Open"), symbol: "arrow.up.right") { viewModel.openAgentSession(attention) }
+            // Sized to its label: the card's full-width buttons are for
+            // decisions, and this only opens the session.
+            Button { viewModel.openAgentSession(attention) } label: {
+                HStack(spacing: 5) {
+                    Text("Review")
+                    Image(systemName: "arrow.up.right").font(.system(size: 9.5, weight: .bold))
+                }
+                .padding(.horizontal, 6)
+            }
+            .islandButton(.secondary)
+            .fixedSize()
         }
         .frame(maxHeight: .infinity)
     }
@@ -951,14 +957,33 @@ private struct AgentNotificationCard: View {
                     .padding(.top, 4)
             }
             if attention.answersInPlace {
-                choices
-                    .padding(.top, 10 - IslandAgentAttention.choiceHitInset)
+                Group {
+                    if attention.showsOptionPreviews {
+                        HStack(alignment: .top, spacing: 10) {
+                            choices
+                                .frame(width: IslandAgentAttention.choiceColumnWidth)
+                            optionPreview
+                                .padding(.vertical, IslandAgentAttention.choiceHitInset)
+                        }
+                    } else {
+                        choices
+                    }
+                }
+                .padding(.top, 10 - IslandAgentAttention.choiceHitInset)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 10)
         .padding(.bottom, 4)
         .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+
+    /// The selected choice's preview, as the agent wrote it.
+    private var optionPreview: some View {
+        AgentOptionPreviewBox(
+            preview: attention.options.first { $0.id == selectedOptionID }?.preview,
+            height: attention.optionPreviewBoxHeight
+        )
     }
 
     /// The changed lines, numbered, on red and green rows.
@@ -2192,6 +2217,83 @@ private struct AgentSetupCard: View {
 /// "Scroll for the rest" over a scroll box whose content runs past it. The
 /// content leaves `clearance` below its last line, so scrolled to the end the
 /// hint covers nothing, and on macOS 15 and later the hint goes away there.
+/// A question choice's preview: a mockup, snippet or diagram the agent
+/// drew in text, shown as written in a box that scrolls past its height.
+struct AgentOptionPreviewBox: View {
+    let preview: String?
+    let height: CGFloat
+
+    var body: some View {
+        if let preview, let image = IslandAgentAttention.previewImage(preview) {
+            picture(image)
+        } else {
+            text
+        }
+    }
+
+    @ViewBuilder
+    private func picture(_ url: URL) -> some View {
+        Group {
+            if url.isFileURL {
+                if let image = NSImage(contentsOf: url) {
+                    Image(nsImage: image).resizable().scaledToFit()
+                } else {
+                    missing(url)
+                }
+            } else {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit()
+                    } else if phase.error != nil {
+                        missing(url)
+                    } else {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(6)
+        .frame(height: height)
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .contentShape(Rectangle())
+        .onTapGesture { NSWorkspace.shared.open(url) }
+        .accessibilityLabel(String(localized: "Preview image"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { NSWorkspace.shared.open(url) }
+        .help(String(localized: "Click to open it full size"))
+    }
+
+    private func missing(_ url: URL) -> some View {
+        Text(verbatim: url.lastPathComponent)
+            .font(.system(size: 10.5, design: .monospaced))
+            .foregroundStyle(.white.opacity(0.35))
+    }
+
+    private var text: some View {
+        let lines = preview?.components(separatedBy: "\n").count ?? 0
+        let overflows = lines > IslandAgentAttention.optionPreviewVisibleLines
+        return ScrollView([.vertical, .horizontal]) {
+            Text(verbatim: preview ?? String(localized: "No preview for this choice"))
+                .font(.system(size: 10.5, design: .monospaced))
+                .foregroundStyle(.white.opacity(preview == nil ? 0.35 : 0.85))
+                .fixedSize()
+                .textSelection(.enabled)
+                .padding(8)
+                .padding(.bottom, overflows ? ScrollForTheRestHint.clearance : 0)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .scrollIndicators(.never)
+        .modifier(ScrollForTheRestHint(shows: overflows, inset: 5))
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .accessibilityLabel(preview ?? String(localized: "No preview for this choice"))
+    }
+}
+
 private struct ScrollForTheRestHint: ViewModifier {
     static let clearance: CGFloat = 20
     let shows: Bool

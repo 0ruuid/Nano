@@ -73,8 +73,10 @@ struct StorageSuggestion: Identifiable, Equatable, Sendable {
     /// The folders that exist, biggest first, for Reveal. Empty for what
     /// only a tool's own command clears, like Docker's build cache.
     let urls: [URL]
+    /// The agent that found it, when it came from an agent scan.
+    var foundBy: String? = nil
 
-    var id: String { name }
+    var id: String { foundBy == nil ? name : "agent:" + (urls.first?.path ?? name) }
 
     /// The Trash itself is emptied in Finder, never moved into itself.
     var canTrash: Bool {
@@ -144,6 +146,34 @@ final class StorageStore: ObservableObject {
 
     var suggestedBytes: Int64 { suggestions.reduce(0) { $0 + $1.bytes } }
 
+    /// What the cleanup agent found, kept across a rescan while it exists.
+    private var agentFindings: [StorageSuggestion] = []
+    private var localSuggestions: [StorageSuggestion] = []
+
+    var agentFindingBytes: Int64 { agentFindings.reduce(0) { $0 + $1.bytes } }
+
+    func addAgentFinding(_ finding: StorageSuggestion) {
+        guard let path = finding.urls.first?.path else { return }
+        // A folder already on the list, or inside or around one, is left out.
+        let overlaps = suggestions.contains { existing in
+            existing.urls.contains { url in
+                url.path == path || path.hasPrefix(url.path + "/") || url.path.hasPrefix(path + "/")
+            }
+        }
+        guard !overlaps else { return }
+        agentFindings.append(finding)
+        publishSuggestions()
+    }
+
+    func clearAgentFindings() {
+        agentFindings = []
+        publishSuggestions()
+    }
+
+    private func publishSuggestions() {
+        suggestions = (localSuggestions + agentFindings).sorted { $0.bytes > $1.bytes }
+    }
+
     /// Opening the module rescans when the last scan is over ten minutes old.
     func refreshIfStale() {
         disk = Self.startupDisk()
@@ -177,8 +207,12 @@ final class StorageStore: ObservableObject {
             let found = (Self.measure(StorageRule.all, home: home) + Self.projectAndToolSuggestions(home: home, job: job))
                 .sorted { $0.bytes > $1.bytes }
             Task { @MainActor [weak self] in
-                guard self?.job === job else { return }
-                self?.suggestions = found
+                guard let self, self.job === job else { return }
+                localSuggestions = found
+                agentFindings.removeAll { finding in
+                    !finding.urls.contains { FileManager.default.fileExists(atPath: $0.path) }
+                }
+                publishSuggestions()
             }
         }
         group.notify(queue: .main) { [weak self] in
@@ -217,16 +251,18 @@ final class StorageStore: ObservableObject {
         }
         // What couldn't move stays as the row, so it doesn't look cleared
         // and a retry only tries those.
-        if let index = suggestions.firstIndex(where: { $0.id == suggestion.id }) {
-            if failed.isEmpty {
-                suggestions.remove(at: index)
-            } else {
-                suggestions[index] = StorageSuggestion(
-                    name: suggestion.name, detail: suggestion.detail,
-                    bytes: failed.reduce(Int64(0)) { $0 + Self.allocatedSize(of: $1) }, urls: failed
-                )
-            }
+        let remaining = failed.isEmpty ? nil : StorageSuggestion(
+            name: suggestion.name, detail: suggestion.detail,
+            bytes: failed.reduce(Int64(0)) { $0 + Self.allocatedSize(of: $1) }, urls: failed,
+            foundBy: suggestion.foundBy
+        )
+        for index in [localSuggestions.firstIndex { $0.id == suggestion.id }].compactMap({ $0 }) {
+            if let remaining { localSuggestions[index] = remaining } else { localSuggestions.remove(at: index) }
         }
+        for index in [agentFindings.firstIndex { $0.id == suggestion.id }].compactMap({ $0 }) {
+            if let remaining { agentFindings[index] = remaining } else { agentFindings.remove(at: index) }
+        }
+        publishSuggestions()
         disk = Self.startupDisk()
     }
 
@@ -681,5 +717,283 @@ enum StorageRescueSkill {
         let destination = folder(for: agent, home: home)
         guard FileManager.default.fileExists(atPath: destination.appendingPathComponent(marker).path) else { return }
         try? FileManager.default.removeItem(at: destination)
+    }
+}
+
+// MARK: - Agent scan
+
+/// The cleanup agent surveys the Mac in the background, read-only, and its
+/// finds join the Storage list as they arrive. Nano does any removing, and
+/// only on the user's click. Claude Code and Codex can run this way; the
+/// other agents still open in Terminal.
+@MainActor
+final class StorageAgentScan: ObservableObject {
+    enum Phase: Equatable {
+        case idle, scanning, finished, failed(String)
+    }
+
+    @Published private(set) var phase: Phase = .idle
+    @Published private(set) var agent: StorageCleanupAgent?
+    /// Where the agent is looking now, from the last command it ran.
+    @Published private(set) var looking: String?
+    @Published private(set) var foundCount = 0
+
+    /// Each validated find, measured by Nano.
+    var onFind: ((StorageSuggestion) -> Void)?
+
+    private var process: Process?
+    private var buffer = Data()
+    private var seenPaths: Set<String> = []
+    private var lastError: String?
+
+    var isScanning: Bool { phase == .scanning }
+
+    static func supports(_ agent: StorageCleanupAgent) -> Bool {
+        agent == .claude || agent == .codex
+    }
+
+    /// Hook events from a run in here belong to this scan, not to a session.
+    nonisolated static let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("Nano Storage Scan", isDirectory: true)
+
+    nonisolated static func isScanDirectory(_ path: String?) -> Bool {
+        guard let path else { return false }
+        let base = directory.standardizedFileURL.path
+        let candidate = URL(fileURLWithPath: path).standardizedFileURL.path
+        return candidate == base || candidate.hasPrefix(base + "/")
+            || candidate.replacingOccurrences(of: "/private/", with: "/") == base.replacingOccurrences(of: "/private/", with: "/")
+    }
+
+    nonisolated static let prompt = """
+    Use the storage-rescue skill to survey this Mac for space that can be freed safely. \
+    This is a read-only survey: don't delete, move or change anything, and don't ask me questions. \
+    Before you look in an area, print a line: NANO_LOOKING <absolute path>. \
+    Each time you find a file or folder of 50 MB or more inside my home folder that is safe to move to the Trash, \
+    print one line right away: NANO_ITEM {"name": "<short name>", "path": "<absolute path>", "bytes": <size in bytes>, \
+    "why": "<one short sentence: what it is and what happens after it's removed>"}. \
+    Never list personal files like documents, photos or projects with uncommitted work. \
+    When you're done, print NANO_DONE.
+    """
+
+    func arguments(for agent: StorageCleanupAgent, model: String?) -> [String] {
+        let modelArguments = model.map { [agent.modelFlag, $0] } ?? []
+        switch agent {
+        case .claude:
+            // Only commands that read. Claude checks each part of a compound
+            // command, so "du … && rm …" is still refused.
+            return ["-p", Self.prompt, "--output-format", "stream-json", "--verbose",
+                    "--allowedTools", "Bash(du:*)", "Bash(ls:*)", "Bash(stat:*)", "Bash(df:*)", "Bash(mdls:*)", "Read", "Glob", "Grep", "Skill",
+                    "--disallowedTools", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch"]
+                + modelArguments
+        default:
+            // Codex's read-only sandbox refuses any write.
+            return ["exec", "--json", "--sandbox", "read-only", "--skip-git-repo-check"] + modelArguments + [Self.prompt]
+        }
+    }
+
+    func start(agent: StorageCleanupAgent, model: String?) {
+        guard !isScanning else { return }
+        self.agent = agent
+        phase = .scanning
+        looking = nil
+        foundCount = 0
+        seenPaths = []
+        buffer = Data()
+        lastError = nil
+
+        try? FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
+        func quoted(_ text: String) -> String { "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+        let arguments = arguments(for: agent, model: model).map(quoted).joined(separator: " ")
+        // A login shell, so the agent is found on the user's own PATH.
+        var lines = ["cd \(quoted(Self.directory.path))"]
+        for executable in agent.executables {
+            lines.append("command -v \(executable) >/dev/null && exec \(executable) \(arguments) </dev/null")
+        }
+        lines.append("echo 'NANO_MISSING' >&2; exit 127")
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        process.arguments = ["-l", "-c", lines.joined(separator: "\n")]
+        process.currentDirectoryURL = Self.directory
+        let output = Pipe()
+        let errors = Pipe()
+        process.standardOutput = output
+        process.standardError = errors
+        output.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty else { return }
+            Task { @MainActor in self?.receive(data) }
+        }
+        errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
+            Task { @MainActor in self?.noteError(text) }
+        }
+        process.terminationHandler = { [weak self] finished in
+            output.fileHandleForReading.readabilityHandler = nil
+            errors.fileHandleForReading.readabilityHandler = nil
+            let status = finished.terminationStatus
+            let reason = finished.terminationReason
+            Task { @MainActor in self?.finish(status: status, reason: reason) }
+        }
+        do {
+            try process.run()
+            self.process = process
+        } catch {
+            phase = .failed(String(localized: "Couldn't start \(agent.title)."))
+        }
+    }
+
+    func stop() {
+        guard let process, process.isRunning else { return }
+        process.terminate()
+    }
+
+    private func noteError(_ text: String) {
+        let line = text.split(separator: "\n").last.map(String.init)?.trimmingCharacters(in: .whitespaces)
+        if let line, !line.isEmpty { lastError = line }
+    }
+
+    private func receive(_ data: Data) {
+        buffer.append(data)
+        while let newline = buffer.firstIndex(of: 0x0A) {
+            let line = buffer[buffer.startIndex..<newline]
+            buffer.removeSubrange(buffer.startIndex...newline)
+            handle(line: Data(line))
+        }
+    }
+
+    private func handle(line: Data) {
+        guard let event = try? JSONSerialization.jsonObject(with: line) else { return }
+        let found = Self.read(event)
+        if let path = found.looking.last { looking = Self.shortPath(path) }
+        if let error = found.error { lastError = error }
+        for item in found.items where seenPaths.insert(item.path).inserted {
+            measure(item)
+        }
+    }
+
+    struct Item: Equatable {
+        let name: String
+        let path: String
+        let why: String
+    }
+
+    /// The finds, the places looked at, and any error, from one line of the
+    /// agent's JSON stream. Claude and Codex nest text and commands
+    /// differently, so every string is read by its key.
+    nonisolated static func read(_ event: Any) -> (items: [Item], looking: [String], error: String?) {
+        var items: [Item] = []
+        var looking: [String] = []
+        var error: String?
+        func text(_ string: String) {
+            for raw in string.split(separator: "\n") {
+                let line = raw.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "`"))
+                if line.hasPrefix("NANO_LOOKING ") {
+                    looking.append(String(line.dropFirst("NANO_LOOKING ".count)))
+                } else if let start = line.range(of: "NANO_ITEM ") {
+                    let json = line[start.upperBound...]
+                    guard let data = json.data(using: .utf8),
+                          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          let path = object["path"] as? String, !path.isEmpty
+                    else { continue }
+                    let name = (object["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                        ?? URL(fileURLWithPath: path).lastPathComponent
+                    items.append(Item(name: name, path: path, why: object["why"] as? String ?? ""))
+                }
+            }
+        }
+        func walk(_ value: Any, key: String?) {
+            if let dictionary = value as? [String: Any] {
+                if dictionary["type"] as? String == "error" || dictionary["type"] as? String == "turn.failed" {
+                    error = (dictionary["message"] as? String)
+                        ?? ((dictionary["error"] as? [String: Any])?["message"] as? String)
+                }
+                for (key, child) in dictionary { walk(child, key: key) }
+            } else if let array = value as? [Any] {
+                array.forEach { walk($0, key: key) }
+            } else if let string = value as? String {
+                switch key {
+                case "text", "result": text(string)
+                case "command": if let path = commandPath(string) { looking.append(path) }
+                default: break
+                }
+            }
+        }
+        walk(event, key: nil)
+        return (items, looking, error)
+    }
+
+    /// The folder a read command looks at: its last argument that is a path.
+    nonisolated static func commandPath(_ command: String) -> String? {
+        command.split(whereSeparator: { $0 == " " || $0 == "'" || $0 == "\"" })
+            .map(String.init)
+            .last { $0.hasPrefix("/") || $0.hasPrefix("~/") || $0.hasPrefix("$HOME/") }
+            .map { $0.replacingOccurrences(of: "$HOME", with: "~").trimmingCharacters(in: CharacterSet(charactersIn: ";|&)*")) }
+    }
+
+    /// A file reads as the folder it's in: "Looking in" names places.
+    nonisolated static func shortPath(_ path: String) -> String {
+        let name = (path as NSString).lastPathComponent
+        let folder = !(name as NSString).pathExtension.isEmpty && !name.hasPrefix(".")
+            ? (path as NSString).deletingLastPathComponent : path
+        return (folder as NSString).abbreviatingWithTildeInPath
+    }
+
+    /// What Nano will offer to move to the Trash: inside home, no link on the
+    /// way, and never home's own top folders or the places that hold keys.
+    nonisolated static func acceptable(_ path: String, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> URL? {
+        let expanded = (path as NSString).expandingTildeInPath
+        guard expanded.hasPrefix("/") else { return nil }
+        let url = URL(fileURLWithPath: expanded).standardizedFileURL
+        guard StorageSuggestion.isPlain(url, home: home),
+              FileManager.default.fileExists(atPath: url.path)
+        else { return nil }
+        let relative = url.path.dropFirst(home.standardizedFileURL.path.count + 1).split(separator: "/").map(String.init)
+        guard let top = relative.first else { return nil }
+        let guarded = [".ssh", ".gnupg", ".aws", ".config", ".claude", ".codex", ".local", ".zshrc", ".Trash"]
+        if guarded.contains(top) { return nil }
+        if relative.count == 1, !top.hasPrefix(".") { return nil }
+        let joined = "/" + relative.joined(separator: "/") + "/"
+        let sensitive = ["/Library/Keychains/", "/Library/Mobile Documents/", "/Library/Mail/", "/Library/Messages/",
+                         "/Library/Application Support/AddressBook/", "/Library/Containers/com.apple.", "/Library/Group Containers/"]
+        if sensitive.contains(where: { joined.hasPrefix($0) }) { return nil }
+        if relative.count == 2, top == "Library" { return relative[1] == "Caches" || relative[1] == "Logs" ? url : nil }
+        return url
+    }
+
+    private func measure(_ item: Item) {
+        guard let url = Self.acceptable(item.path) else { return }
+        let agent = agent
+        Task.detached(priority: .utility) {
+            let bytes = StorageStore.allocatedSize(of: url)
+            guard bytes >= StorageStore.minimumBytes else { return }
+            let suggestion = StorageSuggestion(
+                name: item.name,
+                detail: item.why.isEmpty ? Self.shortPath(url.path) : item.why,
+                bytes: bytes,
+                urls: [url],
+                foundBy: agent?.title
+            )
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                foundCount += 1
+                onFind?(suggestion)
+            }
+        }
+    }
+
+    private func finish(status: Int32, reason: Process.TerminationReason) {
+        process = nil
+        looking = nil
+        if reason == .uncaughtSignal {
+            phase = foundCount > 0 ? .finished : .idle
+        } else if status == 127 {
+            phase = .failed(String(localized: "Nano couldn't find \(agent?.title ?? "the agent") on your PATH."))
+        } else if status != 0, foundCount == 0 {
+            phase = .failed(lastError.map { String($0.prefix(140)) } ?? String(localized: "\(agent?.title ?? "The agent") stopped before it found anything."))
+        } else {
+            phase = .finished
+        }
     }
 }

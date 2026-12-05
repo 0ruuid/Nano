@@ -28,6 +28,9 @@ final class AgentHookBridge: ObservableObject {
         let id: Int
         let label: String
         var detail: String? = nil
+        /// What the agent shows beside the choice: a mockup, a code
+        /// snippet, a diagram. Monospaced text, kept as written.
+        var preview: String? = nil
     }
 
     struct PendingRequest: Identifiable, Equatable, Sendable {
@@ -56,10 +59,15 @@ final class AgentHookBridge: ObservableObject {
         /// it; a URL or a glob in the preview is not a command.
         var shellCommand: String?
 
-        var needsHeldAllow: Bool {
+        /// Set from the user's setting when the card arrives.
+        var holdsDestructiveAllow = false
+
+        var isDestructiveCommand: Bool {
             guard kind == .permission, respondsThroughBridge, let shellCommand else { return false }
             return AgentCommandRisk.isDestructive(shellCommand)
         }
+
+        var needsHeldAllow: Bool { holdsDestructiveAllow && isDestructiveCommand }
 
         /// Set once the card has been answered. The card stays up briefly
         /// to say so; a card that vanishes on the tap looks like it did
@@ -302,6 +310,8 @@ final class AgentHookBridge: ObservableObject {
     var hostCardLifetime: Duration = .seconds(120)
     /// Off: Codex asks in its own window and Nano only shows that it waits.
     var answersCodexApprovals = true
+    /// Destructive commands take a held press to allow, not a click.
+    var holdsDestructiveAllows = false
 
     /// Codex re-locks hooks whose position in `hooks.json` moved. Re-approving
     /// Nano's own entries is safe to do silently; the fingerprint below keeps
@@ -494,6 +504,10 @@ final class AgentHookBridge: ObservableObject {
         if Self.isCodexInternalMemorySession(source: source, event: event) {
             return nil
         }
+        // Storage's background survey is Nano's own run, not a session.
+        if StorageAgentScan.isScanDirectory(event["cwd"] as? String) {
+            return nil
+        }
         // Absent from bridges installed before this field existed; those
         // requests keep the old behavior of waiting for an answer.
         let hookPIDs = (payload["hook_pids"] as? [NSNumber] ?? []).map(\.int32Value)
@@ -619,11 +633,12 @@ final class AgentHookBridge: ObservableObject {
             )
 
             request.shellCommand = Self.shellCommand(tool: tool, input: input)
+            request.holdsDestructiveAllow = holdsDestructiveAllows
 
             let offered = event["permission_suggestions"]
             let suggestions = AgentPermissionScope.usable(offered)
             if answerable, adapter?.decisionEncoding == .hookSpecificOutput,
-               !suggestions.isEmpty, tool != "ExitPlanMode", !request.needsHeldAllow,
+               !suggestions.isEmpty, tool != "ExitPlanMode", !request.isDestructiveCommand,
                let scope = AgentPermissionScope.describe(suggestions) {
                 request.options.append(Option(id: Self.alwaysChoice, label: scope.label, detail: scope.detail))
                 permissionSuggestions[request.id] = suggestions
@@ -700,7 +715,12 @@ final class AgentHookBridge: ObservableObject {
                 title: parsed.question,
                 detail: parsed.header,
                 options: parsed.options.enumerated().map {
-                    Option(id: $0.offset, label: $0.element, detail: Self.optionDescription($0.element, in: input))
+                    Option(
+                        id: $0.offset,
+                        label: $0.element,
+                        detail: Self.optionDescription($0.element, in: input),
+                        preview: Self.optionPreview($0.element, in: input)
+                    )
                 },
                 sessionID: sessionID,
                 receivedAt: Date(),
@@ -806,6 +826,13 @@ final class AgentHookBridge: ObservableObject {
         let description = options.first { $0["label"] as? String == label }?["description"] as? String
         let trimmed = description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    nonisolated static func optionPreview(_ label: String, in input: [String: Any]) -> String? {
+        let options = (input["questions"] as? [[String: Any]])?.first?["options"] as? [[String: Any]] ?? []
+        let preview = options.first { $0["label"] as? String == label }?["preview"] as? String
+        let trimmed = preview?.trimmingCharacters(in: .newlines) ?? ""
+        return trimmed.trimmingCharacters(in: .whitespaces).isEmpty ? nil : trimmed
     }
 
     /// Claude's Notification hook is an alert channel, not a decision channel.

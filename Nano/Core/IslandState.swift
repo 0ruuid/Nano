@@ -115,6 +115,11 @@ final class IslandViewModel: ObservableObject {
         return snap
     }()
     lazy var storageStore = StorageStore()
+    lazy var storageAgentScan: StorageAgentScan = {
+        let scan = StorageAgentScan()
+        scan.onFind = { [weak self] in self?.storageStore.addAgentFinding($0) }
+        return scan
+    }()
     @Published private(set) var storageSkillInstalling = false
     @Published private(set) var storageSkillError: String?
     lazy var mixerStore: MixerStore = {
@@ -330,6 +335,9 @@ final class IslandViewModel: ObservableObject {
         let bridge = AgentHookBridge()
         settings.$answersCodexApprovals
             .sink { [weak bridge] in bridge?.answersCodexApprovals = $0 }
+            .store(in: &cancellables)
+        settings.$holdToAllowDestructive
+            .sink { [weak bridge] in bridge?.holdsDestructiveAllows = $0 }
             .store(in: &cancellables)
         bridge.didSignalActivity = { [weak self] signal in
             guard let self else { return }
@@ -637,9 +645,12 @@ final class IslandViewModel: ObservableObject {
         // the row's type sizes changed, which happened four times today.
         let measured = sessionStore.listContentHeight
         let content = measured > 0 ? measured : 56
+        // The list's header is one quiet line, so it needs less than the
+        // detail views' allowance; the same gap sits above and below.
+        let listChrome: CGFloat = 72
         // The list itself is capped at eight rows; the screen cap only
         // matters when approval cards stack above it.
-        return min(max(chrome + content, 150) + cards, max(470, cards > 0 ? Self.maximumDetailHeight : 470))
+        return min(max(listChrome + content, 118) + cards, max(470, cards > 0 ? Self.maximumDetailHeight : 470))
     }
 
     /// Grows with the goal list so the list itself never has to scroll. The
@@ -669,7 +680,10 @@ final class IslandViewModel: ObservableObject {
     /// header, preview, and the button row. Kept in step with
     /// `AgentModuleView.requestCard`.
     static func requestCardHeight(_ request: AgentHookBridge.PendingRequest) -> CGFloat {
-        let chrome: CGFloat = 24 + 30 + 11 + 32 + 9
+        var chrome: CGFloat = 24 + 30 + 11 + 32 + 9
+        if request.kind == .question, request.options.contains(where: { $0.preview != nil }) {
+            chrome += 11 + IslandAgentAttention(request).optionPreviewBoxHeight
+        }
         switch request.preview {
         case .none:
             return chrome
@@ -1400,7 +1414,13 @@ final class IslandViewModel: ObservableObject {
             if !StorageRescueSkill.isInstalled(for: agent) {
                 guard await installStorageSkill(for: agent) else { return }
             }
-            try? agent.startCleanup(model: settings.storageCleanupModel(for: agent))
+            let model = settings.storageCleanupModel(for: agent)
+            if StorageAgentScan.supports(agent) {
+                storageStore.clearAgentFindings()
+                storageAgentScan.start(agent: agent, model: model)
+            } else {
+                try? agent.startCleanup(model: model)
+            }
         }
     }
 

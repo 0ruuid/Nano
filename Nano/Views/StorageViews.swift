@@ -5,7 +5,10 @@ import SwiftUI
 /// them. Nano only measures and reveals; the agent asks before it removes.
 struct StorageModuleView: View {
     @ObservedObject var store: StorageStore
+    @ObservedObject var scan: StorageAgentScan
     @ObservedObject var viewModel: IslandViewModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var lookingPulse = false
     /// The row whose trash button was pressed once and waits for a second press.
     @State private var confirmingTrash: String?
 
@@ -43,9 +46,18 @@ struct StorageModuleView: View {
                 .frame(height: Self.legendHeight)
                 .padding(.top, 8)
             HStack(spacing: 8) {
-                if store.isScanning {
+                if scan.isScanning {
+                    ProgressView().controlSize(.mini)
+                    if scan.foundCount == 0 {
+                        Text("\(agentTitle) is looking through your Mac")
+                    } else {
+                        Text("\(agentTitle) found \(scan.foundCount) so far · \(Self.bytes(store.agentFindingBytes))")
+                    }
+                } else if store.isScanning {
                     ProgressView().controlSize(.mini)
                     Text("Measuring the disk…")
+                } else if scan.phase == .finished, scan.foundCount > 0 {
+                    Text("\(agentTitle) found \(scan.foundCount) more. \(Self.bytes(store.suggestedBytes)) you can clear in all.")
                 } else if store.suggestions.isEmpty {
                     Text("Nothing big to clear. Anything under 50 MB is left out.")
                 } else {
@@ -54,8 +66,8 @@ struct StorageModuleView: View {
                 Spacer(minLength: 0)
                 Button("Rescan") { store.rescan() }
                     .islandButton(.ghost)
-                    .disabled(store.isScanning)
-                if !store.isScanning, trashable.count > 1 {
+                    .disabled(store.isScanning || scan.isScanning)
+                if !store.isScanning, !scan.isScanning, trashable.count > 1 {
                     trashAllButton
                 }
             }
@@ -99,24 +111,32 @@ struct StorageModuleView: View {
     private var suggestions: some View {
         ScrollView(.vertical) {
             VStack(spacing: 0) {
-                ForEach(Array(store.suggestions.enumerated()), id: \.element.id) { index, suggestion in
+                ForEach(Array(shownSuggestions.enumerated()), id: \.element.id) { index, suggestion in
                     if index > 0 {
                         Rectangle().fill(.white.opacity(0.07)).frame(height: 1)
                     }
                     row(suggestion)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                if scan.isScanning {
+                    if !shownSuggestions.isEmpty {
+                        Rectangle().fill(.white.opacity(0.07)).frame(height: 1)
+                    }
+                    lookingRow
                 }
             }
             .frame(maxWidth: .infinity)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: shownSuggestions.map(\.id))
         }
         .overlay {
-            if store.suggestions.isEmpty {
+            if shownSuggestions.isEmpty, !scan.isScanning {
                 Text(store.isScanning ? "Looking for caches and old projects…" : "Nothing to suggest right now.")
                     .font(.system(size: 11.5))
                     .foregroundStyle(.white.opacity(0.45))
             }
         }
         .scrollIndicators(.never)
-        .scrollDisabled(store.suggestions.count <= Self.visibleRows)
+        .scrollDisabled(shownSuggestions.count + (scan.isScanning ? 1 : 0) <= Self.visibleRows)
         .padding(.horizontal, 12)
         // Solid enough to read on the hybrid appearance, like the update
         // card's changes box.
@@ -130,8 +150,19 @@ struct StorageModuleView: View {
     private func row(_ suggestion: StorageSuggestion) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(suggestion.name)
-                    .font(.system(size: 13, weight: .semibold))
+                HStack(spacing: 6) {
+                    Text(suggestion.name)
+                        .font(.system(size: 13, weight: .semibold))
+                    if let agent = suggestion.foundBy {
+                        Text(verbatim: agent)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.6))
+                            .padding(.horizontal, 5)
+                            .frame(height: 15)
+                            .background(.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .help("Found by \(agent)")
+                    }
+                }
                 Text(suggestion.detail)
                     .font(.system(size: 11))
                     .foregroundStyle(.white.opacity(0.5))
@@ -222,6 +253,10 @@ struct StorageModuleView: View {
             Group {
                 if let error = viewModel.storageSkillError {
                     Text(error).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+                } else if case let .failed(message) = scan.phase {
+                    Text(message).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
+                } else if scan.isScanning {
+                    Text("\(agentTitle) only reads. Nothing is removed until you press trash.")
                 } else if agent == nil {
                     Text("Install an agent Nano supports, like Claude Code or Codex, to clean up with it.")
                 } else {
@@ -232,7 +267,10 @@ struct StorageModuleView: View {
             .foregroundStyle(.white.opacity(0.5))
             .lineLimit(1)
             Spacer(minLength: 0)
-            if let agent {
+            if scan.isScanning {
+                Button("Stop") { scan.stop() }
+                    .islandButton(.secondary)
+            } else if let agent {
                 Button {
                     viewModel.startStorageCleanup()
                 } label: {
@@ -240,7 +278,8 @@ struct StorageModuleView: View {
                         if viewModel.storageSkillInstalling {
                             ProgressView().controlSize(.mini)
                         }
-                        Text("Clean up with \(agent.title)")
+                        Text(scan.phase == .finished && scan.agent == agent
+                             ? "Scan again with \(agent.title)" : "Clean up with \(agent.title)")
                     }
                 }
                 .islandButton(.primary)
@@ -251,11 +290,48 @@ struct StorageModuleView: View {
     }
 
     private func cleanupNote(_ agent: StorageCleanupAgent?) -> String {
+        let reads = agent.map(StorageAgentScan.supports) == true
         guard let agent, let model = viewModel.settings.storageCleanupModel(for: agent) else {
-            return "Your agent asks before it removes anything."
+            return reads ? "Your agent only reads. You choose what goes." : "Your agent asks before it removes anything."
         }
         let title = agent.models.first { $0.id == model }?.title ?? model
-        return "Runs on \(title) and asks before it removes anything."
+        return reads ? "Runs on \(title) and only reads. You choose what goes." : "Runs on \(title) and asks before it removes anything."
+    }
+
+    private var agentTitle: String {
+        (scan.agent ?? viewModel.storageCleanupAgent)?.title ?? String(localized: "The agent")
+    }
+
+    /// While the agent scans, the list is its finds; the quick scan's rows
+    /// come back with them when it's done.
+    private var shownSuggestions: [StorageSuggestion] {
+        scan.isScanning ? store.suggestions.filter { $0.foundBy != nil } : store.suggestions
+    }
+
+    /// Where the agent is looking, under a placeholder for the next find.
+    private var lookingRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                RoundedRectangle(cornerRadius: 3).frame(width: 150, height: 9)
+                RoundedRectangle(cornerRadius: 3).frame(width: 230, height: 7)
+            }
+            .foregroundStyle(.white.opacity(lookingPulse ? 0.14 : 0.06))
+            .accessibilityHidden(true)
+            Spacer(minLength: 8)
+            if let looking = scan.looking {
+                Text("Looking in \(looking)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.4))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+        }
+        .frame(height: Self.rowHeight - 1)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { lookingPulse = true }
+        }
+        .onDisappear { lookingPulse = false }
     }
 
     static func bytes(_ count: Int64) -> String {

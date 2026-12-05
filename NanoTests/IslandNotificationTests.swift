@@ -481,7 +481,7 @@ final class IslandNotificationTests: XCTestCase {
         let update = agentRequest(id: "update", kind: .notification, sessionID: "session-1")
         XCTAssertEqual(completion.duration, 6)
         XCTAssertEqual(update.duration, 6)
-        XCTAssertEqual(completion.contentSize.height, 56)
+        XCTAssertEqual(completion.contentSize.height, 86)
     }
 
     func testProviderNeedsInputNotificationStaysUntilTheUserActs() {
@@ -639,6 +639,53 @@ final class IslandNotificationTests: XCTestCase {
         let plainPlan = IslandAgentAttention(plan)
         plan.takesWrittenReply = true
         XCTAssertEqual(IslandAgentAttention(plan).cardHeight, plainPlan.cardHeight + IslandAgentAttention.writtenReplyRowHeight)
+    }
+
+    func testOptionPreviewsSitBesideTheChoicesAndSizeTheCard() {
+        let input: [String: Any] = ["questions": [[
+            "question": "Which layout?", "header": "Layout",
+            "options": [
+                ["label": "Stacked", "description": "One column", "preview": "┌────┐\n│ A  │\n├────┤\n│ B  │\n└────┘"],
+                ["label": "Side by side", "preview": "┌──┬──┐\n│A │B │\n└──┴──┘"],
+            ],
+        ]]]
+        XCTAssertEqual(AgentHookBridge.optionPreview("Stacked", in: input)?.components(separatedBy: "\n").count, 5)
+        XCTAssertNil(AgentHookBridge.optionPreview("Missing", in: input))
+
+        let options: [AgentHookBridge.Option] = ["Stacked", "Side by side"].enumerated().map {
+            .init(id: $0.offset, label: $0.element, preview: AgentHookBridge.optionPreview($0.element, in: input))
+        }
+        let withPreviews = IslandAgentAttention(AgentHookBridge.PendingRequest(
+            id: "previews", source: "claude", kind: .question, title: "Which layout?",
+            detail: nil, options: options, sessionID: "session-1", receivedAt: Date()
+        ))
+        let plain = IslandAgentAttention(AgentHookBridge.PendingRequest(
+            id: "plain", source: "claude", kind: .question, title: "Which layout?",
+            detail: nil, options: options.map { .init(id: $0.id, label: $0.label) },
+            sessionID: "session-1", receivedAt: Date()
+        ))
+        XCTAssertTrue(withPreviews.showsOptionPreviews)
+        XCTAssertFalse(plain.showsOptionPreviews)
+        XCTAssertEqual(withPreviews.optionPreviewBoxHeight, 5 * IslandAgentAttention.previewLineHeight + 16)
+        XCTAssertGreaterThan(withPreviews.cardHeight, plain.cardHeight, "the five-line preview is taller than two choices")
+    }
+
+    func testOptionPreviewCanBeAPicture() {
+        XCTAssertEqual(IslandAgentAttention.previewImage("/tmp/shot.png")?.path, "/tmp/shot.png")
+        XCTAssertEqual(IslandAgentAttention.previewImage("Dark mode\n![dark](/tmp/dark.JPG)")?.path, "/tmp/dark.JPG")
+        XCTAssertEqual(IslandAgentAttention.previewImage("https://example.com/a.webp")?.host, "example.com")
+        XCTAssertNil(IslandAgentAttention.previewImage("┌──┐\n│/tmp/a.png│"))
+        XCTAssertNil(IslandAgentAttention.previewImage("/tmp/notes.txt"))
+
+        let options: [AgentHookBridge.Option] = [
+            .init(id: 0, label: "Light", preview: "/tmp/light.png"),
+            .init(id: 1, label: "Dark", preview: "one\ntwo"),
+        ]
+        let attention = IslandAgentAttention(AgentHookBridge.PendingRequest(
+            id: "pictures", source: "claude", kind: .question, title: "Which theme?",
+            detail: nil, options: options, sessionID: "session-1", receivedAt: Date()
+        ))
+        XCTAssertEqual(attention.optionPreviewBoxHeight, IslandAgentAttention.optionPreviewImageHeight)
     }
 
     func testTopClearanceAppliesToEveryNotificationTypeInEveryPlacement() {

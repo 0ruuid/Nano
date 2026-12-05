@@ -2342,6 +2342,47 @@ final class IslandStateTests: XCTestCase {
         XCTAssertEqual(found[0].urls.count, 2, "only folders that exist are revealed")
     }
 
+    func testStorageAgentScanReadsClaudeAndCodexStreams() {
+        let claude: [String: Any] = ["type": "assistant", "message": ["content": [
+            ["type": "text", "text": "Checking.\nNANO_LOOKING /Users/me/Library/Developer\nNANO_ITEM {\"name\": \"DerivedData\", \"path\": \"/Users/me/Library/Developer/Xcode/DerivedData\", \"bytes\": 1200, \"why\": \"Build output.\"}"],
+            ["type": "tool_use", "name": "Bash", "input": ["command": "du -sh ~/Library/Caches"]],
+        ]]]
+        let read = StorageAgentScan.read(claude)
+        XCTAssertEqual(read.items, [.init(name: "DerivedData", path: "/Users/me/Library/Developer/Xcode/DerivedData", why: "Build output.")])
+        XCTAssertEqual(Set(read.looking), ["/Users/me/Library/Developer", "~/Library/Caches"])
+
+        let codex: [String: Any] = ["type": "item.completed", "item": [
+            "type": "agent_message", "text": "`NANO_ITEM {\"path\": \"/Users/me/.npm\", \"bytes\": 9}`",
+        ]]
+        XCTAssertEqual(StorageAgentScan.read(codex).items.map(\.name), [".npm"], "a missing name falls back to the folder's")
+        XCTAssertEqual(StorageAgentScan.read(["type": "turn.failed", "error": ["message": "quota"]]).error, "quota")
+        XCTAssertEqual(StorageAgentScan.shortPath("/tmp/skills/storage-rescue/SKILL.md"), "/tmp/skills/storage-rescue")
+        XCTAssertEqual(StorageAgentScan.shortPath("/tmp/.npm"), "/tmp/.npm")
+        XCTAssertEqual(StorageAgentScan.read(["type": "item.completed", "item": ["text": "NANO_ITEM not json"]]).items, [])
+    }
+
+    func testStorageAgentScanOffersOnlySafePlacesInsideHome() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoAgentScan-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        for path in ["Library/Developer/Xcode/DerivedData", "Library/Caches", "Library/Keychains/x", ".npm", ".ssh/keys",
+                     "Documents", "Downloads/old.dmg", "Library/Application Support"] {
+            try FileManager.default.createDirectory(at: home.appendingPathComponent(path), withIntermediateDirectories: true)
+        }
+        func ok(_ path: String) -> Bool { StorageAgentScan.acceptable(home.appendingPathComponent(path).path, home: home) != nil }
+        XCTAssertTrue(ok("Library/Developer/Xcode/DerivedData"))
+        XCTAssertTrue(ok("Library/Caches"))
+        XCTAssertTrue(ok(".npm"))
+        XCTAssertTrue(ok("Downloads/old.dmg"))
+        XCTAssertFalse(ok("Documents"), "home's own folders stay")
+        XCTAssertFalse(ok("Library/Application Support"))
+        XCTAssertFalse(ok("Library/Keychains/x"))
+        XCTAssertFalse(ok(".ssh/keys"))
+        XCTAssertFalse(ok("Library/Missing"), "it has to exist")
+        XCTAssertNil(StorageAgentScan.acceptable("/System/Library", home: home))
+        XCTAssertTrue(StorageAgentScan.isScanDirectory(StorageAgentScan.directory.appendingPathComponent("x").path))
+        XCTAssertFalse(StorageAgentScan.isScanDirectory("/Users/me/project"))
+    }
+
     func testStorageRescueRemovesOnlyTheCopyNanoInstalled() throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("NanoSkill-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }

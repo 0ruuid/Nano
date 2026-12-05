@@ -296,6 +296,26 @@
         }
       }
     },
+    "%@ found %lld more. %@ you can clear in all.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$lld şey daha buldu. Toplam %3$@ temizleyebilirsin."
+          }
+        }
+      }
+    },
+    "%@ found %lld so far · %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ şimdiye kadar %2$lld şey buldu · %3$@"
+          }
+        }
+      }
+    },
     "%@ free of %@": {
       "localizations": {
         "tr": {
@@ -352,6 +372,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ başka bir uygulama tarafından kullanılıyor. Farklı bir kısayol seç."
+          }
+        }
+      }
+    },
+    "%@ is looking through your Mac": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Mac'ini tarıyor"
           }
         }
       }
@@ -468,6 +498,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ / %2$@"
+          }
+        }
+      }
+    },
+    "%@ only reads. Nothing is removed until you press trash.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ yalnızca okur. Çöpe basana kadar hiçbir şey silinmez."
           }
         }
       }
@@ -598,6 +638,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ durdu"
+          }
+        }
+      }
+    },
+    "%@ stopped before it found anything.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bir şey bulmadan durdu."
           }
         }
       }
@@ -2883,6 +2933,16 @@
         }
       }
     },
+    "Agent cards": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajan kartları"
+          }
+        }
+      }
+    },
     "Agent finished": {
       "localizations": {
         "tr": {
@@ -4563,16 +4623,6 @@
         }
       }
     },
-    "Cards for finished turns, approvals and questions.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biten turlar, onaylar ve sorular için kartlar."
-          }
-        }
-      }
-    },
     "Casual": {
       "localizations": {
         "tr": {
@@ -5203,6 +5253,16 @@
         }
       }
     },
+    "Click to open it full size": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tam boyutta açmak için tıkla"
+          }
+        }
+      }
+    },
     "Click to type a duration, such as 90 or 1:30": {
       "localizations": {
         "tr": {
@@ -5419,6 +5479,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Command ⌘"
+          }
+        }
+      }
+    },
+    "Commands that can destroy work, like rm -rf or git reset --hard, need a press and hold to allow. Off, Allow is one click.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "rm -rf veya git reset --hard gibi işi silebilecek komutlara izin vermek için basılı tutmak gerekir. Kapalıyken İzin Ver tek tıklamadır."
           }
         }
       }
@@ -6139,6 +6209,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gönderilemedi: %@"
+          }
+        }
+      }
+    },
+    "Couldn't start %@.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ başlatılamadı."
           }
         }
       }
@@ -8163,6 +8243,16 @@
         }
       }
     },
+    "Found by %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ buldu"
+          }
+        }
+      }
+    },
     "Found on this Mac": {
       "localizations": {
         "tr": {
@@ -8869,6 +8959,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Basılı tut"
+          }
+        }
+      }
+    },
+    "Hold to allow risky commands": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riskli komutlar için basılı tut"
           }
         }
       }
@@ -10305,6 +10405,16 @@
         }
       }
     },
+    "Looking in %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ içine bakıyor"
+          }
+        }
+      }
+    },
     "Low space alert": {
       "localizations": {
         "tr": {
@@ -11265,6 +11375,16 @@
         }
       }
     },
+    "Nano couldn't find %@ on your PATH.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano, PATH içinde %@ bulamadı."
+          }
+        }
+      }
+    },
     "Nano couldn't write these files. Check they aren't read-only, then try again.": {
       "localizations": {
         "tr": {
@@ -12031,6 +12151,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bu aramayla eşleşen yer bulunamadı."
+          }
+        }
+      }
+    },
+    "No preview for this choice": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu seçenek için önizleme yok"
           }
         }
       }
@@ -14185,6 +14315,16 @@
         }
       }
     },
+    "Press and hold Allow for commands that can destroy work": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İşi silebilecek komutlar için İzin Ver'e basılı tut"
+          }
+        }
+      }
+    },
     "Press enter by voice": {
       "localizations": {
         "tr": {
@@ -14251,6 +14391,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ önizlemesi"
+          }
+        }
+      }
+    },
+    "Preview image": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önizleme görseli"
           }
         }
       }
@@ -16091,6 +16241,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“new line”, “new paragraph” ya da “thumbs up emoji” de"
+          }
+        }
+      }
+    },
+    "Scan again with %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ile yeniden tara"
           }
         }
       }

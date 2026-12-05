@@ -22,6 +22,9 @@ struct AgentModuleView: View {
     /// text being typed is view state and dies with the field.
     @State private var nameDraft = ""
     @State private var hoveredSessionID: String?
+    /// The choice whose preview a question card shows, by request: the one
+    /// under the pointer, else the first.
+    @State private var previewedOptions: [String: Int] = [:]
     @State private var copiedReplySessionID: String?
     /// Height of the newest exchange, which sizes the conversation's window.
     @State private var newestTurnHeight: CGFloat = 0
@@ -1076,6 +1079,14 @@ struct AgentModuleView: View {
 
             preview(for: request.preview)
 
+            if request.kind == .question, request.options.contains(where: { $0.preview != nil }) {
+                let shown = previewedOptions[request.id] ?? request.options.first?.id
+                AgentOptionPreviewBox(
+                    preview: request.options.first { $0.id == shown }?.preview,
+                    height: IslandAgentAttention(request).optionPreviewBoxHeight
+                )
+            }
+
             // Full-width row: a decision that blocks an agent should not be a
             // pair of 60pt buttons tucked at the end of a line.
             if let outcome = request.outcome {
@@ -1125,6 +1136,9 @@ struct AgentModuleView: View {
                     .buttonStyle(.nanoPress)
                     .keyboardShortcut(Self.shortcut(primary: primary, cancel: option.id == 0, modifiers: modifiers))
                     .help(option.detail ?? option.label)
+                    .onHover { inside in
+                        if inside, option.preview != nil { previewedOptions[request.id] = option.id }
+                    }
                     }
                 }
 

@@ -361,7 +361,7 @@ struct IslandAgentAttention: Equatable, Sendable {
         case .permission, .question:
             measuredCardHeight
         case .completion:
-            isFailure ? measuredCardHeight : 56
+            isFailure ? measuredCardHeight : 86
         case .notification:
             isFailure ? measuredCardHeight : 84
         }
@@ -385,12 +385,16 @@ struct IslandAgentAttention: Equatable, Sendable {
         if answersInPlace {
             // Each choice: 8pt insets, a 30pt key badge, 8pt spacing, then its
             // label, and 3pt above and below that still take the click.
-            let labelWidth = textWidth - 16 - 30 - 8
+            let columnWidth = showsOptionPreviews ? Self.choiceColumnWidth : textWidth
+            let labelWidth = columnWidth - 16 - 30 - 8
             var rows = options.map { option in
                 max(Self.choiceRowHeight, Self.textHeight(option.label, size: 12, weight: .regular, width: labelWidth, maxLines: 2) + 12)
             }
             if takesWrittenReply { rows.append(Self.choiceRowHeight) }
-            content += 10 - Self.choiceHitInset + rows.reduce(0, +) + CGFloat(rows.count) * Self.choiceHitInset * 2
+            let choices = rows.reduce(0, +) + CGFloat(rows.count) * Self.choiceHitInset * 2
+            // The preview sits beside the choices, inside the hit insets.
+            let preview = showsOptionPreviews ? optionPreviewBoxHeight + Self.choiceHitInset * 2 : 0
+            content += 10 - Self.choiceHitInset + max(choices, preview)
         }
         let footer: CGFloat = showsCardFooter ? 10 + Self.buttonHeight : 0
         return (Self.cardInset + content + footer + 4 + Self.cardInset).rounded(.up)
@@ -405,6 +409,51 @@ struct IslandAgentAttention: Equatable, Sendable {
     static let buttonHeight: CGFloat = 28
     static let previewLineHeight: CGFloat = 15
     static let previewVisibleLines = 6
+    /// With previews, the choices take the left column and the selected
+    /// choice's preview the rest, the way Claude Code lays them out.
+    static let choiceColumnWidth: CGFloat = 230
+    static let optionPreviewVisibleLines = 14
+
+    static let optionPreviewImageHeight: CGFloat = 200
+
+    /// A preview that is a picture: an image path or URL on a line of its
+    /// own, or the first Markdown image in it.
+    nonisolated static func previewImage(_ preview: String) -> URL? {
+        let trimmed = preview.trimmingCharacters(in: .whitespacesAndNewlines)
+        var candidate = trimmed
+        if let open = trimmed.range(of: "]("), trimmed.contains("!["),
+           let close = trimmed[open.upperBound...].firstIndex(of: ")") {
+            candidate = String(trimmed[open.upperBound..<close])
+        } else if trimmed.contains("\n") {
+            return nil
+        }
+        candidate = candidate.trimmingCharacters(in: CharacterSet(charactersIn: "<> \"'"))
+        let extensions: Set<String> = ["png", "jpg", "jpeg", "gif", "webp", "heic", "tiff", "bmp"]
+        let url: URL?
+        if candidate.hasPrefix("https://") || candidate.hasPrefix("http://") || candidate.hasPrefix("file://") {
+            url = URL(string: candidate)
+        } else if candidate.hasPrefix("/") || candidate.hasPrefix("~/") {
+            url = URL(fileURLWithPath: (candidate as NSString).expandingTildeInPath)
+        } else {
+            url = nil
+        }
+        guard let url, extensions.contains(url.pathExtension.lowercased()) else { return nil }
+        return url
+    }
+
+    var showsOptionPreviews: Bool {
+        answersInPlace && options.contains { $0.preview != nil }
+    }
+
+    /// A picture fills a fixed frame; text is as tall as its longest
+    /// preview, up to 14 lines, and scrolls past that.
+    var optionPreviewBoxHeight: CGFloat {
+        if options.contains(where: { $0.preview.flatMap(Self.previewImage) != nil }) {
+            return Self.optionPreviewImageHeight
+        }
+        let lines = options.compactMap(\.preview).map { $0.components(separatedBy: "\n").count }.max() ?? 0
+        return CGFloat(min(max(lines, 3), Self.optionPreviewVisibleLines)) * Self.previewLineHeight + 16
+    }
 
     /// A question Nano can answer: a tap on a choice sends it.
     var answersInPlace: Bool {

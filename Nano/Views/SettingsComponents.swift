@@ -881,6 +881,7 @@ struct SettingsSearchItem: Identifiable, Hashable {
             .localized("Show quota as", "Used or remaining", .agents, anchor: "agents.quota"),
             .localized("Live hooks", "Connect agents for approvals and questions", .agents, anchor: "agents.hooks"),
             .localized("Codex approvals", "Answer them in Nano or leave them to Codex", .agents, anchor: "agents.codexApprovals"),
+            .localized("Hold to allow risky commands", "Press and hold Allow for commands that can destroy work", .agents, anchor: "agents.holdToAllow"),
             .localized("Open sessions in cmux", "Jump to the exact cmux tab running a session", .agents, anchor: "agents.cmux"),
             .localized("Agent sounds", "A sound when an agent needs approval or asks a question", .agents, anchor: "agents.alerts.sounds"),
             .localized("Usage alerts", "A card when a usage limit passes a level", .agents, anchor: "agents.alerts.usage"),
