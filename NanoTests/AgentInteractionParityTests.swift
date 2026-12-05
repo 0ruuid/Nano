@@ -124,6 +124,35 @@ final class AgentInteractionParityTests: XCTestCase {
         try await waitForEmpty(bridge)
     }
 
+    /// A question's pick is kept on the bridge, so the island's card and the
+    /// agents panel share it, and it goes with the question.
+    func testAQuestionsPickLastsUntilTheQuestionEnds() async throws {
+        let bridge = AgentHookBridge()
+        let data = try payload(source: "claude", [
+            "hook_event_name": "PreToolUse", "session_id": "claude-pick", "cwd": "/tmp/Site",
+            "tool_name": "AskUserQuestion",
+            "tool_input": ["questions": [[
+                "question": "Which layout?", "header": "Layout", "multiSelect": false,
+                "options": [["label": "Rows"], ["label": "Checklist"]],
+            ]]],
+        ])
+        let reply = Task { await bridge.handle(data) }
+        let request = try await waitForPending(bridge)
+        XCTAssertEqual(request.kind, .question)
+
+        bridge.pick(1, for: request.id)
+        XCTAssertEqual(bridge.questionPicks[request.id], 1)
+        bridge.pick(0, for: "not-a-question")
+        XCTAssertNil(bridge.questionPicks["not-a-question"], "no pick for a question that isn't waiting")
+
+        bridge.respond(to: request.id, choice: 1)
+        _ = await reply.value
+        try await waitForEmpty(bridge)
+        XCTAssertTrue(bridge.questionPicks.isEmpty, "the pick goes with its question")
+        bridge.pick(0, for: request.id)
+        XCTAssertTrue(bridge.questionPicks.isEmpty, "an answered question takes no late pick")
+    }
+
     private func waitForEmpty(_ bridge: AgentHookBridge) async throws {
         for _ in 0..<200 where !bridge.pending.isEmpty {
             try await Task.sleep(for: .milliseconds(10))

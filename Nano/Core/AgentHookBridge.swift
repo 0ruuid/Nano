@@ -170,7 +170,22 @@ final class AgentHookBridge: ObservableObject {
     /// request that is still blocked inside the bridge.
     var didResumeSession: ((String) -> Void)?
 
-    @Published private(set) var pending: [PendingRequest] = []
+    @Published private(set) var pending: [PendingRequest] = [] {
+        didSet {
+            let kept = questionPicks.filter { id, _ in pending.contains { $0.id == id } }
+            if kept.count != questionPicks.count { questionPicks = kept }
+        }
+    }
+    /// A question's picked choice in the agents panel, by request. Kept
+    /// here, not in the panel, so closing the panel keeps the pick until
+    /// Send or the question ends.
+    @Published private(set) var questionPicks: [String: Int] = [:]
+
+    /// Picks a question's choice, unless the question is answered or gone.
+    func pick(_ choice: Int, for id: String) {
+        guard pending.contains(where: { $0.id == id && $0.outcome == nil }) else { return }
+        questionPicks[id] = choice
+    }
     /// Session id to the last permission answer Nano sent for it.
     @Published private(set) var recentDecisions: [String: DecisionNote] = [:]
     /// How long an answered permission card stays up with its outcome.

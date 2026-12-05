@@ -688,6 +688,81 @@ final class IslandNotificationTests: XCTestCase {
         XCTAssertEqual(attention.optionPreviewBoxHeight, IslandAgentAttention.optionPreviewImageHeight)
     }
 
+    func testEveryChoiceAPictureMakesTiles() {
+        func question(_ options: [AgentHookBridge.Option], title: String = "Which layout?") -> IslandAgentAttention {
+            IslandAgentAttention(AgentHookBridge.PendingRequest(
+                id: "tiles", source: "claude", kind: .question, title: title,
+                detail: nil, options: options, sessionID: "session-1", receivedAt: Date()
+            ))
+        }
+        let two = question([
+            .init(id: 0, label: "Rows", preview: "/tmp/rows.png"),
+            .init(id: 1, label: "Checklist", preview: "![c](/tmp/checklist.jpg)"),
+        ])
+        XCTAssertTrue(two.showsImageTiles)
+        XCTAssertFalse(two.showsOptionPreviews, "tiles replace the side preview")
+        XCTAssertNil(two.questionImage)
+
+        let three = question((0..<3).map { .init(id: $0, label: "\($0)", preview: "/tmp/\($0).png") })
+        XCTAssertLessThan(three.tileImageHeight, two.tileImageHeight, "three share the width, so each is shorter")
+
+        let mixed = question([
+            .init(id: 0, label: "Picture", preview: "/tmp/a.png"),
+            .init(id: 1, label: "Text", preview: "one\ntwo"),
+        ])
+        XCTAssertFalse(mixed.showsImageTiles)
+        XCTAssertTrue(mixed.showsOptionPreviews)
+        XCTAssertFalse(question([.init(id: 0, label: "Only", preview: "/tmp/a.png")]).showsImageTiles)
+
+        let plain = question([.init(id: 0, label: "Yes"), .init(id: 1, label: "No")])
+        XCTAssertGreaterThan(two.cardHeight, plain.cardHeight + two.tileImageHeight - 40)
+    }
+
+    @MainActor
+    func testTheAgentsPanelMakesRoomForPictures() {
+        func request(_ options: [AgentHookBridge.Option], title: String = "Which layout?") -> AgentHookBridge.PendingRequest {
+            AgentHookBridge.PendingRequest(
+                id: "panel", source: "claude", kind: .question, title: title,
+                detail: nil, options: options, sessionID: "session-1", receivedAt: Date()
+            )
+        }
+        let plainOptions: [AgentHookBridge.Option] = [.init(id: 0, label: "Yes"), .init(id: 1, label: "No")]
+        let plain = IslandViewModel.requestCardHeight(request(plainOptions))
+        let tiles = request([
+            .init(id: 0, label: "Rows", preview: "/tmp/rows.png"),
+            .init(id: 1, label: "Checklist", preview: "/tmp/checklist.png"),
+        ])
+        XCTAssertEqual(IslandViewModel.requestCardHeight(tiles), plain + 11 + IslandAgentAttention(tiles).tileHeight)
+        let pictured = request(plainOptions, title: "Does this look right? ![s](/tmp/storage.png)")
+        XCTAssertEqual(
+            IslandViewModel.requestCardHeight(pictured),
+            plain + 11 + IslandAgentAttention.questionImageHeight
+        )
+    }
+
+    func testAQuestionCanCarryItsOwnPicture() {
+        let markdown = IslandAgentAttention.embeddedImage(in: "Does this look right? ![storage](/tmp/storage.png)")
+        XCTAssertEqual(markdown?.url.path, "/tmp/storage.png")
+        XCTAssertEqual(markdown?.rest, "Does this look right?")
+        let bare = IslandAgentAttention.embeddedImage(in: "Is /tmp/shot.PNG right?")
+        XCTAssertEqual(bare?.url.path, "/tmp/shot.PNG")
+        XCTAssertEqual(bare?.rest, "Is right?")
+        XCTAssertNil(IslandAgentAttention.embeddedImage(in: "Edit /tmp/notes.txt?"))
+
+        let options: [AgentHookBridge.Option] = [.init(id: 0, label: "Looks right"), .init(id: 1, label: "Needs changes")]
+        let with = IslandAgentAttention(AgentHookBridge.PendingRequest(
+            id: "q-image", source: "claude", kind: .question, title: "Does this look right? ![s](/tmp/s.png)",
+            detail: nil, options: options, sessionID: "session-1", receivedAt: Date()
+        ))
+        let without = IslandAgentAttention(AgentHookBridge.PendingRequest(
+            id: "q-plain", source: "claude", kind: .question, title: "Does this look right?",
+            detail: nil, options: options, sessionID: "session-1", receivedAt: Date()
+        ))
+        XCTAssertEqual(with.questionImage?.path, "/tmp/s.png")
+        XCTAssertEqual(with.displayHeadline, "Does this look right?")
+        XCTAssertEqual(with.cardHeight, without.cardHeight + 10 + IslandAgentAttention.questionImageHeight)
+    }
+
     func testTopClearanceAppliesToEveryNotificationTypeInEveryPlacement() {
         var notifications = IslandNotificationSource.allCases.map {
             IslandNotification.preview(for: $0)

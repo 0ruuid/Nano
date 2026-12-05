@@ -1071,7 +1071,8 @@ final class IslandPanelController {
     }
 
     private func setPointerInside(_ inside: Bool) {
-        if isShowingContextMenu, !inside { return }
+        // The picture viewer covers the screen; the island stays open under it.
+        if isShowingContextMenu || PreviewImageViewer.shared.isOpen, !inside { return }
         guard inside != isPointerInside else { return }
         isPointerInside = inside
         NanoDiag.log("hover \(inside ? "enter" : "exit") phase=\(viewModel.phase)")

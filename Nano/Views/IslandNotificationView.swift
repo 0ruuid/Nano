@@ -745,7 +745,10 @@ private struct AgentNotificationCard: View {
         self.viewModel = viewModel
         self.revealed = revealed
         self.reduceMotion = reduceMotion
-        _selectedOptionID = State(initialValue: attention.options.first?.id)
+        // Picture tiles start unpicked, so the choice is a look, not a default.
+        _selectedOptionID = State(initialValue: attention.showsImageTiles
+            ? viewModel.hookBridge.questionPicks[attention.requestID]
+            : attention.options.first?.id)
     }
 
     var body: some View {
@@ -956,9 +959,15 @@ private struct AgentNotificationCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             }
+            if let image = attention.questionImage {
+                AgentQuestionPicture(url: image, owner: PreviewImageViewer.owner(attention.requestID, on: .card))
+                    .padding(.top, 10)
+            }
             if attention.answersInPlace {
                 Group {
-                    if attention.showsOptionPreviews {
+                    if attention.showsImageTiles {
+                        imageTiles
+                    } else if attention.showsOptionPreviews {
                         HStack(alignment: .top, spacing: 10) {
                             choices
                                 .frame(width: IslandAgentAttention.choiceColumnWidth)
@@ -982,8 +991,59 @@ private struct AgentNotificationCard: View {
     private var optionPreview: some View {
         AgentOptionPreviewBox(
             preview: attention.options.first { $0.id == selectedOptionID }?.preview,
-            height: attention.optionPreviewBoxHeight
+            height: attention.optionPreviewBoxHeight,
+            owner: PreviewImageViewer.owner(attention.requestID, on: .card),
+            open: { openViewer(at: attention.options.firstIndex { $0.id == selectedOptionID } ?? 0) }
         )
+    }
+
+    /// Every choice is a picture: tiles side by side. A click picks, Send
+    /// answers; the expand button opens them large to flip through.
+    private var imageTiles: some View {
+        VStack(spacing: 0) {
+            AgentImageTiles(
+                attention: attention,
+                surface: .card,
+                picked: selectedOptionID,
+                tint: providerTint,
+                answered: outcome != nil,
+                hotkeyLabel: { index in
+                    viewModel.optionHotkeyRequestID == attention.requestID
+                        && viewModel.optionHotkeyIndices.contains(index)
+                        ? AgentOptionHotkeys.label(forOption: index) : nil
+                },
+                pick: pickTile
+            )
+            .padding(.vertical, IslandAgentAttention.choiceHitInset)
+            if attention.takesWrittenReply {
+                writtenRow
+            }
+        }
+        // A pick made in the agents panel shows here too.
+        .onReceive(
+            viewModel.hookBridge.$questionPicks.map { $0[attention.requestID] }.removeDuplicates()
+        ) { id in
+            // A written answer in progress stays the choice.
+            guard outcome == nil, let id, id != selectedOptionID,
+                  selectedOptionID != AgentHookBridge.writtenChoice else { return }
+            selectedOptionID = id
+        }
+    }
+
+    /// The agents panel shows the same pick.
+    private func pickTile(_ id: Int) {
+        guard outcome == nil else { return }
+        selectedOptionID = id
+        viewModel.hookBridge.pick(id, for: attention.requestID)
+    }
+
+    private func openViewer(at index: Int) {
+        AgentImageTiles.openViewer(
+            attention, at: index, picked: selectedOptionID, tint: providerTint,
+            owner: PreviewImageViewer.owner(attention.requestID, on: .card)
+        ) { id in
+            if attention.showsImageTiles { pickTile(id) } else if outcome == nil { selectedOptionID = id }
+        }
     }
 
     /// The changed lines, numbered, on red and green rows.
@@ -1101,6 +1161,12 @@ private struct AgentNotificationCard: View {
                 .help(option.detail ?? option.label)
             }
             if attention.takesWrittenReply {
+                writtenRow
+            }
+        }
+    }
+
+    private var writtenRow: some View {
                 HStack(spacing: 8) {
                     Image(systemName: "pencil")
                         .font(.system(size: 9.5, weight: .semibold))
@@ -1120,8 +1186,6 @@ private struct AgentNotificationCard: View {
                 .contentShape(Rectangle())
                 .onTapGesture { startWriting() }
                 .accessibilityAddTraits(selectedOptionID == AgentHookBridge.writtenChoice ? .isSelected : [])
-            }
-        }
     }
 
     /// A field for the user's own words. It shows as a prompt until tapped,
@@ -1148,7 +1212,10 @@ private struct AgentNotificationCard: View {
                     writing = false
                     writtenText = ""
                     if selectedOptionID == AgentHookBridge.writtenChoice {
-                        selectedOptionID = attention.options.first?.id
+                        // Picture tiles go back to the pick, or to none.
+                        selectedOptionID = attention.showsImageTiles
+                            ? viewModel.hookBridge.questionPicks[attention.requestID]
+                            : attention.options.first?.id
                     }
                 }
         } else {
@@ -1913,7 +1980,7 @@ private struct WelcomeCard: View {
     @ObservedObject var viewModel: IslandViewModel
 
     /// Rewrite for each release: the one thing to try first.
-    private let headline: LocalizedStringKey = "Bits are here. Turn on the ones you want in Settings › Bits."
+    private let headline: LocalizedStringKey = "Clean up your Mac with an agent, right from Storage."
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -2214,14 +2281,299 @@ private struct AgentSetupCard: View {
     }
 }
 
-/// "Scroll for the rest" over a scroll box whose content runs past it. The
-/// content leaves `clearance` below its last line, so scrolled to the end the
-/// hint covers nothing, and on macOS 15 and later the hint goes away there.
+/// The picture a question came with, as wide as its card. A click opens it
+/// large.
+struct AgentQuestionPicture: View {
+    let url: URL
+    /// The question's request, so the large view closes with it.
+    let owner: String
+    @State private var hovering = false
+
+    var body: some View {
+        PreviewPicture(url: url)
+            .padding(6)
+            .frame(maxWidth: .infinity)
+            .frame(height: IslandAgentAttention.questionImageHeight)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                ExpandPictureButton { PreviewImageViewer.shared.show(url, owner: owner) }
+                    .padding(8)
+                    .opacity(hovering ? 1 : 0)
+            }
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.15), value: hovering)
+            .onTapGesture { PreviewImageViewer.shared.show(url, owner: owner) }
+            .accessibilityLabel(String(localized: "Picture with the question"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { PreviewImageViewer.shared.show(url, owner: owner) }
+            .help(String(localized: "Click to see it larger"))
+            .onDisappear { PreviewImageViewer.shared.close(owner: owner) }
+    }
+}
+
+/// A question whose every choice is a picture: the pictures are the
+/// choices, side by side. Up to three share the width; more keep a fixed
+/// width, so the next one peeks in, and the row scrolls sideways. A click
+/// picks; the corner button opens them large to flip through. Used by the
+/// island's card and the agents panel.
+struct AgentImageTiles: View {
+    let attention: IslandAgentAttention
+    let surface: PreviewImageViewer.Surface
+    let picked: Int?
+    let tint: Color
+    /// Answered, here or elsewhere: the large view of these closes.
+    var answered = false
+    /// The key that picks the choice at an index, when one does.
+    var hotkeyLabel: (Int) -> String? = { _ in nil }
+    let pick: (Int) -> Void
+    @State private var hovered: Int?
+
+    var body: some View {
+        let options = Array(attention.options.enumerated())
+        Group {
+            if options.count <= IslandAgentAttention.tilesThatFit {
+                HStack(spacing: IslandAgentAttention.tileSpacing) {
+                    ForEach(options, id: \.element.id) { index, option in
+                        tile(index, option)
+                    }
+                }
+            } else {
+                ScrollViewReader { row in
+                    ScrollView(.horizontal) {
+                        HStack(spacing: IslandAgentAttention.tileSpacing) {
+                            ForEach(options, id: \.element.id) { index, option in
+                                tile(index, option)
+                                    .frame(width: IslandAgentAttention.scrollingTileWidth)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.never)
+                    .modifier(SidewaysRow())
+                    // A pick from the large view can be a tile out of sight.
+                    .onChange(of: picked) { _, picked in
+                        guard let picked else { return }
+                        withAnimation(.easeOut(duration: 0.2)) { row.scrollTo(picked) }
+                    }
+                }
+            }
+        }
+        .frame(height: attention.tileHeight)
+        .onChange(of: answered) { _, answered in
+            if answered { PreviewImageViewer.shared.close(owner: owner) }
+        }
+        .onDisappear { PreviewImageViewer.shared.close(owner: owner) }
+    }
+
+    private func tile(_ index: Int, _ option: AgentHookBridge.Option) -> some View {
+        let isPicked = picked == option.id
+        return Button {
+            pick(option.id)
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Group {
+                    if let url = option.preview.flatMap(IslandAgentAttention.previewImage) {
+                        PreviewPicture(url: url)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: attention.tileImageHeight)
+                .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                HStack(spacing: 6) {
+                    Text(hotkeyLabel(index) ?? "\(index + 1)")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundStyle(.white.opacity(0.45))
+                    Text(option.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                }
+                .frame(height: 16)
+                .padding(.top, 8)
+                .padding(.horizontal, 3)
+                if attention.tilesShowDetail {
+                    Text(option.detail ?? "")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.5))
+                        .lineLimit(1)
+                        .frame(height: 15)
+                        .padding(.horizontal, 3)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.top, 6)
+            .padding(.bottom, 9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isPicked ? tint.opacity(0.14) : .white.opacity(hovered == index ? 0.08 : 0.05),
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(isPicked ? tint.opacity(0.9) : .white.opacity(0.08), lineWidth: isPicked ? 1.5 : 1)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.nanoPress)
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 6) {
+                ExpandPictureButton { open(at: index) }
+                    .opacity(hovered == index ? 1 : 0)
+                if isPicked {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, height: 20)
+                        .background(tint, in: Circle())
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(11)
+        }
+        .onHover { hovered = $0 ? index : (hovered == index ? nil : hovered) }
+        .animation(.easeOut(duration: 0.15), value: hovered)
+        .animation(.easeOut(duration: 0.15), value: isPicked)
+        .accessibilityLabel(option.label)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+        .accessibilityAction(named: Text("See it larger")) { open(at: index) }
+        .help(option.detail ?? option.label)
+    }
+
+    private func open(at index: Int) {
+        Self.openViewer(attention, at: index, picked: picked, tint: tint, owner: owner, pick: pick)
+    }
+
+    private var owner: String { PreviewImageViewer.owner(attention.requestID, on: surface) }
+
+    /// The choices' pictures, large, starting at `index`. Picking there
+    /// picks on the card; Send stays on the card.
+    static func openViewer(
+        _ attention: IslandAgentAttention,
+        at index: Int,
+        picked: Int?,
+        tint: Color,
+        owner: String,
+        pick: @escaping (Int) -> Void
+    ) {
+        let options = attention.options
+        let items = options.compactMap { option -> PreviewImageViewer.Item? in
+            guard let url = option.preview.flatMap(IslandAgentAttention.previewImage) else { return nil }
+            return .init(url: url, title: option.label, detail: option.detail, pickID: option.id)
+        }
+        guard !items.isEmpty else { return }
+        let optionID = options.indices.contains(index) ? options[index].id : nil
+        let start = items.firstIndex { $0.pickID == optionID } ?? 0
+        PreviewImageViewer.shared.show(
+            items, at: start, picked: picked, tint: tint, owner: owner, onPick: pick
+        )
+    }
+}
+
+/// A sideways row: its right edge fades while more is out of sight, and a
+/// mouse wheel over it rolls it until it reaches that end. Both need the
+/// scroll position, so before macOS 15 there is no fade and the wheel
+/// always rolls the row.
+private struct SidewaysRow: ViewModifier {
+    @State private var edges = WheelScrollsSideways.Edges()
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content
+                .onScrollGeometryChange(for: WheelScrollsSideways.Edges.self) { geometry in
+                    .init(
+                        atStart: geometry.contentOffset.x <= 2,
+                        atEnd: geometry.contentOffset.x + geometry.containerSize.width >= geometry.contentSize.width - 2
+                    )
+                } action: { _, new in
+                    edges = new
+                }
+                .background(WheelScrollsSideways(edges: edges))
+                .mask {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .black.opacity(edges.atEnd ? 1 : 0)], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: 48)
+                    }
+                }
+                .animation(.easeOut(duration: 0.15), value: edges.atEnd)
+        } else {
+            content.background(WheelScrollsSideways(edges: nil))
+        }
+    }
+}
+
+/// Turns a mouse wheel's vertical roll into a sideways one over the row. A
+/// trackpad already swipes sideways, so its events pass untouched, and so
+/// does a roll toward an end the row has reached, or one that began on
+/// something else: the list around the row keeps scrolling.
+private struct WheelScrollsSideways: NSViewRepresentable {
+    struct Edges: Equatable {
+        var atStart = true
+        var atEnd = false
+    }
+
+    /// Nil when the scroll position isn't known.
+    let edges: Edges?
+
+    func makeNSView(context: Context) -> WheelScrollsSidewaysView { WheelScrollsSidewaysView() }
+    func updateNSView(_ nsView: WheelScrollsSidewaysView, context: Context) { nsView.edges = edges }
+}
+
+private final class WheelScrollsSidewaysView: NSView {
+    var edges: WheelScrollsSideways.Edges?
+    private var monitor: Any?
+    /// The last wheel event that went to something else, so a roll that
+    /// scrolls the list a row onto the pointer stays with the list.
+    private var lastPassedOn = Date.distantPast
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        guard window != nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            self?.sideways(event) ?? event
+        }
+    }
+
+    /// The wheel's vertical step, moved to the horizontal axis: rolling
+    /// down moves the row on to the right.
+    private func sideways(_ event: NSEvent) -> NSEvent {
+        guard !event.hasPreciseScrollingDeltas, let window, event.window === window else { return event }
+        let over = visibleRect.contains(convert(event.locationInWindow, from: nil))
+        let rollingDown = event.scrollingDeltaY < 0
+        let blocked = rollingDown ? edges?.atEnd == true : edges?.atStart == true
+        guard over else {
+            lastPassedOn = Date()
+            return event
+        }
+        guard event.scrollingDeltaX == 0, event.scrollingDeltaY != 0, !blocked,
+              Date().timeIntervalSince(lastPassedOn) > 0.4,
+              let moved = event.cgEvent?.copy()
+        else { return event }
+        moved.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: moved.getIntegerValueField(.scrollWheelEventDeltaAxis1))
+        moved.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: 0)
+        moved.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: moved.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1))
+        moved.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: 0)
+        moved.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: moved.getIntegerValueField(.scrollWheelEventPointDeltaAxis1))
+        moved.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: 0)
+        return NSEvent(cgEvent: moved) ?? event
+    }
+}
+
 /// A question choice's preview: a mockup, snippet or diagram the agent
-/// drew in text, shown as written in a box that scrolls past its height.
+/// drew in text, or a picture, in a box that scrolls past its height.
 struct AgentOptionPreviewBox: View {
     let preview: String?
     let height: CGFloat
+    /// The question's request, so the large view closes with it.
+    let owner: String
+    /// Opens the picture large; without it, the viewer shows this one alone.
+    var open: (() -> Void)? = nil
     @State private var hovering = false
 
     var body: some View {
@@ -2232,56 +2584,28 @@ struct AgentOptionPreviewBox: View {
         }
     }
 
-    @ViewBuilder
     private func picture(_ url: URL) -> some View {
-        Group {
-            if url.isFileURL {
-                if let image = NSImage(contentsOf: url) {
-                    Image(nsImage: image).resizable().scaledToFit()
-                } else {
-                    missing(url)
-                }
-            } else {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().scaledToFit()
-                    } else if phase.error != nil {
-                        missing(url)
-                    } else {
-                        ProgressView().controlSize(.small)
-                    }
-                }
+        let show = { if let open { open() } else { PreviewImageViewer.shared.show(url, owner: owner) } }
+        return PreviewPicture(url: url)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(6)
+            .frame(height: height)
+            .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(alignment: .topTrailing) {
+                ExpandPictureButton(action: show)
+                    .padding(8)
+                    .opacity(hovering ? 1 : 0)
             }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(6)
-        .frame(height: height)
-        .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white.opacity(0.85))
-                .frame(width: 24, height: 24)
-                .background(.black.opacity(0.55), in: Circle())
-                .padding(8)
-                .opacity(hovering ? 1 : 0)
-                .accessibilityHidden(true)
-        }
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.15), value: hovering)
-        .onTapGesture { PreviewImageViewer.shared.show(url) }
-        .accessibilityLabel(String(localized: "Preview image"))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { PreviewImageViewer.shared.show(url) }
-        .help(String(localized: "Click to see it larger"))
-    }
-
-    private func missing(_ url: URL) -> some View {
-        Text(verbatim: url.lastPathComponent)
-            .font(.system(size: 10.5, design: .monospaced))
-            .foregroundStyle(.white.opacity(0.35))
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.15), value: hovering)
+            .onTapGesture(perform: show)
+            .accessibilityLabel(String(localized: "Preview image"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { show() }
+            .help(String(localized: "Click to see it larger"))
+            .onDisappear { PreviewImageViewer.shared.close(owner: owner) }
     }
 
     private var text: some View {
@@ -2307,57 +2631,199 @@ struct AgentOptionPreviewBox: View {
     }
 }
 
-/// A question's picture, large, over the screen it was clicked on. A click
-/// anywhere or Escape closes it.
-@MainActor
-final class PreviewImageViewer {
-    static let shared = PreviewImageViewer()
-    private var panel: NSPanel?
-    private var monitors: [Any] = []
+/// An agent's picture, loaded once off the main thread and shown whole.
+struct PreviewPicture: View {
+    let url: URL
+    @State private var image: NSImage?
+    @State private var failed = false
 
-    func show(_ url: URL) {
-        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
-        Task {
-            let image = await Task.detached(priority: .userInitiated) { NSImage(contentsOf: url) }.value
-            guard let image, let screen else { return }
-            present(image, on: screen)
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
+            } else if failed {
+                Text(verbatim: url.lastPathComponent)
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.35))
+                    .lineLimit(1)
+            } else {
+                ProgressView().controlSize(.small)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: url) {
+            image = await Self.load(url)
+            failed = image == nil
         }
     }
 
-    private func present(_ image: NSImage, on screen: NSScreen) {
-        close()
-        let visible = screen.visibleFrame
-        let natural = image.size
-        guard natural.width > 0, natural.height > 0 else { return }
-        // Small pictures grow to be readable, up to three times; large ones
-        // shrink to fit 85% of the screen.
-        let scale = min(visible.width * 0.85 / natural.width, visible.height * 0.85 / natural.height, 3)
-        let size = CGSize(width: (natural.width * scale).rounded(), height: (natural.height * scale).rounded())
-        let frame = CGRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2,
-                           width: size.width, height: size.height)
+    nonisolated static func load(_ url: URL) async -> NSImage? {
+        if url.isFileURL {
+            return await Task.detached(priority: .userInitiated) { NSImage(contentsOf: url) }.value
+        }
+        guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+        return NSImage(data: data)
+    }
+}
 
-        let panel = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+/// The corner button that opens a picture large.
+struct ExpandPictureButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 24, height: 24)
+                .background(.black.opacity(0.65), in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.nanoPress)
+        .help(String(localized: "See it larger"))
+        .accessibilityLabel(String(localized: "See it larger"))
+    }
+}
+
+/// Pictures, large, over a dimmed screen. With several, the arrows flip
+/// between them and "Pick this" picks one on the card. A click on the dim,
+/// on the picture, or Escape closes.
+@MainActor
+final class PreviewImageViewer {
+    struct Item: Equatable {
+        let url: URL
+        var title: String? = nil
+        var detail: String? = nil
+        var pickID: Int? = nil
+    }
+
+    @MainActor
+    final class Model: ObservableObject {
+        let items: [Item]
+        @Published private(set) var index: Int
+        @Published private(set) var image: NSImage?
+        @Published private(set) var failed = false
+        @Published var picked: Int?
+        private var loaded: [URL: NSImage] = [:]
+        let tint: Color
+        let onPick: ((Int) -> Void)?
+
+        init(items: [Item], index: Int, picked: Int?, tint: Color, onPick: ((Int) -> Void)?) {
+            self.items = items
+            self.index = index
+            self.picked = picked
+            self.tint = tint
+            self.onPick = onPick
+            load()
+        }
+
+        var item: Item { items[index] }
+        func step(_ by: Int) {
+            guard items.count > 1 else { return }
+            index = (index + by + items.count) % items.count
+            load()
+        }
+
+        /// The shown picture, kept once loaded so flipping back is instant.
+        private func load() {
+            let url = item.url
+            failed = false
+            if let cached = loaded[url] {
+                image = cached
+                return
+            }
+            image = nil
+            Task {
+                let image = await PreviewPicture.load(url)
+                if let image { loaded[url] = image }
+                guard item.url == url else { return }
+                self.image = image
+                failed = image == nil
+            }
+        }
+    }
+
+    /// A borderless panel that takes the keyboard without bringing Nano
+    /// forward, so the arrows and Escape reach it.
+    private final class KeyPanel: NSPanel {
+        override var canBecomeKey: Bool { true }
+    }
+
+    /// The first click acts even before the panel is key, so "Pick this"
+    /// never spends a click on focusing.
+    private final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
+    static let shared = PreviewImageViewer()
+    private var panel: NSPanel?
+    private var monitors: [Any] = []
+    private var model: Model?
+    /// Where the viewer was opened from: the same question can be on the
+    /// island's card and in the agents panel.
+    enum Surface: String { case card, panel }
+
+    static func owner(_ requestID: String, on surface: Surface) -> String {
+        "\(surface.rawValue):\(requestID)"
+    }
+
+    /// The question and surface whose pictures are showing.
+    private var owner: String?
+
+    /// The island stays open under it, so a pick lands on a card still there.
+    var isOpen: Bool { panel != nil }
+
+    func show(_ url: URL, owner: String?) {
+        show([Item(url: url)], at: 0, picked: nil, tint: .white, owner: owner, onPick: nil)
+    }
+
+    func show(_ items: [Item], at index: Int, picked: Int?, tint: Color, owner: String?, onPick: ((Int) -> Void)?) {
+        guard !items.isEmpty else { return }
+        close()
+        self.owner = owner
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        guard let screen else { return }
+        let model = Model(items: items, index: min(max(index, 0), items.count - 1), picked: picked, tint: tint, onPick: onPick)
+        self.model = model
+
+        let panel = KeyPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = true
+        panel.hasShadow = false
         panel.level = .popUpMenu
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = NSHostingView(rootView: PreviewImageViewerView(image: image) { [weak self] in self?.close() })
+        panel.contentView = FirstClickHostingView(rootView: PreviewImageViewerView(
+            model: model,
+            visible: screen.visibleFrame.size,
+            close: { [weak self] in self?.close() },
+            pick: { [weak self] in self?.pickShown() }
+        ))
         panel.alphaValue = 0
         panel.orderFrontRegardless()
+        panel.makeKey()
         NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
         self.panel = panel
 
-        let escape: (NSEvent) -> Void = { [weak self] event in
-            if event.keyCode == 53 { self?.close() }
-        }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { escape($0); return $0 }) {
+        if let local = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard let self, self.panel != nil else { return event }
+            switch event.keyCode {
+            case 53, 49: self.close()            // Escape, Space
+            case 123: self.model?.step(-1)        // ←
+            case 124: self.model?.step(1)         // →
+            case 36, 76: self.pickShown()         // Return
+            default: return event
+            }
+            return nil
+        }) {
             monitors.append(local)
         }
-        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: escape) {
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            if event.keyCode == 53 { self?.close() }
+        }) {
             monitors.append(global)
         }
-        // A click outside, in another app, closes it too.
+        // A click in another app closes it too.
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             self?.close()
         }) {
@@ -2365,39 +2831,193 @@ final class PreviewImageViewer {
         }
     }
 
+    private func pickShown() {
+        guard let model, let id = model.item.pickID, let onPick = model.onPick else { return }
+        onPick(id)
+        model.picked = id
+        close()
+    }
+
+    /// Closes it if it shows this question's pictures: the question was
+    /// answered, or its card went away.
+    func close(owner: String) {
+        if self.owner == owner { close() }
+    }
+
     func close() {
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
+        model = nil
+        owner = nil
         guard let panel else { return }
         self.panel = nil
         NSAnimationContext.runAnimationGroup({ $0.duration = 0.12; panel.animator().alphaValue = 0 }, completionHandler: {
-            panel.orderOut(nil)
+            Task { @MainActor in panel.orderOut(nil) }
         })
     }
 }
 
 private struct PreviewImageViewerView: View {
-    let image: NSImage
+    @ObservedObject var model: PreviewImageViewer.Model
+    let visible: CGSize
     let close: () -> Void
+    let pick: () -> Void
+
+    private var several: Bool { model.items.count > 1 }
+    private var hasBar: Bool { model.item.title != nil }
+    private var canPick: Bool { model.onPick != nil && model.item.pickID != nil }
+
+    /// The room for a picture, the same for each, so the arrows and the bar
+    /// stay put while flipping.
+    private var area: CGSize {
+        CGSize(
+            width: visible.width * 0.85 - (several ? 2 * 56 : 0),
+            height: visible.height * 0.85 - (hasBar ? 64 : 0)
+        )
+    }
+
+    /// Small pictures grow to be readable, up to three times; large ones
+    /// shrink to fit the area.
+    private func fitted(_ size: CGSize) -> CGSize {
+        guard size.width > 0, size.height > 0 else { return CGSize(width: 200, height: 150) }
+        let scale = min(area.width / size.width, area.height / size.height, 3)
+        return CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+    }
 
     var body: some View {
-        Image(nsImage: image)
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+        ZStack {
+            Color.black.opacity(0.55)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
+                .accessibilityHidden(true)
+            VStack(spacing: 12) {
+                HStack(spacing: 20) {
+                    if several { arrow("chevron.left", label: String(localized: "Previous picture")) { model.step(-1) } }
+                    picture
+                        .frame(width: area.width, height: area.height)
+                    if several { arrow("chevron.right", label: String(localized: "Next picture")) { model.step(1) } }
+                }
+                if hasBar { bar }
             }
-            .contentShape(Rectangle())
-            .onTapGesture(perform: close)
-            .accessibilityLabel(String(localized: "Preview image"))
-            .accessibilityAction(named: Text("Close"), close)
-            .help(String(localized: "Click or press Escape to close"))
+        }
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        if let image = model.image {
+            let size = fitted(image.size)
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .scaledToFit()
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+                }
+                .shadow(color: .black.opacity(0.45), radius: 30, y: 14)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
+                .accessibilityLabel(model.item.title ?? String(localized: "Preview image"))
+                .accessibilityAction(named: Text("Close"), close)
+                .help(String(localized: "Click or press Escape to close"))
+        } else if model.failed {
+            VStack(spacing: 4) {
+                Text("Couldn't open this picture")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.85))
+                Text(verbatim: model.item.url.lastPathComponent)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.45))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .padding(.horizontal, 18)
+            .frame(height: 70)
+            .background(Color(white: 0.08).opacity(0.94), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        } else {
+            ProgressView().controlSize(.small).frame(width: 200, height: 150)
+        }
+    }
+
+    private func arrow(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 36, height: 36)
+                .background(Color(white: 0.1).opacity(0.9), in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.16), lineWidth: 1) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.nanoPress)
+        .accessibilityLabel(label)
+    }
+
+    private var bar: some View {
+        let picked = model.item.pickID != nil && model.item.pickID == model.picked
+        return HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.item.title ?? "")
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                if let detail = model.item.detail, !detail.isEmpty {
+                    Text(detail)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .lineLimit(1)
+                }
+            }
+            if several {
+                HStack(spacing: 5) {
+                    ForEach(model.items.indices, id: \.self) { index in
+                        Circle()
+                            .fill(index == model.index ? Color.white
+                                  : model.items[index].pickID == model.picked && model.picked != nil ? model.tint
+                                  : .white.opacity(0.25))
+                            .frame(width: 6, height: 6)
+                    }
+                }
+                .accessibilityElement()
+                .accessibilityLabel(String(localized: "Picture \(model.index + 1) of \(model.items.count)"))
+            }
+            Spacer(minLength: 12)
+            Text("esc to close")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.white.opacity(0.4))
+            if canPick {
+                Button(action: pick) {
+                    HStack(spacing: 5) {
+                        if picked { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
+                        Text(picked ? String(localized: "Picked") : String(localized: "Pick this"))
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.black.opacity(0.88))
+                    .padding(.horizontal, 14)
+                    .frame(height: 30)
+                    .background(Color(red: 0.94, green: 0.93, blue: 0.9), in: Capsule())
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.nanoPress)
+                .help(String(localized: "Pick this one. Send stays on the card."))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 16)
+        .padding(.trailing, 8)
+        .frame(width: 560, height: 52)
+        .background(Color(white: 0.08).opacity(0.94), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(.white.opacity(0.1), lineWidth: 1)
+        }
     }
 }
 
+/// "Scroll for the rest" over a scroll box whose content runs past it. The
+/// content leaves `clearance` below its last line, so scrolled to the end the
+/// hint covers nothing, and on macOS 15 and later the hint goes away there.
 private struct ScrollForTheRestHint: ViewModifier {
     static let clearance: CGFloat = 20
     let shows: Bool

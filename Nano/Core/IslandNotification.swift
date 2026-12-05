@@ -315,7 +315,9 @@ struct IslandAgentAttention: Equatable, Sendable {
             }
             return String(localized: "Approval waiting in \(providerName)")
         case .question:
-            if respondsThroughBridge { return title }
+            if respondsThroughBridge {
+                return questionImage == nil ? title : Self.embeddedImage(in: title)?.rest ?? title
+            }
             return String(localized: "Question waiting in \(providerName)")
         case .completion:
             return isFailure ? title : String(localized: "\(providerName) finished")
@@ -382,7 +384,14 @@ struct IslandAgentAttention: Equatable, Sendable {
         } else if let detail = cardDetail {
             content += 4 + Self.textHeight(detail, size: 11, weight: .regular, width: textWidth, maxLines: 2)
         }
-        if answersInPlace {
+        if questionImage != nil {
+            content += 10 + Self.questionImageHeight
+        }
+        if answersInPlace, showsImageTiles {
+            var tiles = tileHeight + Self.choiceHitInset * 2
+            if takesWrittenReply { tiles += Self.choiceRowHeight + Self.choiceHitInset * 2 }
+            content += 10 - Self.choiceHitInset + tiles
+        } else if answersInPlace {
             // Each choice: 8pt insets, a 30pt key badge, 8pt spacing, then its
             // label, and 3pt above and below that still take the click.
             let columnWidth = showsOptionPreviews ? Self.choiceColumnWidth : textWidth
@@ -442,7 +451,68 @@ struct IslandAgentAttention: Equatable, Sendable {
     }
 
     var showsOptionPreviews: Bool {
-        answersInPlace && options.contains { $0.preview != nil }
+        answersInPlace && !showsImageTiles && options.contains { $0.preview != nil }
+    }
+
+    /// Every choice is a picture, so the pictures are the choices: tiles
+    /// side by side, compared at a glance instead of one hover at a time.
+    var showsImageTiles: Bool {
+        answersInPlace && options.count >= 2
+            && options.allSatisfy { $0.preview.flatMap(Self.previewImage) != nil }
+    }
+
+    /// Up to three tiles share the card's width; more keep this width, so
+    /// the fourth peeks in at the edge, and the row scrolls sideways.
+    static let tilesThatFit = 3
+    static let scrollingTileWidth: CGFloat = 180
+    static let tileSpacing: CGFloat = 10
+
+    /// Two tiles are twice as wide, so their pictures get more height too.
+    var tileImageHeight: CGFloat {
+        options.count == 2 ? 190 : 130
+    }
+
+    var tilesShowDetail: Bool {
+        options.contains { !($0.detail ?? "").isEmpty }
+    }
+
+    /// Insets, the picture, the name line and the detail line.
+    var tileHeight: CGFloat {
+        6 + tileImageHeight + 8 + 16 + (tilesShowDetail ? 15 : 0) + 9
+    }
+
+    /// A picture that comes with the question itself, shown once above the
+    /// choices. Not beside tiles or option previews: one picture area a card.
+    var questionImage: URL? {
+        guard kind == .question, respondsThroughBridge, !showsImageTiles, !showsOptionPreviews else { return nil }
+        return Self.embeddedImage(in: title)?.url
+    }
+
+    static let questionImageHeight: CGFloat = 220
+
+    /// The first picture in a question, as a Markdown image or an image
+    /// path or URL among its words, and the question without it.
+    nonisolated static func embeddedImage(in text: String) -> (url: URL, rest: String)? {
+        func without(_ range: Range<String.Index>) -> String {
+            var rest = text
+            rest.removeSubrange(range)
+            return rest.replacingOccurrences(of: "  ", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let range = text.range(of: #"!\[[^\]]*\]\([^)]+\)"#, options: .regularExpression),
+           let url = previewImage(String(text[range])) {
+            return (url, without(range))
+        }
+        var start = text.startIndex
+        while start < text.endIndex {
+            let end = text[start...].firstIndex(where: \.isWhitespace) ?? text.endIndex
+            let trimmed = text[start..<end].trimmingCharacters(in: CharacterSet(charactersIn: ".,;:?!()[]"))
+            if !trimmed.isEmpty, let url = previewImage(trimmed),
+               let range = text.range(of: trimmed, range: start..<end) {
+                return (url, without(range))
+            }
+            start = end < text.endIndex ? text.index(after: end) : end
+        }
+        return nil
     }
 
     /// A picture fills a fixed frame; text is as tall as its longest

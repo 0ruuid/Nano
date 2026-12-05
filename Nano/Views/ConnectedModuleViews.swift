@@ -25,9 +25,6 @@ struct AgentModuleView: View {
     /// The choice whose preview a question card shows, by request: the one
     /// under the pointer, else the first.
     @State private var previewedOptions: [String: Int] = [:]
-    /// A question's picked choice, by request. A click picks; Send answers,
-    /// so a stray click never answers the agent.
-    @State private var pickedOptions: [String: Int] = [:]
     @State private var copiedReplySessionID: String?
     /// Height of the newest exchange, which sizes the conversation's window.
     @State private var newestTurnHeight: CGFloat = 0
@@ -1082,11 +1079,27 @@ struct AgentModuleView: View {
 
             preview(for: request.preview)
 
-            if request.kind == .question, request.options.contains(where: { $0.preview != nil }) {
-                let shown = previewedOptions[request.id] ?? pickedOptions[request.id] ?? request.options.first?.id
+            if let picture = IslandAgentAttention(request).questionImage {
+                AgentQuestionPicture(url: picture, owner: PreviewImageViewer.owner(request.id, on: .panel))
+            }
+
+            let tiles = request.kind == .question && IslandAgentAttention(request).showsImageTiles
+            if tiles {
+                AgentImageTiles(
+                    attention: IslandAgentAttention(request),
+                    surface: .panel,
+                    picked: hooks.questionPicks[request.id],
+                    tint: tint,
+                    answered: request.outcome != nil
+                ) { id in
+                    hooks.pick(id, for: request.id)
+                }
+            } else if request.kind == .question, request.options.contains(where: { $0.preview != nil }) {
+                let shown = previewedOptions[request.id] ?? hooks.questionPicks[request.id] ?? request.options.first?.id
                 AgentOptionPreviewBox(
                     preview: request.options.first { $0.id == shown }?.preview,
-                    height: IslandAgentAttention(request).optionPreviewBoxHeight
+                    height: IslandAgentAttention(request).optionPreviewBoxHeight,
+                    owner: PreviewImageViewer.owner(request.id, on: .panel)
                 )
             }
 
@@ -1097,7 +1110,16 @@ struct AgentModuleView: View {
                     .frame(height: 32)
             } else {
             HStack(spacing: 8) {
-                ForEach(request.options) { option in
+                if tiles {
+                    let picked = request.options.first { $0.id == hooks.questionPicks[request.id] }
+                    Text(picked?.label ?? String(localized: "Pick a picture"))
+                        .font(.system(size: 12, weight: picked == nil ? .regular : .semibold))
+                        .foregroundStyle(.white.opacity(picked == nil ? 0.45 : 0.88))
+                        .lineLimit(1)
+                        .padding(.leading, 4)
+                    Spacer(minLength: 8)
+                }
+                ForEach(tiles ? [] : request.options) { option in
                     let primary = option.id == 1 && request.kind == .permission
                     let modifiers = keyModifiers(request)
                     let keyed = modifiers != nil
@@ -1110,10 +1132,10 @@ struct AgentModuleView: View {
                         .frame(maxWidth: .infinity)
                         .help(String(localized: "This command can destroy work. Hold to allow it."))
                     } else {
-                    let picked = request.kind == .question && pickedOptions[request.id] == option.id
+                    let picked = request.kind == .question && hooks.questionPicks[request.id] == option.id
                     Button {
                         if request.kind == .question {
-                            pickedOptions[request.id] = option.id
+                            hooks.pick(option.id, for: request.id)
                             previewedOptions[request.id] = option.id
                         } else {
                             hooks.respond(to: request.id, choice: option.id)
@@ -1163,7 +1185,7 @@ struct AgentModuleView: View {
                 }
 
                 if request.kind == .question, !request.options.isEmpty {
-                    let picked = pickedOptions[request.id]
+                    let picked = hooks.questionPicks[request.id]
                     Button {
                         guard let picked else { return }
                         hooks.respond(to: request.id, choice: picked)
@@ -1267,6 +1289,9 @@ struct AgentModuleView: View {
     }
 
     private static func requestHeadline(_ request: AgentHookBridge.PendingRequest) -> String {
+        if request.kind == .question, IslandAgentAttention(request).questionImage != nil {
+            return IslandAgentAttention.embeddedImage(in: request.title)?.rest ?? request.title
+        }
         guard request.kind == .permission, request.respondsThroughBridge else { return request.title }
         let who = AgentProviderID.fromHook(source: request.source)?.title ?? request.source.capitalized
         return AgentApprovalCopy.headline(provider: who, tool: request.title, preview: request.preview)

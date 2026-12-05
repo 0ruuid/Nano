@@ -4203,16 +4203,6 @@
         }
       }
     },
-    "Bits are here. Turn on the ones you want in Settings › Bits.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bits geldi. İstediklerini Ayarlar › Bits'ten aç."
-          }
-        }
-      }
-    },
     "Blocked in System Settings › General › Login Items.": {
       "localizations": {
         "tr": {
@@ -5109,6 +5099,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ ile temizle"
+          }
+        }
+      }
+    },
+    "Clean up your Mac with an agent, right from Storage.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac'ini bir ajanla temizle, doğrudan Storage'dan."
           }
         }
       }
@@ -6239,6 +6239,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ açılamadı."
+          }
+        }
+      }
+    },
+    "Couldn't open this picture": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu resim açılamadı"
           }
         }
       }
@@ -11905,6 +11915,16 @@
         }
       }
     },
+    "Next picture": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonraki resim"
+          }
+        }
+      }
+    },
     "Next range": {
       "localizations": {
         "tr": {
@@ -14115,12 +14135,42 @@
         }
       }
     },
+    "Pick a picture": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir resim seç"
+          }
+        }
+      }
+    },
     "Pick an agent": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Bir agent seç"
+          }
+        }
+      }
+    },
+    "Pick this": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunu seç"
+          }
+        }
+      }
+    },
+    "Pick this one. Send stays on the card.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunu seç. Gönder kartta kalır."
           }
         }
       }
@@ -14141,6 +14191,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kaldığın yerden devam edelim mi?"
+          }
+        }
+      }
+    },
+    "Picked": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçildi"
+          }
+        }
+      }
+    },
+    "Picture %lld of %lld": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resim %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "Picture with the question": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soruyla gelen resim"
           }
         }
       }
@@ -14531,6 +14611,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Önceki ay"
+          }
+        }
+      }
+    },
+    "Previous picture": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önceki resim"
           }
         }
       }
@@ -16551,6 +16641,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ekran parlaklığı değişikliklerini gör."
+          }
+        }
+      }
+    },
+    "See it larger": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha büyük gör"
           }
         }
       }
@@ -22191,6 +22291,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "bitiş %@"
+          }
+        }
+      }
+    },
+    "esc to close": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "kapatmak için esc"
           }
         }
       }

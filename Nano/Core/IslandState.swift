@@ -681,8 +681,14 @@ final class IslandViewModel: ObservableObject {
     /// `AgentModuleView.requestCard`.
     static func requestCardHeight(_ request: AgentHookBridge.PendingRequest) -> CGFloat {
         var chrome: CGFloat = 24 + 30 + 11 + 32 + 9
-        if request.kind == .question, request.options.contains(where: { $0.preview != nil }) {
-            chrome += 11 + IslandAgentAttention(request).optionPreviewBoxHeight
+        let attention = IslandAgentAttention(request)
+        if request.kind == .question, attention.showsImageTiles {
+            chrome += 11 + attention.tileHeight
+        } else if request.kind == .question, request.options.contains(where: { $0.preview != nil }) {
+            chrome += 11 + attention.optionPreviewBoxHeight
+        }
+        if attention.questionImage != nil {
+            chrome += 11 + IslandAgentAttention.questionImageHeight
         }
         switch request.preview {
         case .none:
