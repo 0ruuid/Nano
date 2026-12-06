@@ -106,19 +106,17 @@ Nano asks only when you turn on something that needs it.
 ## GitHub Actions preview builds
 
 Download the Apple Silicon DMG from the latest successful **Build Nano DMG**
-run in the repository’s **Actions** tab (GitHub sign-in required). **Nano Preview**
-uses a separate, fixed bundle ID (`com.nanoapp.Nano.CIPreview`) and is signed with
-Developer ID, but not notarized. Keep it separate from the official Nano app and
-quit the other copy before opening it. The first upgrade from an ad-hoc preview
-may prompt for permissions again.
+run in the repository’s **Actions** tab (GitHub sign-in required). Mount it and
+double-click **Sign and Install Nano Preview.command**. Quit Nano and Nano Preview
+before installing so they do not write to the same data simultaneously.
 
-To build previews in your fork, set the Actions repository variable
-`NANO_SIGNING_TEAM_ID` to your Apple Team ID. Add the Base64-encoded Developer ID
-Application `.p12` (including its private key) as the Actions secret
-`NANO_DEVELOPER_ID_P12`, and the export password as `NANO_DEVELOPER_ID_PASSWORD`.
-Do not commit the certificate or password. Run **Build Nano DMG** once the three
-values are set. The workflow rejects builds without a matching signing identity
-instead of falling back to ad-hoc signing.
+The installer uses a valid **Apple Development** identity already in your Mac’s
+keychain. It installs only `/Applications/Nano Preview.app` and keeps the
+`com.nanoapp.Nano.CIPreview` bundle identifier. It verifies that updates match
+the previous locally signed app’s identity before replacing it. The first switch
+from an ad-hoc preview can prompt for permissions again. This is for personal
+testing, not notarized distribution. GitHub builds the DMG without any signing
+secrets; the installer does not compile Nano.
 
 ## Build from source
 
