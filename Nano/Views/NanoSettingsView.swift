@@ -33,7 +33,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .cue: "Cue"
         case .mixer: "Mixer"
         case .snap: "Snap"
-        case .storage: "Storage"
+        case .storage: String(localized: "Storage")
         case .permissions: String(localized: "Permissions")
         case .privacy: String(localized: "Nano & Privacy")
         case .support: String(localized: "Support & projects")
@@ -973,6 +973,7 @@ private struct GeneralSettingsPane: View {
 
             SettingsSection("Language") {
                 AppLanguageRow()
+                    .settingsAnchor("language.interface")
             }
 
             SettingsSection("Opening") {

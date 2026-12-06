@@ -838,6 +838,7 @@ struct SettingsSearchItem: Identifiable, Hashable {
     @MainActor
     static func index(settings: NanoSettings) -> [SettingsSearchItem] {
         var items: [SettingsSearchItem] = [
+            .localized("Interface language", "System follows the macOS language.", .general, anchor: "language.interface"),
             .localized("Require a click to open", "Hovering opens the island; a click keeps it open", .general, anchor: "open.click"),
             .localized("Follow the active display", "Move the island to the display you're using", .general, anchor: "open.display"),
             .localized("Hide in full screen", "Hide the island while a video or app is full screen", .general, anchor: "open.fullScreen"),

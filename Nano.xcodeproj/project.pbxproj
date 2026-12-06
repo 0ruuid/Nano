@@ -170,6 +170,7 @@
 		LNG10000000000000000000001 /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = LNG20000000000000000000001 /* AppLanguage.swift */; };
 		LNG10000000000000000000002 /* AppLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = LNG20000000000000000000002 /* AppLanguageTests.swift */; };
 		LOC10000000000000000000001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = LOC20000000000000000000001 /* Localizable.xcstrings */; };
+		LOC10000000000000000000002 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = LOC20000000000000000000002 /* InfoPlist.xcstrings */; };
 		F10000000000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000001 /* Assets.xcassets */; };
 		F10000000000000000000002 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* AppIcon.icon */; };
 		MX10000000000000000000001 /* MixerEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = MX20000000000000000000001 /* MixerEngine.swift */; };
@@ -370,6 +371,7 @@
 		LNG20000000000000000000001 /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		LNG20000000000000000000002 /* AppLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguageTests.swift; sourceTree = "<group>"; };
 		LOC20000000000000000000001 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		LOC20000000000000000000002 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		F20000000000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F20000000000000000000002 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		MX20000000000000000000001 /* MixerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MixerEngine.swift; sourceTree = "<group>"; };
@@ -409,6 +411,7 @@
 				F20000000000000000000001 /* Assets.xcassets */,
 				F20000000000000000000002 /* AppIcon.icon */,
 				LOC20000000000000000000001 /* Localizable.xcstrings */,
+				LOC20000000000000000000002 /* InfoPlist.xcstrings */,
 				A20000000000000000000014 /* Nano.entitlements */,
 				A90000000000000000000003 /* App */,
 				A90000000000000000000004 /* Core */,
@@ -472,7 +475,7 @@
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
-			knownRegions = (en, Base, tr, );
+			knownRegions = (en, Base, tr, "zh-Hans", );
 			mainGroup = A90000000000000000000001;
 			packageReferences = (D5000000000000000000000001 /* XCLocalSwiftPackageReference "Nano/Packages/FluidAudio" */, D5000000000000000000000011 /* XCLocalSwiftPackageReference "Nano/Packages/NanoSpeechRuntimes" */, );
 			productRefGroup = A90000000000000000000008 /* Products */;
@@ -483,7 +486,7 @@
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		AC0000000000000000000001 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (LOC10000000000000000000001 /* Localizable.xcstrings in Resources */, SK1000000000000000000000003 /* silero-vad-unified-256ms-v6.2.1.mlmodelc in Resources */, F10000000000000000000001 /* Assets.xcassets in Resources */, F10000000000000000000002 /* AppIcon.icon in Resources */, E10000000000000000000001 /* DeviceAnimations in Resources */, 0B30000000000000000000A1 /* Onboarding in Resources */, BF0000000000000000000001 /* nano-opencode-plugin.js in Resources */, BF0000000000000000000014 /* nano-pi-extension.ts in Resources */, BF0000000000000000000010 /* nano-cursor-jump-package.json in Resources */, BF0000000000000000000012 /* nano-cursor-jump-extension.js in Resources */, B30000000000000000000000 /* agent-claude.png in Resources */, B30000000000000000000001 /* agent-codex.png in Resources */, B30000000000000000000002 /* agent-cursor.png in Resources */, B30000000000000000000004 /* agent-kimi.png in Resources */, B30000000000000000000005 /* agent-gemini.png in Resources */, B30000000000000000000006 /* agent-grok.png in Resources */, B30000000000000000000007 /* agent-opencode.png in Resources */, B30000000000000000000008 /* agent-pi.png in Resources */, B50000000000000000000009 /* agent-devin.png in Resources */, B5000000000000000000000A /* agent-cline.png in Resources */, B5000000000000000000000B /* agent-qwen.png in Resources */, B5000000000000000000000C /* agent-kilo.png in Resources */, B5000000000000000000000D /* agent-goose.png in Resources */, CS100000000000000000000B /* cue-sync.md in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		AC0000000000000000000001 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (LOC10000000000000000000001 /* Localizable.xcstrings in Resources */, LOC10000000000000000000002 /* InfoPlist.xcstrings in Resources */, SK1000000000000000000000003 /* silero-vad-unified-256ms-v6.2.1.mlmodelc in Resources */, F10000000000000000000001 /* Assets.xcassets in Resources */, F10000000000000000000002 /* AppIcon.icon in Resources */, E10000000000000000000001 /* DeviceAnimations in Resources */, 0B30000000000000000000A1 /* Onboarding in Resources */, BF0000000000000000000001 /* nano-opencode-plugin.js in Resources */, BF0000000000000000000014 /* nano-pi-extension.ts in Resources */, BF0000000000000000000010 /* nano-cursor-jump-package.json in Resources */, BF0000000000000000000012 /* nano-cursor-jump-extension.js in Resources */, B30000000000000000000000 /* agent-claude.png in Resources */, B30000000000000000000001 /* agent-codex.png in Resources */, B30000000000000000000002 /* agent-cursor.png in Resources */, B30000000000000000000004 /* agent-kimi.png in Resources */, B30000000000000000000005 /* agent-gemini.png in Resources */, B30000000000000000000006 /* agent-grok.png in Resources */, B30000000000000000000007 /* agent-opencode.png in Resources */, B30000000000000000000008 /* agent-pi.png in Resources */, B50000000000000000000009 /* agent-devin.png in Resources */, B5000000000000000000000A /* agent-cline.png in Resources */, B5000000000000000000000B /* agent-qwen.png in Resources */, B5000000000000000000000C /* agent-kilo.png in Resources */, B5000000000000000000000D /* agent-goose.png in Resources */, CS100000000000000000000B /* cue-sync.md in Resources */, ); runOnlyForDeploymentPostprocessing = 0; };
 		AC0000000000000000000002 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 

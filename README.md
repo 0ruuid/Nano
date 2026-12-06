@@ -62,6 +62,10 @@ Everything runs on your Mac. No account, no analytics, no ads.
 
 Requires macOS 14.6 or later on an Apple silicon Mac.
 
+Nano follows the macOS interface language by default and supports English, Turkish,
+and Simplified Chinese (简体中文). To override it, open **Settings → General →
+Interface language**, select a language, and restart Nano.
+
 Nano checks GitHub once a day for a new release and tells you on the island.
 You can turn that off in Settings › Privacy & About. Updates keep your settings
 and permissions.
@@ -93,9 +97,16 @@ Nano asks only when you turn on something that needs it.
 - The update check asks GitHub for the latest release. Nothing about you is sent.
 - Speech models are downloaded only when you pick one.
 
+## GitHub Actions preview builds
+
+Download the Apple Silicon DMG from the latest successful **Build Nano DMG**
+run in the repository’s **Actions** tab (GitHub sign-in required). The CI app is
+ad-hoc signed, not notarized, and mounts as **Nano Preview**. Keep it separate
+from your signed Nano installation and quit the other copy before opening it.
+
 ## Build from source
 
-You need Xcode 26.6 or later.
+You need Xcode 27 or later.
 
 ```sh
 git clone https://github.com/valenxi0/Nano.git

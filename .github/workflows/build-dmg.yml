@@ -1,0 +1,71 @@
+name: Build Nano DMG
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Nano/**'
+      - 'Nano.xcodeproj/**'
+      - 'Config/**'
+      - 'tools/embed-complete-app-icon.sh'
+      - '.github/workflows/build-dmg.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    # Nano uses macOS 27 SDK declarations behind availability checks.
+    runs-on: xcode-27
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Build Apple Silicon preview
+        run: |
+          xcodebuild -version
+          xcodebuild -project Nano.xcodeproj -scheme Nano -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath "$RUNNER_TEMP/NanoBuild" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            PRODUCT_BUNDLE_IDENTIFIER=com.nanoapp.Nano.CIPreview \
+            'INFOPLIST_KEY_CFBundleDisplayName=Nano Preview' \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= \
+            CODE_SIGN_ENTITLEMENTS= CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+            ENABLE_HARDENED_RUNTIME=NO build
+
+      - name: Verify localization and package the DMG
+        id: package
+        run: |
+          app="$RUNNER_TEMP/NanoBuild/Build/Products/Release/Nano.app"
+          resources="$app/Contents/Resources/zh-Hans.lproj"
+          plutil -lint "$resources/Localizable.strings" "$resources/InfoPlist.strings"
+          test "$(plutil -extract 'Interface language' raw -o - "$resources/Localizable.strings")" = '界面语言'
+          codesign --verify --deep --strict "$app"
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
+          stage="$RUNNER_TEMP/dmg-stage"
+          mkdir -p "$stage" "$GITHUB_WORKSPACE/Build"
+          ditto "$app" "$stage/Nano Preview.app"
+          ln -s /Applications "$stage/Applications"
+          dmg="Build/Nano-$version-arm64-preview.dmg"
+          hdiutil create -volname 'Nano Preview' -srcfolder "$stage" -format UDZO "$dmg"
+          hdiutil verify "$dmg"
+          echo "dmg=$dmg" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the DMG
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.package.outputs.dmg }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Add download link to the run summary
+        env:
+          DMG_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          printf '[Download Nano Preview (Apple Silicon DMG)](%s)\n\nAd-hoc signed and not notarized. The preview has its own bundle ID and does not replace the official app.\n' "$DMG_URL" >> "$GITHUB_STEP_SUMMARY"
