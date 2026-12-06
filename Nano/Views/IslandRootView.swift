@@ -1933,7 +1933,7 @@ struct DashboardMusicView: View {
                             autoScrolls: true
                         )
                         .opacity(controller.nowPlaying == nil && controller.lastPlayed != nil ? 0.75 : 1)
-                        Text(controller.nowPlaying?.artist ?? controller.lastPlayed?.artist ?? String(localized: "Songs from Spotify or Apple Music show here"))
+                        Text(controller.nowPlaying?.artist ?? controller.lastPlayed?.artist ?? String(localized: "Songs from Apple Music, Spotify, or QQ Music show here"))
                             .font(.system(size: 10))
                             .foregroundStyle(.white.opacity(0.5))
                             .lineLimit(1)
@@ -1954,7 +1954,7 @@ struct DashboardMusicView: View {
                                 .foregroundStyle(playbackTint(track))
                         }
                         .frame(height: 19)
-                    } else if controller.automationNote == nil {
+                    } else if controller.errorMessage == nil {
                         MediaIdlePill(controller: controller)
                     }
                 }
@@ -1963,9 +1963,7 @@ struct DashboardMusicView: View {
 
                 if controller.nowPlaying != nil {
                     controls
-                } else if let note = controller.automationNote {
-                    // Without Automation nothing can be read, so "last played"
-                    // and Resume would both be wrong.
+                } else if let note = controller.errorMessage {
                     Text(note)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.orange.opacity(0.9))

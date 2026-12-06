@@ -5891,6 +5891,22 @@
         }
       }
     },
+    "Apple Music, Spotify, or QQ Music": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Music, Spotify veya QQ Music"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Music、Spotify 或 QQ 音乐"
+          }
+        }
+      }
+    },
     "Apple Reminders": {
       "localizations": {
         "tr": {
@@ -9399,18 +9415,18 @@
         }
       }
     },
-    "Control Apple Music or Spotify from Nano.": {
+    "Control Apple Music, Spotify, or QQ Music from Nano.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Music'i veya Spotify'ı Nano'dan kontrol et."
+            "value": "Apple Music, Spotify veya QQ Music’i Nano’dan kontrol et."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从 Nano 控制 Apple Music 或 Spotify。"
+            "value": "在 Nano 中控制 Apple Music、Spotify 或 QQ 音乐。"
           }
         }
       }
@@ -18273,6 +18289,22 @@
         }
       }
     },
+    "Nano could not read QQ Music playback.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano, QQ Music çalma bilgilerini okuyamadı."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano 无法读取 QQ 音乐的播放信息。"
+          }
+        }
+      }
+    },
     "Nano could not remove %@: %@": {
       "localizations": {
         "tr": {
@@ -21153,34 +21185,34 @@
         }
       }
     },
-    "Open Apple Music or Spotify": {
+    "Open Apple Music, Spotify, or QQ Music": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Music'i veya Spotify'ı aç"
+            "value": "Apple Music, Spotify veya QQ Music’i aç"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Apple Music 或 Spotify"
+            "value": "打开 Apple Music、Spotify 或 QQ 音乐"
           }
         }
       }
     },
-    "Open Apple Music or Spotify first.": {
+    "Open Apple Music, Spotify, or QQ Music first.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Önce Apple Music'i veya Spotify'ı aç."
+            "value": "Önce Apple Music, Spotify veya QQ Music’i aç."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先打开 Apple Music 或 Spotify。"
+            "value": "请先打开 Apple Music、Spotify 或 QQ 音乐。"
           }
         }
       }
@@ -23697,6 +23729,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "还原原始布局"
+          }
+        }
+      }
+    },
+    "QQ Music": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ Music"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ 音乐"
+          }
+        }
+      }
+    },
+    "QQ Music did not accept the request.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ Music isteği kabul etmedi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ 音乐未接受此请求。"
           }
         }
       }
@@ -28615,18 +28679,18 @@
         }
       }
     },
-    "Songs from Spotify or Apple Music show here": {
+    "Songs from Apple Music, Spotify, or QQ Music show here": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spotify veya Apple Music'teki şarkılar burada görünür"
+            "value": "Apple Music, Spotify veya QQ Music’te çalan parçalar burada görünür"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来自 Spotify 或 Apple Music 的歌曲会显示在这里"
+            "value": "这里显示 Apple Music、Spotify 或 QQ 音乐中播放的歌曲"
           }
         }
       }
@@ -28787,22 +28851,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "朗读的列表会自动转为列表"
-          }
-        }
-      }
-    },
-    "Spotify or Apple Music": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spotify veya Apple Music"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spotify 或 Apple Music"
           }
         }
       }
@@ -28995,6 +29043,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "重新开始"
+          }
+        }
+      }
+    },
+    "Start playback in QQ Music first.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önce QQ Music’te bir parça çal."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 QQ 音乐中开始播放。"
           }
         }
       }
@@ -31373,6 +31437,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "播放、暂停和跳转时，Nano 需要控制音乐和 Spotify。"
+          }
+        }
+      }
+    },
+    "To use QQ Music, install media-control with Homebrew.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ Music için Homebrew ile media-control yükle."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要使用 QQ 音乐，请在终端运行 brew install media-control。"
           }
         }
       }

@@ -6,6 +6,7 @@ import IOKit.ps
 enum MediaPlayerKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case appleMusic
     case spotify
+    case qqMusic
 
     var id: String { rawValue }
 
@@ -13,6 +14,7 @@ enum MediaPlayerKind: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .appleMusic: "Apple Music"
         case .spotify: "Spotify"
+        case .qqMusic: String(localized: "QQ Music")
         }
     }
 
@@ -20,6 +22,7 @@ enum MediaPlayerKind: String, CaseIterable, Identifiable, Codable, Sendable {
         switch self {
         case .appleMusic: "com.apple.Music"
         case .spotify: "com.spotify.client"
+        case .qqMusic: "com.tencent.QQMusicMac"
         }
     }
 }
@@ -167,23 +170,12 @@ final class MediaController: ObservableObject {
     }
     @Published private(set) var artwork: NSImage?
 
-    /// Set while macOS refuses Nano's Apple events to a player, which reads
-    /// as "nothing playing" until Automation is allowed.
-    var automationNote: String? {
-        guard let errorMessage, Self.automationMessages.contains(errorMessage) else { return nil }
-        return errorMessage
-    }
-
     private nonisolated static func automationMessage(for player: MediaPlayerKind) -> String {
         String(localized: "Allow Nano to control \(player.title) in System Settings")
     }
 
     private nonisolated static var genericAutomationMessage: String {
         String(localized: "Allow Nano to control the selected media player in System Settings.")
-    }
-
-    private nonisolated static var automationMessages: [String] {
-        MediaPlayerKind.allCases.map(automationMessage(for:)) + [genericAutomationMessage]
     }
 
     private nonisolated static func message(
@@ -210,9 +202,8 @@ final class MediaController: ObservableObject {
     private var artworkRetriedKey: String?
     private var artworkTask: Task<Void, Never>?
 
-    /// Apple events run here, never on the main thread. A busy or hung player
-    /// holds an event until it times out, and on the main thread that froze
-    /// the island with it.
+    /// Apple events and the QQ Music helper run off the main thread. A busy
+    /// player can hold a request until it times out.
     private nonisolated static let scriptQueue = DispatchQueue(
         label: "com.nanoapp.Nano.media-scripts",
         qos: .userInitiated
@@ -288,10 +279,12 @@ final class MediaController: ObservableObject {
     /// interpolated clock and catches anything a player failed to announce.
     nonisolated static func pollingInterval(
         hasRunningPlayer: Bool,
-        isPlaying: Bool
+        isPlaying: Bool,
+        pollsQQMusic: Bool = false
     ) -> TimeInterval? {
         guard hasRunningPlayer else { return nil }
-        return isPlaying ? 5 : 30
+        // QQ Music has no distributed playback notifications for Nano to observe.
+        return isPlaying || pollsQQMusic ? 5 : 30
     }
 
     private func readOrder(running: [MediaPlayerKind]) -> [MediaPlayerKind] {
@@ -331,7 +324,9 @@ final class MediaController: ObservableObject {
         pollTimer?.invalidate()
         guard let interval = Self.pollingInterval(
             hasRunningPlayer: !availablePlayers.isEmpty,
-            isPlaying: nowPlaying?.isPlaying == true
+            isPlaying: nowPlaying?.isPlaying == true,
+            pollsQQMusic: readOrder(running: availablePlayers).contains(.qqMusic)
+                && QQMusicBridge.executable != nil
         ) else { return }
 
         let timer = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
@@ -487,7 +482,15 @@ final class MediaController: ObservableObject {
     func resumeLastPlayed() {
         guard let player = lastPlayed?.player else { return }
         lastActivePlayer = player
-        let source = "tell application \"\(player.applicationName)\" to play"
+        if player == .qqMusic {
+            // If the current media session belongs to another app, the user
+            // can resume directly in QQ Music rather than controlling that app.
+            open(player)
+            send(.play, to: player)
+            return
+        }
+        guard let name = player.applicationName else { return }
+        let source = "tell application \"\(name)\" to play"
         Task { [weak self] in
             _ = await Self.onScriptQueue { Self.runAppleScript(source) }
             try? await Task.sleep(for: .seconds(1.5))
@@ -513,6 +516,9 @@ final class MediaController: ObservableObject {
     /// radio tracks, and Spotify none for local files; the iTunes catalog
     /// fills those in.
     private nonisolated static func artworkData(for track: MediaNowPlaying) async -> Data? {
+        if track.player == .qqMusic {
+            return await onScriptQueue { QQMusicBridge.artwork(for: track) }
+        }
         if let data = await playerArtworkData(for: track.player) {
             return data
         }
@@ -521,6 +527,7 @@ final class MediaController: ObservableObject {
 
     private nonisolated static func playerArtworkData(for player: MediaPlayerKind) async -> Data? {
         switch player {
+        case .qqMusic: return nil
         case .spotify:
             let result = await onScriptQueue { runAppleScript(spotifyArtworkScript) }
             guard case let .success(value) = result,
@@ -603,34 +610,36 @@ final class MediaController: ObservableObject {
 
     // MARK: Commands
 
-    /// Flips at once; the player's own notification confirms it a moment later.
+    /// Apple Music and Spotify announce changes. For QQ Music, wait for the
+    /// next read in case the system session changed before the command.
     func playPause() {
-        if let track = nowPlaying {
+        if let track = nowPlaying, track.player != .qqMusic {
             nowPlaying = track.with(isPlaying: !track.isPlaying)
         }
-        send("playpause")
+        send(.toggle)
     }
 
     func nextTrack() {
-        send("next track")
+        send(.next)
     }
 
     /// Music's `back track` is its own button and media key: restart the song
     /// a few seconds in, otherwise go back. Its `previous track` always skips.
     func previousTrack() {
-        send(commandTarget == .appleMusic ? "back track" : "previous track")
+        send(.previous)
     }
 
     func seek(to position: TimeInterval) {
-        guard let track = nowPlaying else { return }
+        guard let track = nowPlaying, position.isFinite else { return }
         let target = track.duration > 0 ? min(max(position, 0), track.duration) : max(position, 0)
-        nowPlaying = track.with(position: target)
-        // AppleScript source always takes a period as the decimal separator.
-        send(String(format: "set player position to %.2f", target))
+        if track.player != .qqMusic {
+            nowPlaying = track.with(position: target)
+        }
+        send(.seek(target), to: track.player)
     }
 
     func openPlayer() {
-        guard let player = commandTarget else { return }
+        guard let player = commandTarget ?? lastPlayed?.player ?? suggestedPlayer else { return }
         open(player)
     }
 
@@ -652,30 +661,34 @@ final class MediaController: ObservableObject {
         return readOrder(running: availablePlayers).first
     }
 
-    private func send(_ command: String) {
-        guard let player = commandTarget else {
-            setError(String(localized: "Open Apple Music or Spotify first."))
+    private func send(_ command: MediaCommand, to target: MediaPlayerKind? = nil) {
+        guard let player = target ?? commandTarget else {
+            setError(String(localized: "Open Apple Music, Spotify, or QQ Music first."))
             return
         }
-        // Any Apple event launches its target, so a player quit a moment ago
-        // would reopen without the guard.
-        let name = player.applicationName
-        let source = """
-        if application "\(name)" is not running then return
-        tell application "\(name)" to \(command)
-        """
         // A read already in flight predates the command.
         readGeneration += 1
+        let generation = readGeneration
         Task { [weak self] in
-            let result = await Self.onScriptQueue { Self.runAppleScript(source) }
-            guard let self else { return }
+            let result: Result<Void, MediaControlError> = await Self.onScriptQueue {
+                guard let name = player.applicationName else {
+                    return QQMusicBridge.send(command)
+                }
+                // Don't relaunch a player that quit just before the command.
+                return Self.runAppleScript("""
+                if application "\(name)" is not running then return
+                tell application "\(name)" to \(command.appleScript(for: player))
+                """).map { _ in () }
+            }
+            guard let self, generation == self.readGeneration else { return }
             switch result {
             case .success:
                 setError(nil)
+                refresh()
             case let .failure(error):
                 setError(Self.message(for: error, player: player))
+                scheduleNextRefresh()
             }
-            refresh()
         }
     }
 
@@ -685,7 +698,19 @@ final class MediaController: ObservableObject {
         var paused: MediaNowPlaying?
         var failure: String?
         for player in order {
-            switch runAppleScript(nowPlayingScript(for: player)) {
+            if player == .qqMusic {
+                switch QQMusicBridge.read() {
+                case let .success(track?):
+                    if track.isPlaying { return .track(track) }
+                    if paused == nil { paused = track }
+                case .success(nil): break
+                case let .failure(error):
+                    if failure == nil { failure = message(for: error, player: player) }
+                }
+                continue
+            }
+            guard let script = nowPlayingScript(for: player) else { continue }
+            switch runAppleScript(script) {
             case let .success(value):
                 guard let track = parseNowPlaying(value, player: player) else { continue }
                 if track.isPlaying { return .track(track) }
@@ -727,8 +752,9 @@ final class MediaController: ObservableObject {
         return Double(trimmed.replacingOccurrences(of: ",", with: ".")) ?? 0
     }
 
-    private nonisolated static func nowPlayingScript(for player: MediaPlayerKind) -> String {
+    private nonisolated static func nowPlayingScript(for player: MediaPlayerKind) -> String? {
         switch player {
+        case .qqMusic: return nil
         case .spotify:
             return """
             if application "Spotify" is not running then return "\u{001F}\u{001F}stopped\u{001F}0\u{001F}0"
@@ -791,11 +817,148 @@ final class MediaController: ObservableObject {
 }
 
 private extension MediaPlayerKind {
-    var applicationName: String {
+    var applicationName: String? {
         switch self {
         case .appleMusic: "Music"
         case .spotify: "Spotify"
+        case .qqMusic: nil
         }
+    }
+}
+
+private enum MediaCommand: Sendable {
+    case play, toggle, next, previous, seek(TimeInterval)
+
+    func appleScript(for player: MediaPlayerKind) -> String {
+        switch self {
+        case .play: "play"
+        case .toggle: "playpause"
+        case .next: "next track"
+        case .previous: player == .appleMusic ? "back track" : "previous track"
+        case let .seek(position): String(format: "set player position to %.2f", position)
+        }
+    }
+}
+
+/// QQ Music publishes to macOS Now Playing rather than exposing AppleScript.
+/// Run the bundled or Homebrew helper on the existing serial media queue.
+enum QQMusicBridge {
+    static var executable: URL? {
+        if let bundled = Bundle.main.url(forResource: "media-control", withExtension: nil, subdirectory: "MediaControl/bin"),
+           FileManager.default.isExecutableFile(atPath: bundled.path) {
+            return bundled
+        }
+        return ["/opt/homebrew/bin/media-control", "/usr/local/bin/media-control"]
+            .first(where: { FileManager.default.isExecutableFile(atPath: $0) })
+            .map { URL(fileURLWithPath: $0) }
+    }
+
+    private struct Snapshot: Decodable {
+        let bundleIdentifier: String?
+        let parentApplicationBundleIdentifier: String?
+        let title: String?
+        let artist: String?
+        let playing: Bool?
+        let playbackRate: Double?
+        let elapsedTime: Double?
+        let elapsedTimeNow: Double?
+        let duration: Double?
+        let artworkData: String?
+
+        var isQQMusic: Bool {
+            let id = MediaPlayerKind.qqMusic.bundleIdentifier
+            return bundleIdentifier == id || parentApplicationBundleIdentifier == id
+        }
+
+        func track(at date: Date) -> MediaNowPlaying? {
+            guard isQQMusic, let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return nil
+            }
+            return MediaNowPlaying(
+                player: .qqMusic,
+                title: title,
+                artist: artist ?? "",
+                isPlaying: playing ?? ((playbackRate ?? 0) > 0),
+                position: Self.seconds(elapsedTimeNow ?? elapsedTime),
+                duration: Self.seconds(duration),
+                sampledAt: date
+            )
+        }
+
+        private static func seconds(_ value: Double?) -> TimeInterval {
+            guard let value, value >= 0, value < Double(Int.max / 2) else { return 0 }
+            return value
+        }
+    }
+
+    static func parse(_ data: Data, at date: Date = .now) throws -> MediaNowPlaying? {
+        try JSONDecoder().decode(Snapshot?.self, from: data)?.track(at: date)
+    }
+
+    static func ownsCurrentSession(_ data: Data) throws -> Bool {
+        try JSONDecoder().decode(Snapshot?.self, from: data)?.isQQMusic == true
+    }
+
+    fileprivate static func read() -> Result<MediaNowPlaying?, MediaControlError> {
+        result { try parse(run(["get", "--now", "--no-artwork"])) }
+    }
+
+    static func artwork(for track: MediaNowPlaying) -> Data? {
+        guard let data = try? run(["get"]),
+              let snapshot = try? JSONDecoder().decode(Snapshot?.self, from: data),
+              snapshot.track(at: .now)?.trackID == track.trackID,
+              let base64 = snapshot.artworkData
+        else { return nil }
+        return Data(base64Encoded: base64)
+    }
+
+    fileprivate static func send(_ command: MediaCommand) -> Result<Void, MediaControlError> {
+        result {
+            let data = try run(["get", "--no-artwork", "--allow-missing-title"])
+            guard try ownsCurrentSession(data) else {
+                throw MediaControlError.execution(String(localized: "Start playback in QQ Music first."))
+            }
+            // The helper sends to the system's current media session, not a
+            // named player. Check its owner immediately before every command.
+            let arguments: [String] = switch command {
+            case .play: ["play"]
+            case .toggle: ["toggle-play-pause"]
+            case .next: ["next-track"]
+            case .previous: ["previous-track"]
+            case let .seek(position): ["seek", String(format: "%.2f", position)]
+            }
+            _ = try run(arguments)
+        }
+    }
+
+    private static func result<Value>(_ operation: () throws -> Value) -> Result<Value, MediaControlError> {
+        do {
+            return .success(try operation())
+        } catch let error as MediaControlError {
+            return .failure(error)
+        } catch {
+            return .failure(.execution(String(localized: "Nano could not read QQ Music playback.")))
+        }
+    }
+
+    private static func run(_ arguments: [String]) throws -> Data {
+        guard let executable else {
+            throw MediaControlError.execution(String(localized: "To use QQ Music, install media-control with Homebrew."))
+        }
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        // Drain before waiting: album covers can exceed the pipe buffer.
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw MediaControlError.execution(String(localized: "QQ Music did not accept the request."))
+        }
+        return data
     }
 }
 

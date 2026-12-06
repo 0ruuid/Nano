@@ -17,6 +17,11 @@ are kept next to the code they cover.
 | [BeautifulDisk](https://github.com/vkpdeveloper/beautifuldisk) by Vaibhav Pathak | the Storage Bit's list of cache folders, names and notes, ported from `src/clutter.rs` | MIT, © 2026 vkpdeveloper | `Nano/Core/StorageScan.swift` | [BeautifulDisk license](https://github.com/vkpdeveloper/beautifuldisk/blob/main/LICENSE) |
 | [Storage Rescue](https://github.com/Da7-Tech/storage-rescue) by Da7-Tech | not bundled; downloaded at a pinned commit into the cleanup agent's skills folder when the Storage Bit is on | MIT, © 2026 Da7-Tech | `Nano/Core/StorageScan.swift` | [Storage Rescue license](https://github.com/Da7-Tech/storage-rescue/blob/main/LICENSE) |
 
+The GitHub Actions preview also includes [media-control](https://github.com/ungive/media-control)
+v0.9.1 and [MediaRemote Adapter](https://github.com/ungive/mediaremote-adapter)
+for QQ Music. They are BSD 3-Clause licensed, © Jonas van den Berg and contributors;
+the license is included next to the helper in the preview app.
+
 ## Bundled model
 
 | Model | License | Where |

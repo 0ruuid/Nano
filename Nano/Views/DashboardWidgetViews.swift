@@ -510,7 +510,7 @@ struct DashboardMusicWidget: View {
             )
             .fixedSize()
             .padding(.leading, 4)
-        } else if controller.automationNote == nil {
+        } else if controller.errorMessage == nil {
             MediaIdlePill(controller: controller)
         }
     }
@@ -529,7 +529,7 @@ struct DashboardMusicWidget: View {
 
     private var subtitle: String {
         controller.nowPlaying?.artist ?? controller.lastPlayed?.artist
-            ?? controller.automationNote ?? String(localized: "Spotify or Apple Music")
+            ?? controller.errorMessage ?? String(localized: "Apple Music, Spotify, or QQ Music")
     }
 
     private var medium: some View {
@@ -539,7 +539,7 @@ struct DashboardMusicWidget: View {
                 Spacer(minLength: 0)
                 if let track = controller.nowPlaying {
                     NanoWave(barWidth: 2.5, height: 14, color: track.player.accentColor, isActive: track.isPlaying)
-                } else if controller.automationNote == nil {
+                } else if controller.errorMessage == nil {
                     MediaIdlePill(controller: controller)
                 }
             }
@@ -548,7 +548,7 @@ struct DashboardMusicWidget: View {
                 .font(.system(size: 14, weight: .semibold))
                 .opacity(controller.nowPlaying == nil && controller.lastPlayed != nil ? 0.75 : 1)
                 .lineLimit(1)
-            Text(controller.nowPlaying?.artist ?? controller.lastPlayed?.artist ?? String(localized: "Spotify or Apple Music"))
+            Text(controller.nowPlaying?.artist ?? controller.lastPlayed?.artist ?? String(localized: "Apple Music, Spotify, or QQ Music"))
                 .font(.system(size: 11))
                 .foregroundStyle(DashboardStyle.secondary)
                 .lineLimit(1)
@@ -572,7 +572,7 @@ struct DashboardMusicWidget: View {
                 .buttonStyle(.nanoPress)
                 .font(.system(size: 13))
                 .padding(.top, 3)
-            } else if let note = controller.automationNote {
+            } else if let note = controller.errorMessage {
                 // Without Automation, Resume would do nothing. Say what to fix instead.
                 Text(note)
                     .font(.system(size: 10.5, weight: .medium))

@@ -214,7 +214,7 @@ enum NanoModuleRegistry {
 
     private static func description(for id: NanoModuleID) -> String {
         switch id {
-        case .music: String(localized: "Control Apple Music or Spotify from Nano.")
+        case .music: String(localized: "Control Apple Music, Spotify, or QQ Music from Nano.")
         case .weather: String(localized: "See current conditions and your local forecast.")
         case .agents: String(localized: "See coding agents at work, and answer them from the island.")
         case .tray: String(localized: "Hold files, links, and images until you drag them out, or AirDrop them.")

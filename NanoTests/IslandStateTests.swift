@@ -729,6 +729,34 @@ final class IslandStateTests: XCTestCase {
             MediaController.pollingInterval(hasRunningPlayer: true, isPlaying: false),
             30
         )
+        XCTAssertEqual(
+            MediaController.pollingInterval(hasRunningPlayer: true, isPlaying: false, pollsQQMusic: true),
+            5
+        )
+    }
+
+    func testQQMusicReadsMacNowPlayingMetadata() throws {
+        let data = Data(#"{"bundleIdentifier":"com.tencent.QQMusicMac","title":"晴天","artist":"周杰伦","playing":false,"playbackRate":1,"elapsedTime":20,"elapsedTimeNow":21.5,"duration":269}"#.utf8)
+        let sampled = Date(timeIntervalSince1970: 1_000)
+        let track = try XCTUnwrap(QQMusicBridge.parse(data, at: sampled))
+        XCTAssertEqual(track.player, .qqMusic)
+        XCTAssertEqual(track.title, "晴天")
+        XCTAssertEqual(track.artist, "周杰伦")
+        XCTAssertFalse(track.isPlaying)
+        XCTAssertEqual(track.position, 21.5)
+        XCTAssertEqual(track.duration, 269)
+        XCTAssertEqual(track.sampledAt, sampled)
+    }
+
+    func testQQMusicRejectsOtherMediaSessions() throws {
+        let other = Data(#"{"bundleIdentifier":"com.spotify.client","title":"Song","playing":true}"#.utf8)
+        XCTAssertNil(try QQMusicBridge.parse(other))
+        XCTAssertFalse(try QQMusicBridge.ownsCurrentSession(other))
+        XCTAssertFalse(try QQMusicBridge.ownsCurrentSession(Data("null".utf8)))
+
+        let qqMusicHelper = Data(#"{"bundleIdentifier":"example.helper","parentApplicationBundleIdentifier":"com.tencent.QQMusicMac"}"#.utf8)
+        XCTAssertTrue(try QQMusicBridge.ownsCurrentSession(qqMusicHelper))
+        XCTAssertNil(try QQMusicBridge.parse(qqMusicHelper))
     }
 
     func testMediaClockRunsBetweenSamplesAndStopsAtTheEnd() {

@@ -1879,7 +1879,7 @@ struct MusicModuleView: View {
 
     private var mediaSubtitle: String {
         guard let first = controller.availablePlayers.first else {
-            return String(localized: "Open Apple Music or Spotify")
+            return String(localized: "Open Apple Music, Spotify, or QQ Music")
         }
         return String(localized: "Ready to control \(first.title)")
     }
@@ -2265,6 +2265,7 @@ extension MediaPlayerKind {
         switch self {
         case .appleMusic: Color(red: 0.98, green: 0.19, blue: 0.35)
         case .spotify: Color(red: 0.11, green: 0.73, blue: 0.33)
+        case .qqMusic: Color(red: 0.96, green: 0.78, blue: 0.24)
         }
     }
 }

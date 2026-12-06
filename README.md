@@ -25,7 +25,7 @@ Everything runs on your Mac. No account, no analytics, no ads.
 ## What it does
 
 **The island and dashboard**
-- Music controls for Apple Music and Spotify
+- Music controls for Apple Music, Spotify, and QQ Music
 - Calendar with today's events and meeting links
 - Weather for a place you choose
 - Focus timer with breaks
@@ -65,6 +65,12 @@ Requires macOS 14.6 or later on an Apple silicon Mac.
 Nano follows the macOS interface language by default and supports English, Turkish,
 and Simplified Chinese (简体中文). To override it, open **Settings → General →
 Interface language**, select a language, and restart Nano.
+
+Start a song in QQ Music for Mac, then choose **QQ Music** or **Automatic** in
+**Settings → General → Music → Player**. Nano reads the track, artist, cover
+(when available), and progress from macOS Now Playing. Playback controls work
+while QQ Music owns that session. The GitHub Actions preview includes the
+`media-control` helper; for other builds, install it with `brew install media-control`.
 
 Nano checks GitHub once a day for a new release and tells you on the island.
 You can turn that off in Settings › Privacy & About. Updates keep your settings

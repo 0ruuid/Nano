@@ -1028,6 +1028,12 @@ private struct GeneralSettingsPane: View {
                         .fixedSize()
                     }
                     .settingsAnchor("music.player")
+                    if settings.preferredMediaPlayer == .qqMusic, QQMusicBridge.executable == nil {
+                        Text("To use QQ Music, install media-control with Homebrew.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                    }
                 }
             }
 

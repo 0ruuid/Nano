@@ -38,6 +38,22 @@ jobs:
             CODE_SIGN_ENTITLEMENTS= CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             ENABLE_HARDENED_RUNTIME=NO build
 
+      - name: Bundle the QQ Music helper
+        run: |
+          app="$RUNNER_TEMP/NanoBuild/Build/Products/Release/Nano.app"
+          helper="$app/Contents/Resources/MediaControl"
+          git clone --depth 1 --branch v0.9.1 --recurse-submodules --shallow-submodules \
+            https://github.com/ungive/media-control.git "$RUNNER_TEMP/media-control"
+          source="$RUNNER_TEMP/media-control"
+          test "$(git -C "$source" rev-parse HEAD)" = b80ad0489268cdd9cc47b00410e133e5efcec49b
+          cmake -S "$source" -B "$RUNNER_TEMP/MediaControlBuild" \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=14.6
+          cmake --build "$RUNNER_TEMP/MediaControlBuild" --config Release --parallel 2
+          cmake --install "$RUNNER_TEMP/MediaControlBuild" --config Release --prefix "$helper"
+          cp "$source/mediaremote-adapter/LICENSE" "$helper/LICENSE"
+          "$helper/bin/media-control" version
+          codesign --force --sign - "$app"
+
       - name: Verify localization and package the DMG
         id: package
         run: |
@@ -45,13 +61,14 @@ jobs:
           resources="$app/Contents/Resources/zh-Hans.lproj"
           plutil -lint "$resources/Localizable.strings" "$resources/InfoPlist.strings"
           test "$(plutil -extract 'Interface language' raw -o - "$resources/Localizable.strings")" = '界面语言'
+          test -x "$app/Contents/Resources/MediaControl/bin/media-control"
           codesign --verify --deep --strict "$app"
           version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")
           stage="$RUNNER_TEMP/dmg-stage"
           mkdir -p "$stage" "$GITHUB_WORKSPACE/Build"
           ditto "$app" "$stage/Nano Preview.app"
           ln -s /Applications "$stage/Applications"
-          dmg="Build/Nano-$version-arm64-preview.dmg"
+          dmg="Build/Nano-$version-arm64-preview-${GITHUB_SHA:0:7}.dmg"
           hdiutil create -volname 'Nano Preview' -srcfolder "$stage" -format UDZO "$dmg"
           hdiutil verify "$dmg"
           echo "dmg=$dmg" >> "$GITHUB_OUTPUT"
