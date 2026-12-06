@@ -62,6 +62,10 @@ Everything runs on your Mac. No account, no analytics, no ads.
 
 Requires macOS 14.6 or later on an Apple silicon Mac.
 
+Nano follows the macOS interface language by default and supports English, Turkish,
+and Simplified Chinese (简体中文). To override it, open **Settings → General →
+Interface language**, select a language, and restart Nano.
+
 Nano checks GitHub once a day for a new release and tells you on the island.
 You can turn that off in Settings › Privacy & About. Updates keep your settings
 and permissions.

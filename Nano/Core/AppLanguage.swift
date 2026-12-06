@@ -5,6 +5,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case system
     case english = "en"
     case turkish = "tr"
+    case simplifiedChinese = "zh-Hans"
 
     static let defaultsKey = "AppleLanguages"
 
@@ -12,9 +13,10 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .system: String(localized: "System")
+        case .system: String(localized: "interface-language.system", defaultValue: "System")
         case .english: "English"
         case .turkish: "Türkçe"
+        case .simplifiedChinese: "简体中文"
         }
     }
 
@@ -32,8 +34,14 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     }
 
     static func choice(for code: String) -> AppLanguage {
-        let base = code.split(separator: "-").first.map(String.init) ?? code
-        return AppLanguage(rawValue: base).flatMap { $0 == .system ? nil : $0 } ?? .system
+        // The locale supplies the likely script for region-only codes such as zh-CN and zh-TW.
+        let language = Locale.Language(identifier: code)
+        switch language.languageCode?.identifier {
+        case "en": return .english
+        case "tr": return .turkish
+        case "zh" where language.script?.identifier == "Hans": return .simplifiedChinese
+        default: return .system
+        }
     }
 
     static var running: AppLanguage {
@@ -43,7 +51,7 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     func store(in defaults: UserDefaults = .standard) {
         switch self {
         case .system: defaults.removeObject(forKey: Self.defaultsKey)
-        case .english, .turkish: defaults.set([rawValue], forKey: Self.defaultsKey)
+        default: defaults.set([rawValue], forKey: Self.defaultsKey)
         }
     }
 

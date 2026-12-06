@@ -186,7 +186,7 @@ enum NanoModuleRegistry {
         case .cue: "Cue"
         case .mixer: "Mixer"
         case .snap: "Snap"
-        case .storage: "Storage"
+        case .storage: String(localized: "Storage")
         }
     }
 
