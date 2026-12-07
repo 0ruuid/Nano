@@ -1622,6 +1622,22 @@
         }
       }
     },
+    "%@/s": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/sn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@/秒"
+          }
+        }
+      }
+    },
     "%@: %@ words": {
       "localizations": {
         "tr": {
@@ -5299,6 +5315,22 @@
         }
       }
     },
+    "All cores": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm çekirdekler"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部核心"
+          }
+        }
+      }
+    },
     "All day": {
       "localizations": {
         "tr": {
@@ -7033,6 +7065,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "灵动岛下方的按钮"
+          }
+        }
+      }
+    },
+    "CPU": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CPU"
           }
         }
       }
@@ -12545,6 +12593,22 @@
         }
       }
     },
+    "External drives": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harici diskler"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外置硬盘"
+          }
+        }
+      }
+    },
     "FaceTime Audio": {
       "localizations": {
         "tr": {
@@ -17417,6 +17481,22 @@
         }
       }
     },
+    "Memory": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bellek"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内存"
+          }
+        }
+      }
+    },
     "Messages": {
       "localizations": {
         "tr": {
@@ -19105,6 +19185,22 @@
         }
       }
     },
+    "Network": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ağ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络"
+          }
+        }
+      }
+    },
     "New": {
       "localizations": {
         "tr": {
@@ -19677,6 +19773,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "无事件"
+          }
+        }
+      }
+    },
+    "No external drives connected": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Harici disk bağlı değil"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未连接外置硬盘"
           }
         }
       }
@@ -24687,6 +24799,22 @@
         }
       }
     },
+    "Reading disk capacity…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disk kapasitesi okunuyor…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取磁盘容量…"
+          }
+        }
+      }
+    },
     "Reading files": {
       "localizations": {
         "tr": {
@@ -27019,6 +27147,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "次要功能"
+          }
+        }
+      }
+    },
+    "See CPU, memory, storage, and live network activity.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İşlemci, bellek, depolama ve anlık ağ kullanımını gör."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 CPU、内存、磁盘容量和实时网速。"
           }
         }
       }
@@ -29687,6 +29831,22 @@
         }
       }
     },
+    "Startup disk unavailable": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlangıç diski kullanılamıyor"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取启动盘容量"
+          }
+        }
+      }
+    },
     "Stash": {
       "localizations": {
         "tr": {
@@ -30467,6 +30627,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "系统"
+          }
+        }
+      }
+    },
+    "System Monitor": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistem izleyicisi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统监控"
           }
         }
       }
@@ -33303,6 +33479,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新及我正在处理的内容"
+          }
+        }
+      }
+    },
+    "Upload": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上传"
           }
         }
       }

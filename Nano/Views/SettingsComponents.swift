@@ -128,7 +128,7 @@ enum SettingsStageGlow {
         case .cue: [Color(red: 1, green: 0.7, blue: 0.2), Color(red: 0.7, green: 0.42, blue: 0.2), Color(red: 0.95, green: 0.45, blue: 0.4)]
         case .mixer: [Color(red: 0.2, green: 0.75, blue: 0.5), Color(red: 0.25, green: 0.45, blue: 0.95), Color(red: 0.2, green: 0.7, blue: 0.75)]
         case .snap: [Color(red: 0.4, green: 0.45, blue: 1), Color(red: 0.6, green: 0.35, blue: 0.95), Color(red: 0.3, green: 0.6, blue: 1)]
-        case .storage: [Color(red: 0.3, green: 0.55, blue: 1), Color(red: 0.2, green: 0.75, blue: 0.7), Color(red: 0.6, green: 0.4, blue: 1)]
+        case .storage, .systemMonitor: [Color(red: 0.3, green: 0.55, blue: 1), Color(red: 0.2, green: 0.75, blue: 0.7), Color(red: 0.6, green: 0.4, blue: 1)]
         default: neutral
         }
     }

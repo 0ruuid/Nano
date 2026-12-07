@@ -78,6 +78,17 @@ final class IslandStateTests: XCTestCase {
         }
     }
 
+    func testSystemMonitorUsesCounterDeltasAndIgnoresNewOrResetInterfaces() {
+        XCTAssertEqual(SystemMonitorReader.cpuFraction(from: [100, 100, 200, 0], to: [120, 130, 250, 0]), 0.5)
+        XCTAssertEqual(SystemMonitorReader.cpuFraction(from: [.max, 0, 0, 0], to: [0, 0, 1, 0]), 0.5)
+        XCTAssertNil(SystemMonitorReader.cpuFraction(from: [1, 2, 3, 4], to: [1, 2, 3, 4]))
+        let previous = SystemMonitorReader.NetworkCounters(received: 1_000, sent: 200)
+        let current = SystemMonitorReader.NetworkCounters(received: 5_000_001_000, sent: 800)
+        XCTAssertEqual(SystemMonitorReader.traffic(["en0": current, "en5": current], since: ["en0": previous, "en2": previous], seconds: 2),
+                       MonitorTraffic(received: 2_500_000_000, sent: 300))
+        XCTAssertNil(SystemMonitorReader.traffic(["en0": previous], since: ["en0": current], seconds: 2))
+    }
+
     func testModuleRegistryCoversEveryModuleExactlyOnce() {
         XCTAssertEqual(NanoModuleRegistry.modules.count, NanoModuleID.allCases.count)
         XCTAssertEqual(Set(NanoModuleRegistry.modules.map(\.id)), Set(NanoModuleID.allCases))

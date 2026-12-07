@@ -163,6 +163,7 @@ final class SettingsWindowUITests: XCTestCase {
         settings.setEnabled(true, for: .cue)
         settings.setEnabled(true, for: .voiceDictation)
         settings.setEnabled(true, for: .codexQuota)
+        settings.setEnabled(true, for: .systemMonitor)
         let viewModel = IslandViewModel(settings: settings)
         for destination in SettingsDestination.allCases {
             let (window, _) = present(
@@ -179,7 +180,7 @@ final class SettingsWindowUITests: XCTestCase {
     func testRenderEveryPageOnGlass() throws {
         guard ProcessInfo.processInfo.environment["NANO_SNAPSHOTS"] == "1" else { throw XCTSkip("Snapshots run on request") }
         let settings = NanoSettings(defaults: UserDefaults(suiteName: suite)!)
-        for module in [NanoModuleID.agents, .cue, .voiceDictation, .mixer, .snap, .storage, .codexQuota] {
+        for module in [NanoModuleID.agents, .cue, .voiceDictation, .mixer, .snap, .storage, .codexQuota, .systemMonitor] {
             settings.setEnabled(true, for: module)
         }
         let viewModel = IslandViewModel(settings: settings)

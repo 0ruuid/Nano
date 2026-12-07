@@ -46,6 +46,9 @@ Everything runs on your Mac. No account, no analytics, no ads.
   sync with Reminders, Todoist and other apps.
 - **Mixer.** Volume for each app.
 - **Agent Quota.** Codex’s remaining seven-day quota from Grafana, with its reset time. By 0ruuid.
+- **System Monitor.** CPU, memory, startup and external disk capacity, and live upload/download.
+  Add it in Bits, then open it from Settings or place its widget in the dashboard.
+  Sampling runs only while the monitor or its widget is visible.
 
 To set up Agent Quota, enable it in **Settings → Bits**, then open **Agent Quota**
 in the sidebar. Enter the Grafana HTTPS address, data source UID, optional

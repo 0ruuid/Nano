@@ -55,6 +55,7 @@ extension NanoModuleID {
         case .snap: .columns
         case .storage: .hardDrive
         case .codexQuota: .terminal
+        case .systemMonitor: .radio
         }
     }
 }

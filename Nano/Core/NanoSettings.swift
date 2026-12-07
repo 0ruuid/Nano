@@ -193,6 +193,7 @@ enum NanoModuleID: String, CaseIterable, Identifiable, Codable, Sendable {
     case snap
     case storage
     case codexQuota
+    case systemMonitor
 
     var id: String { rawValue }
 
@@ -538,7 +539,7 @@ final class NanoSettings: ObservableObject {
 
     /// What can sit under the island: the features, then the Bits.
     static let chromeButtonChoices: [NanoModuleID] = [
-        .agents, .music, .calendar, .weather, .timer, .camera, .tray, .cue, .mixer, .storage, .codexQuota,
+        .agents, .music, .calendar, .weather, .timer, .camera, .tray, .cue, .mixer, .storage, .codexQuota, .systemMonitor,
     ]
     /// Five after Home, so six in all.
     static let maxChromeButtons = 5
@@ -1463,7 +1464,7 @@ final class NanoSettings: ObservableObject {
             enabledModules.insert(module)
             // A Bit's switch promises a button under the island. Keep that
             // promise when there's room; a full pill is left as arranged.
-            if [.cue, .mixer, .storage].contains(module), !wasChromeButtonRemoved(module) {
+            if [.cue, .mixer, .storage, .systemMonitor].contains(module), !wasChromeButtonRemoved(module) {
                 addChromeButton(module)
             }
         } else {

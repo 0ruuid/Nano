@@ -61,6 +61,7 @@ struct NanoBit: Identifiable, Sendable {
             repository: URL(string: "https://github.com/vkpdeveloper/beautifuldisk")!
         )),
         NanoBit(module: .codexQuota, author: "0ruuid"),
+        NanoBit(module: .systemMonitor, author: "0ruuid"),
     ]
 }
 
@@ -103,9 +104,9 @@ enum NanoModuleRegistry {
         case .area1:
             preferredOrder = primaryFeatures + [.mixer]
         case .area2:
-            preferredOrder = [.music, .calendar, .timer, .weather, .agents, .storage, .codexQuota]
+            preferredOrder = [.music, .calendar, .timer, .weather, .agents, .storage, .codexQuota, .systemMonitor]
         case .area3, .area4:
-            preferredOrder = [.music, .weather, .agents, .calendar, .timer, .battery, .camera, .mixer, .storage, .codexQuota]
+            preferredOrder = [.music, .weather, .agents, .calendar, .timer, .battery, .camera, .mixer, .storage, .codexQuota, .systemMonitor]
         case .area5, .area6:
             preferredOrder = [.camera, .timer, .agents, .weather, .mixer, .storage]
         }
@@ -150,7 +151,7 @@ enum NanoModuleRegistry {
         case .camera: [.area3, .area4, .area5, .area6]
         case .battery: [.area3, .area4]
         case .storage: [.area2, .area3, .area4, .area5, .area6]
-        case .codexQuota: [.area2, .area3, .area4]
+        case .codexQuota, .systemMonitor: [.area2, .area3, .area4]
         case .mixer: [.area1, .area3, .area4, .area5, .area6]
         case .bluetooth, .volume, .brightness, .voiceDictation, .notificationLabs, .snap: []
         }
@@ -191,6 +192,7 @@ enum NanoModuleRegistry {
         case .snap: "Snap"
         case .storage: String(localized: "Storage")
         case .codexQuota: String(localized: "Agent Quota")
+        case .systemMonitor: String(localized: "System Monitor")
         }
     }
 
@@ -214,6 +216,7 @@ enum NanoModuleRegistry {
         case .snap: "rectangle.split.2x1"
         case .storage: "internaldrive"
         case .codexQuota: "gauge.with.dots.needle.50percent"
+        case .systemMonitor: "waveform.path.ecg"
         }
     }
 
@@ -237,6 +240,7 @@ enum NanoModuleRegistry {
         case .snap: String(localized: "Drag a window to the island and drop it on a layout to place it.")
         case .storage: String(localized: "See which caches fill your disk, and let an agent clean up, asking first.")
         case .codexQuota: String(localized: "See your remaining seven-day quota and when it resets.")
+        case .systemMonitor: String(localized: "See CPU, memory, storage, and live network activity.")
         }
     }
 }

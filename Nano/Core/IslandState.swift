@@ -116,6 +116,7 @@ final class IslandViewModel: ObservableObject {
     }()
     lazy var storageStore = StorageStore()
     lazy var codexQuotaStore = CodexQuotaStore()
+    lazy var systemMonitorStore = SystemMonitorStore()
     lazy var storageAgentScan: StorageAgentScan = {
         let scan = StorageAgentScan()
         scan.onFind = { [weak self] in self?.storageStore.addAgentFinding($0) }
@@ -561,6 +562,8 @@ final class IslandViewModel: ObservableObject {
             baseSize = StorageModuleView.size
         case .codexQuota:
             baseSize = CGSize(width: 480, height: 228)
+        case .systemMonitor:
+            baseSize = CGSize(width: 620, height: 382)
         case .battery, .bluetooth, .volume, .brightness,
              .notificationLabs:
             baseSize = CGSize(width: 580, height: 240)
@@ -2426,6 +2429,7 @@ final class IslandViewModel: ObservableObject {
     func shutdown() {
         mixerStore.stop()
         codexQuotaStore.stop()
+        systemMonitorStore.stop()
         windowSnap.setEnabled(false)
         ambientMonitoringStarted = false
         enabledModuleSnapshot = []

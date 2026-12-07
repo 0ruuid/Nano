@@ -67,6 +67,8 @@ struct IslandModuleView: View {
                 case .codexQuota:
                     CodexQuotaSummary(store: viewModel.codexQuotaStore, detail: true)
                         .frame(maxHeight: .infinity, alignment: .topLeading)
+                case .systemMonitor:
+                    SystemMonitorOverview(store: viewModel.systemMonitorStore)
                 case .bluetooth, .brightness:
                     AdjustmentUnavailableView(module: module)
                 }
@@ -136,9 +138,10 @@ struct IslandModuleView: View {
                 )
             }
 
-            if module == .codexQuota {
+            if (module == .codexQuota || module == .systemMonitor),
+               let page = SettingsDestination.page(for: module) {
                 Button {
-                    NotificationCenter.default.post(name: .nanoOpenSettings, object: SettingsDestination.codexQuota.rawValue)
+                    NotificationCenter.default.post(name: .nanoOpenSettings, object: page.rawValue)
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 12, weight: .semibold))
