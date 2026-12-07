@@ -232,18 +232,20 @@ enum DashboardStyle {
     }
 }
 
-/// A thin white bar. Drawn by hand so it matches the rest of the widget and
+/// A thin bar. Drawn by hand so it matches the rest of the widget and
 /// renders identically in Settings previews.
 struct DashboardBar: View {
     let value: Double
     var height: CGFloat = 4
+    var tint: Color = .white
+    var track: Color = .white.opacity(0.12)
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.12))
+                Capsule().fill(track)
                 Capsule()
-                    .fill(.white)
+                    .fill(tint)
                     .frame(width: proxy.size.width * min(max(value, 0), 1))
             }
         }

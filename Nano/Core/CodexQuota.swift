@@ -174,7 +174,6 @@ enum CodexQuotaClient {
 final class CodexQuotaStore: ObservableObject {
     @Published private(set) var connection: CodexQuotaConnection?
     @Published private(set) var window: NanoUsageWindow?
-    @Published private(set) var updatedAt: Date?
     @Published private(set) var error: String?
     @Published private(set) var isRefreshing = false
 
@@ -204,7 +203,6 @@ final class CodexQuotaStore: ObservableObject {
         loaded = false
         connection = nil
         window = nil
-        updatedAt = nil
         error = nil
     }
 
@@ -248,7 +246,7 @@ final class CodexQuotaStore: ObservableObject {
         loaded = true
     }
 
-    func refresh() {
+    private func refresh() {
         guard enabled, let connection, let secret, refreshTask == nil else { return }
         timer?.invalidate()
         timer = nil
@@ -271,7 +269,6 @@ final class CodexQuotaStore: ObservableObject {
 
     private func publish(_ window: NanoUsageWindow) {
         self.window = window
-        updatedAt = .now
         error = nil
     }
 

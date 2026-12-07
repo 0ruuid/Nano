@@ -869,6 +869,8 @@ private struct BitCard: View {
                 HStack(spacing: 8) {
                     if let source = bit.source {
                         credit(source)
+                    } else if let author = bit.author {
+                        Text("Made by \(author)").font(.system(size: 11.5)).foregroundStyle(.tertiary)
                     } else {
                         Text("Made by Nano").font(.system(size: 11.5)).foregroundStyle(.tertiary)
                     }
@@ -897,6 +899,10 @@ private struct BitCard: View {
         case .cue: CueStageArt(store: viewModel.cueStore)
         case .mixer: MixerStageArt(store: viewModel.mixerStore)
         case .storage: StorageStageArt(store: viewModel.storageStore, measures: settings.isEnabled(.storage))
+        case .codexQuota:
+            CodexQuotaSummary(store: viewModel.codexQuotaStore, strip: true, onIsland: false)
+                .padding(12)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
         case .snap:
             // Four fit a half-width card; the page shows all of them.
             HStack(spacing: 6) {

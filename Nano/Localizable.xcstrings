@@ -4735,6 +4735,22 @@
         }
       }
     },
+    "Agent Quota": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajan kotası"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 额度"
+          }
+        }
+      }
+    },
     "Agent approvals and questions, a moving outline in the agent's color": {
       "localizations": {
         "tr": {
@@ -8669,22 +8685,6 @@
         }
       }
     },
-    "Codex quota": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codex kotası"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codex 额度"
-          }
-        }
-      }
-    },
     "Codex sign-in expired.": {
       "localizations": {
         "tr": {
@@ -8697,22 +8697,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Codex 登录已过期"
-          }
-        }
-      }
-    },
-    "Codex · 7 days": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codex · 7 gün"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Codex · 7 天"
           }
         }
       }
@@ -16053,22 +16037,6 @@
         }
       }
     },
-    "Last updated: %@": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Son güncelleme: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上次更新：%@"
-          }
-        }
-      }
-    },
     "Last year": {
       "localizations": {
         "tr": {
@@ -17089,6 +17057,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "由"
+          }
+        }
+      }
+    },
+    "Made by %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ tarafından yapıldı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 %@ 制作"
           }
         }
       }
@@ -25087,18 +25071,18 @@
         }
       }
     },
-    "Refresh now": {
+    "Refreshes automatically": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Şimdi yenile"
+            "value": "Otomatik yenilenir"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "立即刷新"
+            "value": "自动刷新"
           }
         }
       }
@@ -25115,22 +25099,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新智能体"
-          }
-        }
-      }
-    },
-    "Refreshing…": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yenileniyor…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在刷新…"
           }
         }
       }

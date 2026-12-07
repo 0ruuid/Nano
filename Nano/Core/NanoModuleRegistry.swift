@@ -39,6 +39,7 @@ struct NanoBit: Identifiable, Sendable {
 
     let module: NanoModuleID
     var source: Source?
+    var author: String? = nil
 
     var id: NanoModuleID { module }
 
@@ -59,7 +60,7 @@ struct NanoBit: Identifiable, Sendable {
             license: "MIT",
             repository: URL(string: "https://github.com/vkpdeveloper/beautifuldisk")!
         )),
-        NanoBit(module: .codexQuota),
+        NanoBit(module: .codexQuota, author: "0ruuid"),
     ]
 }
 
@@ -189,7 +190,7 @@ enum NanoModuleRegistry {
         case .mixer: "Mixer"
         case .snap: "Snap"
         case .storage: String(localized: "Storage")
-        case .codexQuota: String(localized: "Codex quota")
+        case .codexQuota: String(localized: "Agent Quota")
         }
     }
 

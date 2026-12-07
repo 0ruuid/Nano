@@ -45,14 +45,15 @@ Everything runs on your Mac. No account, no analytics, no ads.
 - **Cue.** A to-do list for each project, with prompts and screenshots. It can
   sync with Reminders, Todoist and other apps.
 - **Mixer.** Volume for each app.
-- **Codex quota.** Remaining seven-day quota from Grafana, with its reset time.
+- **Agent Quota.** Codex’s remaining seven-day quota from Grafana, with its reset time. By 0ruuid.
 
-To set up Codex quota, enable it in **Settings → Bits**, then open **Codex quota**
+To set up Agent Quota, enable it in **Settings → Bits**, then open **Agent Quota**
 in the sidebar. Enter the Grafana HTTPS address, data source UID, optional
 organization ID and host label, and a password or service account token. Nano
 saves the connection in your Mac’s Keychain after **Test and save** succeeds.
 Add the widget to a Medium or Status strip slot in **Settings → Dashboard**.
-This Bit does not require Agents or change its official Codex usage readings.
+The quota refreshes automatically about every five minutes. This Bit does not
+require Agents or change its official Codex usage readings.
 
 **Look and feel**
 - Notch or floating placement

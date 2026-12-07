@@ -560,7 +560,7 @@ final class IslandViewModel: ObservableObject {
         case .storage:
             baseSize = StorageModuleView.size
         case .codexQuota:
-            baseSize = CGSize(width: 414, height: 268)
+            baseSize = CGSize(width: 480, height: 228)
         case .battery, .bluetooth, .volume, .brightness,
              .notificationLabs:
             baseSize = CGSize(width: 580, height: 240)

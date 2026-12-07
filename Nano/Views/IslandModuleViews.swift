@@ -65,7 +65,8 @@ struct IslandModuleView: View {
                 case .storage:
                     StorageModuleView(store: viewModel.storageStore, scan: viewModel.storageAgentScan, viewModel: viewModel)
                 case .codexQuota:
-                    CodexQuotaModuleView(store: viewModel.codexQuotaStore)
+                    CodexQuotaSummary(store: viewModel.codexQuotaStore, detail: true)
+                        .frame(maxHeight: .infinity, alignment: .topLeading)
                 case .bluetooth, .brightness:
                     AdjustmentUnavailableView(module: module)
                 }
@@ -135,7 +136,20 @@ struct IslandModuleView: View {
                 )
             }
 
-            if module != .agents {
+            if module == .codexQuota {
+                Button {
+                    NotificationCenter.default.post(name: .nanoOpenSettings, object: SettingsDestination.codexQuota.rawValue)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.62))
+                        .frame(width: 30, height: 30)
+                        .nanoHoverCapsule()
+                }
+                .buttonStyle(.nanoPress)
+                .help("Settings")
+                .accessibilityLabel("Settings")
+            } else if module != .agents {
                 Text(moduleContext)
                     .font(.system(size: 9, weight: .medium))
                     .foregroundStyle(.white.opacity(0.36))
@@ -153,7 +167,6 @@ struct IslandModuleView: View {
         case .cue: viewModel.cueStore.draft == nil ? String(localized: "\(viewModel.cueStore.totalOpenCount) open · Local") : String(localized: "Saved on this Mac")
         case .timer: viewModel.timerStore.state == .idle ? String(localized: "Set up a session") : viewModel.timerStore.mode.title
         case .mixer: mixerContext
-        case .codexQuota: String(localized: "7 days")
         case .storage: viewModel.storageStore.disk.map {
             String(localized: "\(StorageModuleView.bytes($0.free)) free of \(StorageModuleView.bytes($0.total))")
         } ?? String(localized: "Startup disk")

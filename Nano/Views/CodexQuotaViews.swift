@@ -1,86 +1,147 @@
 import SwiftUI
 
-/// The same remaining balance is shown in the widget, island, and settings.
+/// One quota snapshot, with the same reading order on the dashboard and in details.
 struct CodexQuotaSummary: View {
     @ObservedObject var store: CodexQuotaStore
     var detail = false
     var strip = false
     var onIsland = true
 
+    private var tint: Color { AgentProviderID.codex.accentColor }
+    private var secondary: Color { onIsland ? DashboardStyle.secondary : .secondary }
+    private var track: Color { onIsland ? .white.opacity(0.12) : .primary.opacity(0.1) }
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let now = context.date
-            if strip {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 8) {
-                        DashboardStyle.label(String(localized: "Codex · 7 days"), symbol: "gauge.with.dots.needle.50percent")
-                        Spacer(minLength: 0)
-                        Text(store.window.map(balance) ?? state)
-                            .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                    }
-                    if let window = store.window {
-                        HStack(spacing: 8) {
-                            DashboardBar(value: window.remainingPercent / 100)
-                                .accessibilityHidden(true)
-                            Text(status(for: window, now: now))
-                                .font(.system(size: 10))
-                                .foregroundStyle(store.error != nil ? Color.orange : secondary)
-                                .layoutPriority(1)
-                        }
-                    }
+            if let window = store.window {
+                if detail {
+                    breakdown(window, now: context.date)
+                } else {
+                    widget(window, now: context.date)
                 }
-                .lineLimit(1)
             } else {
-                VStack(alignment: .leading, spacing: detail ? 9 : 7) {
-                    Text("Codex · 7 days")
-                        .font(.system(size: 11, weight: .semibold))
+                VStack(alignment: .leading, spacing: strip ? 4 : 9) {
+                    provider
+                    Text(state)
+                        .font(.system(size: strip ? 10 : 12, weight: .medium))
                         .foregroundStyle(secondary)
-                    if let window = store.window {
-                        Text(balance(window))
-                            .font(DashboardStyle.digits(detail ? 29 : 23))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        if onIsland {
-                            DashboardBar(value: window.remainingPercent / 100, height: detail ? 5 : 4)
-                                .accessibilityHidden(true)
-                        } else {
-                            ProgressView(value: window.remainingPercent, total: 100)
-                                .accessibilityHidden(true)
-                        }
-                        Text(status(for: window, now: now))
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(store.error != nil ? Color.orange : secondary)
-                            .lineLimit(detail ? 2 : 1)
-                    } else {
-                        Text(state)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(secondary)
-                            .lineLimit(detail ? 2 : 1)
-                    }
-                    if detail {
-                        if let reset = store.window?.resetsAt {
-                            Text("Resets: \(Self.beijingTime(reset)) (Beijing time)")
-                        }
-                        if let updated = store.updatedAt {
-                            Text("Last updated: \(updated.formatted(date: .abbreviated, time: .shortened))")
-                        }
-                        if let error = store.error {
-                            Text(error).foregroundStyle(.orange).lineLimit(2)
-                        }
+                        .lineLimit(detail ? 2 : 1)
+                    if detail, let error = store.error {
+                        Text(error)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.orange)
+                            .lineLimit(2)
                     }
                 }
-                .font(.system(size: 11))
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var provider: some View {
+        HStack(spacing: 6) {
+            AgentBrandMark(provider: .codex, size: strip ? 12 : 16)
+                .accessibilityHidden(true)
+            Text(verbatim: "Codex")
+                .font(.system(size: strip ? 11 : 13, weight: .semibold))
+                .lineLimit(1)
+            Text("7 days")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(secondary)
+                .lineLimit(1)
         }
     }
 
-    private var secondary: Color { onIsland ? DashboardStyle.secondary : .secondary }
+    private func breakdown(_ window: NanoUsageWindow, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(percent(window.remainingPercent))
+                    .font(DashboardStyle.digits(30))
+                Text("Remaining")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(secondary)
+                Spacer(minLength: 0)
+            }
+            meter(window, height: 8)
+            HStack(spacing: 8) {
+                provider
+                Spacer(minLength: 6)
+                Text("Used")
+                    .foregroundStyle(secondary)
+                Text(percent(window.usedPercent))
+                    .font(DashboardStyle.digits(13))
+            }
+            Rectangle().fill(track).frame(height: 1)
+                .accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: "clock")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(status(for: window, now: now))
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(store.error != nil ? Color.orange : secondary)
+                    if let reset = window.resetsAt {
+                        Text("Resets: \(Self.beijingTime(reset)) (Beijing time)")
+                            .foregroundStyle(secondary)
+                    }
+                }
+            }
+        }
+        .font(.system(size: 11))
+        .help(store.error ?? String(localized: "Refreshes automatically"))
+    }
 
-    private func balance(_ window: NanoUsageWindow) -> String {
-        let fraction = window.remainingPercent / 100
-        let percent = fraction.formatted(.percent.precision(.fractionLength(0...1)))
-        return String(localized: "\(percent) remaining", comment: "Codex quota, shown as the percentage that is left")
+    private func widget(_ window: NanoUsageWindow, now: Date) -> some View {
+        ViewThatFits(in: .horizontal) {
+            if strip {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 8) {
+                        provider
+                        Spacer(minLength: 0)
+                        Text("\(percent(window.remainingPercent)) remaining")
+                            .font(DashboardStyle.digits(11))
+                            .fixedSize()
+                    }
+                    HStack(spacing: 8) {
+                        meter(window, height: 4)
+                        resetStatus(window, now: now)
+                            .fixedSize()
+                    }
+                }
+            }
+            VStack(alignment: .leading, spacing: strip ? 3 : 8) {
+                if strip {
+                    HStack(spacing: 6) {
+                        Text(verbatim: "Codex").font(.system(size: 11, weight: .semibold))
+                        Spacer(minLength: 0)
+                        Text("\(percent(window.remainingPercent)) remaining").font(DashboardStyle.digits(11))
+                    }
+                } else {
+                    provider
+                    Text("\(percent(window.remainingPercent)) remaining").font(DashboardStyle.digits(22))
+                }
+                meter(window, height: strip ? 3 : 6)
+                resetStatus(window, now: now)
+            }
+        }
+        .lineLimit(1)
+    }
+
+    private func meter(_ window: NanoUsageWindow, height: CGFloat) -> some View {
+        DashboardBar(value: window.remainingPercent / 100, height: height, tint: tint, track: track)
+            .accessibilityHidden(true)
+    }
+
+    private func resetStatus(_ window: NanoUsageWindow, now: Date) -> some View {
+        Text(status(for: window, now: now))
+            .font(.system(size: strip ? 10 : 11, weight: .medium))
+            .foregroundStyle(store.error != nil ? Color.orange : secondary)
+    }
+
+    private func percent(_ value: Double) -> String {
+        (value / 100).formatted(.percent.precision(.fractionLength(0...1)))
     }
 
     private var state: String {
@@ -102,27 +163,6 @@ struct CodexQuotaSummary: View {
     }
 }
 
-struct CodexQuotaModuleView: View {
-    @ObservedObject var store: CodexQuotaStore
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            CodexQuotaSummary(store: store, detail: true)
-            Spacer(minLength: 0)
-            HStack {
-                Button("Settings") {
-                    NotificationCenter.default.post(name: .nanoOpenSettings, object: SettingsDestination.codexQuota.rawValue)
-                }
-                .islandButton(.secondary)
-                Spacer()
-                Button(store.isRefreshing ? "Refreshing…" : "Refresh now") { store.refresh() }
-                    .islandButton(.secondary)
-                    .disabled(!store.isConfigured || store.isRefreshing)
-            }
-        }
-    }
-}
-
 struct CodexQuotaSettingsPane: View {
     @ObservedObject var store: CodexQuotaStore
     let openIsland: () -> Void
@@ -134,7 +174,7 @@ struct CodexQuotaSettingsPane: View {
     @State private var confirmsDisconnect = false
 
     var body: some View {
-        SettingsPage(title: "Codex quota", subtitle: "See your remaining seven-day quota and when it resets.") {
+        SettingsPage(title: "Agent Quota", subtitle: "See your remaining seven-day quota and when it resets.") {
             SettingsCard {
                 CodexQuotaSummary(store: store, detail: true, onIsland: false)
                 HStack {
@@ -143,8 +183,6 @@ struct CodexQuotaSettingsPane: View {
                         NotificationCenter.default.post(name: .nanoOpenSettings, object: SettingsDestination.dashboard.rawValue)
                     }
                     Spacer()
-                    Button(store.isRefreshing ? "Refreshing…" : "Refresh now") { store.refresh() }
-                        .disabled(!store.isConfigured || store.isRefreshing || connecting)
                 }
                 .controlSize(.small)
             }
