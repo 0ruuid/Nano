@@ -64,6 +64,8 @@ struct IslandModuleView: View {
                     SnapModuleView(snap: viewModel.windowSnap)
                 case .storage:
                     StorageModuleView(store: viewModel.storageStore, scan: viewModel.storageAgentScan, viewModel: viewModel)
+                case .codexQuota:
+                    CodexQuotaModuleView(store: viewModel.codexQuotaStore)
                 case .bluetooth, .brightness:
                     AdjustmentUnavailableView(module: module)
                 }
@@ -151,6 +153,7 @@ struct IslandModuleView: View {
         case .cue: viewModel.cueStore.draft == nil ? String(localized: "\(viewModel.cueStore.totalOpenCount) open · Local") : String(localized: "Saved on this Mac")
         case .timer: viewModel.timerStore.state == .idle ? String(localized: "Set up a session") : viewModel.timerStore.mode.title
         case .mixer: mixerContext
+        case .codexQuota: String(localized: "7 days")
         case .storage: viewModel.storageStore.disk.map {
             String(localized: "\(StorageModuleView.bytes($0.free)) free of \(StorageModuleView.bytes($0.total))")
         } ?? String(localized: "Startup disk")

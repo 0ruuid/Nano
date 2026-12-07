@@ -3652,6 +3652,22 @@
         }
       }
     },
+    "7 days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 gün"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 天"
+          }
+        }
+      }
+    },
     "84%": {},
     "99 languages": {
       "localizations": {
@@ -6323,6 +6339,22 @@
         }
       }
     },
+    "Authentication": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimlik doğrulama"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "认证方式"
+          }
+        }
+      }
+    },
     "Automatic": {
       "localizations": {
         "tr": {
@@ -8637,6 +8669,22 @@
         }
       }
     },
+    "Codex quota": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex kotası"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 额度"
+          }
+        }
+      }
+    },
     "Codex sign-in expired.": {
       "localizations": {
         "tr": {
@@ -8649,6 +8697,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Codex 登录已过期"
+          }
+        }
+      }
+    },
+    "Codex · 7 days": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex · 7 gün"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex · 7 天"
           }
         }
       }
@@ -9107,6 +9171,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接 1 个智能体"
+          }
+        }
+      }
+    },
+    "Connect Grafana in Settings": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayarlar’dan Grafana’ya bağlan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在设置中连接 Grafana"
           }
         }
       }
@@ -9863,6 +9943,22 @@
         }
       }
     },
+    "Could not reach Grafana. Check the address and try again.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana’ya ulaşılamadı. Adresi kontrol edip yeniden dene."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接 Grafana，请检查地址后重试。"
+          }
+        }
+      }
+    },
     "Could not read your location. %@": {
       "localizations": {
         "tr": {
@@ -10397,6 +10493,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "仪表盘布局"
+          }
+        }
+      }
+    },
+    "Data source UID": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Veri kaynağı UID’si"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据源 UID"
           }
         }
       }
@@ -10973,6 +11085,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "断开 %@？"
+          }
+        }
+      }
+    },
+    "Disconnect Grafana?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana bağlantısı kesilsin mi?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "断开 Grafana 连接？"
           }
         }
       }
@@ -12061,6 +12189,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "请输入有效的纬度和经度。"
+          }
+        }
+      }
+    },
+    "Enter an HTTPS Grafana address and a data source UID.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana HTTPS adresini ve veri kaynağı UID’sini gir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 Grafana 的 HTTPS 地址和数据源 UID。"
+          }
+        }
+      }
+    },
+    "Enter valid Grafana credentials. Usernames cannot contain colons.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geçerli Grafana kimlik bilgilerini gir. Kullanıcı adı iki nokta içeremez."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的 Grafana 凭据。用户名不能含冒号。"
           }
         }
       }
@@ -13669,6 +13829,70 @@
         }
       }
     },
+    "Grafana address": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana adresi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana 地址"
+          }
+        }
+      }
+    },
+    "Grafana connection": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana bağlantısı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana 连接"
+          }
+        }
+      }
+    },
+    "Grafana denied access. Check the credentials and data source permissions.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana erişimi reddetti. Kimlik bilgilerini ve veri kaynağı izinlerini kontrol et."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana 拒绝访问，请检查凭据和数据源权限。"
+          }
+        }
+      }
+    },
+    "Grafana did not return a valid quota response.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana geçerli bir kota yanıtı döndürmedi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grafana 未返回有效的额度数据。"
+          }
+        }
+      }
+    },
     "Grant": {
       "localizations": {
         "tr": {
@@ -14485,6 +14709,22 @@
         }
       }
     },
+    "Host label": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host etiketi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host 标签"
+          }
+        }
+      }
+    },
     "Hover me anytime.": {
       "localizations": {
         "tr": {
@@ -14779,6 +15019,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "空闲"
+          }
+        }
+      }
+    },
+    "If more than one seven-day quota matches, fill in the host label.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birden fazla yedi günlük kota eşleşirse host etiketini gir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若匹配到多个七天额度，请填写 Host 标签。"
           }
         }
       }
@@ -15797,6 +16053,22 @@
         }
       }
     },
+    "Last updated: %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son güncelleme: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次更新：%@"
+          }
+        }
+      }
+    },
     "Last year": {
       "localizations": {
         "tr": {
@@ -16529,6 +16801,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "加载中。首次加载可能需要一些时间"
+          }
+        }
+      }
+    },
+    "Loading…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleniyor…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载…"
           }
         }
       }
@@ -18257,6 +18545,22 @@
         }
       }
     },
+    "Nano could not access the saved Grafana credentials in Keychain.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano, Anahtar Zinciri’ndeki Grafana kimlik bilgilerine erişemedi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano 无法访问钥匙串中保存的 Grafana 凭据。"
+          }
+        }
+      }
+    },
     "Nano could not connect to the selected camera.": {
       "localizations": {
         "tr": {
@@ -18525,6 +18829,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nano 会自行察觉变更。"
+          }
+        }
+      }
+    },
+    "Nano queries Grafana over HTTPS. Credentials are stored in this Mac’s Keychain.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano, Grafana’yı HTTPS üzerinden sorgular. Kimlik bilgileri bu Mac’in Anahtar Zinciri’nde saklanır."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano 通过 HTTPS 查询 Grafana，凭据仅保存在这台 Mac 的钥匙串中。"
           }
         }
       }
@@ -19773,6 +20093,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有匹配“%@”的设置。"
+          }
+        }
+      }
+    },
+    "No seven-day Codex quota was found.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yedi günlük Codex kotası bulunamadı."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未查到 Codex 七天额度。"
           }
         }
       }
@@ -21521,6 +21857,22 @@
         }
       }
     },
+    "Open on the island": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adada aç"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在灵动岛打开"
+          }
+        }
+      }
+    },
     "Open session": {
       "localizations": {
         "tr": {
@@ -21963,6 +22315,38 @@
         }
       }
     },
+    "Organization ID": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuruluş kimliği"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "组织 ID"
+          }
+        }
+      }
+    },
+    "Organization ID must be a positive number.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuruluş kimliği pozitif bir sayı olmalı."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "组织 ID 必须是正整数。"
+          }
+        }
+      }
+    },
     "Other": {
       "localizations": {
         "tr": {
@@ -22279,6 +22663,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "传递给 %@ 作为 %@ <模型>。"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parola"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码"
           }
         }
       }
@@ -24111,6 +24511,22 @@
         }
       }
     },
+    "Quota not updated": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kota güncellenmedi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额度未更新"
+          }
+        }
+      }
+    },
     "Qwen Code does not publish a quota Nano can read.": {
       "localizations": {
         "tr": {
@@ -24671,6 +25087,22 @@
         }
       }
     },
+    "Refresh now": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi yenile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即刷新"
+          }
+        }
+      }
+    },
     "Refreshing agents": {
       "localizations": {
         "tr": {
@@ -24683,6 +25115,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新智能体"
+          }
+        }
+      }
+    },
+    "Refreshing…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yenileniyor…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在刷新…"
           }
         }
       }
@@ -25711,6 +26159,22 @@
         }
       }
     },
+    "Resets: %@ (Beijing time)": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıfırlanma: %@ (Pekin saati)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置时间：%@（北京时间）"
+          }
+        }
+      }
+    },
     "Reset…": {
       "localizations": {
         "tr": {
@@ -26255,6 +26719,22 @@
         }
       }
     },
+    "Saved in Keychain": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahtar Zinciri’nde kayıtlı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存入钥匙串"
+          }
+        }
+      }
+    },
     "Saved on this Mac": {
       "localizations": {
         "tr": {
@@ -26719,6 +27199,22 @@
         }
       }
     },
+    "See your remaining seven-day quota and when it resets.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalan yedi günlük kotanı ve sıfırlanma zamanını gör."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看七天剩余额度和重置时间。"
+          }
+        }
+      }
+    },
     "Select all": {
       "localizations": {
         "tr": {
@@ -26949,6 +27445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "已发送至 %@"
+          }
+        }
+      }
+    },
+    "Service account token": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hizmet hesabı belirteci"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务账号令牌"
           }
         }
       }
@@ -27301,6 +27813,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置已停止，因为该应用的通知交付设置无法验证。"
+          }
+        }
+      }
+    },
+    "Several seven-day quotas matched. Specify a host or check for duplicate series.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birden fazla yedi günlük kota eşleşti. Bir host belirt veya yinelenen serileri kontrol et."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匹配到多个七天额度。请指定 Host，或检查是否有重复的指标序列。"
           }
         }
       }
@@ -30145,6 +30673,22 @@
         }
       }
     },
+    "Test and save": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Test et ve kaydet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测试并保存"
+          }
+        }
+      }
+    },
     "Text %@": {
       "localizations": {
         "tr": {
@@ -30605,6 +31149,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "队列需要宽度以确保待办事项可读。"
+          }
+        }
+      }
+    },
+    "The quota or reset time is missing or invalid.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kota veya sıfırlanma zamanı eksik ya da geçersiz."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额度或重置时间缺失或无效。"
           }
         }
       }
@@ -33067,6 +33627,38 @@
         }
       }
     },
+    "Username": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanıcı adı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户名"
+          }
+        }
+      }
+    },
+    "Username and password": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanıcı adı ve parola"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户名和密码"
+          }
+        }
+      }
+    },
     "Uses Accessibility": {
       "localizations": {
         "tr": {
@@ -33607,6 +34199,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待审批"
+          }
+        }
+      }
+    },
+    "Waiting for quota update": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kota güncellemesi bekleniyor"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待额度更新"
           }
         }
       }

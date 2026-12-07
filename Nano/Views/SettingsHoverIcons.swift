@@ -54,6 +54,7 @@ extension NanoModuleID {
         case .mixer: .slidersHorizontal
         case .snap: .columns
         case .storage: .hardDrive
+        case .codexQuota: .terminal
         }
     }
 }

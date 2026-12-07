@@ -22,6 +22,62 @@ final class IslandStateTests: XCTestCase {
         XCTAssertLessThanOrEqual(measurement.size.width, width)
     }
 
+    func testCodexQuotaMatchesWeeklySeriesByAccountAndWindow() throws {
+        let alpha = quotaSeries(host: "alpha", used: "32.5")
+        let beta = quotaSeries(host: "beta", used: "10")
+        let hourly: [[String: Any]] = quotaSeries(host: "alpha", used: "90", window: "primary", length: "18000")
+        let mixed = try quotaResponse(hourly + beta + alpha)
+        let quota = try CodexQuotaClient.parse(mixed, host: " alpha ")
+        XCTAssertEqual(quota.remainingPercent, 67.5)
+        XCTAssertEqual(quota.resetsAt, Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertThrowsError(try CodexQuotaClient.parse(mixed, host: "")) {
+            XCTAssertEqual($0 as? CodexQuotaError, .ambiguous)
+        }
+        XCTAssertThrowsError(try CodexQuotaClient.parse(mixed, host: "unknown")) {
+            XCTAssertEqual($0 as? CodexQuotaError, .noWindow)
+        }
+        XCTAssertThrowsError(try CodexQuotaClient.parse(quotaResponse(alpha + [alpha[1]]), host: "alpha")) {
+            XCTAssertEqual($0 as? CodexQuotaError, .ambiguous)
+        }
+        for invalid in ["NaN", "101", "", "-1"] {
+            XCTAssertThrowsError(try CodexQuotaClient.parse(quotaResponse(quotaSeries(host: "alpha", used: invalid)), host: "")) {
+                XCTAssertEqual($0 as? CodexQuotaError, .incomplete)
+            }
+        }
+    }
+
+    func testCodexQuotaUsesOnlyHTTPSAndKeepsCredentialsOutOfTheURL() throws {
+        var connection = CodexQuotaConnection(address: "https://example.test:3443/grafana/",
+                                              datasource: "source_123", organization: "2", username: "reader")
+        let request = try connection.request(secret: "test:password")
+        let url = try XCTUnwrap(request.url)
+        XCTAssertEqual(url.port, 3443)
+        XCTAssertEqual(url.path, "/grafana/api/datasources/proxy/uid/source_123/api/v1/query")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Basic " + Data("reader:test:password".utf8).base64EncodedString())
+        XCTAssertEqual(request.value(forHTTPHeaderField: "X-Grafana-Org-Id"), "2")
+        XCTAssertFalse(url.absoluteString.contains("password"))
+        let saved = connection
+        connection.datasource = "different_source"
+        XCTAssertFalse(connection.canReuseSecret(from: saved))
+        connection = saved
+        connection.authentication = .token
+        XCTAssertFalse(connection.canReuseSecret(from: saved))
+        XCTAssertEqual(try connection.request(secret: "test-token").value(forHTTPHeaderField: "Authorization"), "Bearer test-token")
+        connection.address = "http://example.test/"
+        XCTAssertThrowsError(try connection.request(secret: "test-token")) { XCTAssertEqual($0 as? CodexQuotaError, .invalidAddress) }
+    }
+
+    private func quotaResponse(_ rows: [[String: Any]]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: ["status": "success", "data": ["resultType": "vector", "result": rows]])
+    }
+
+    private func quotaSeries(host: String, used: String, window: String = "weekly", length: String = "604800") -> [[String: Any]] {
+        ["window_seconds": length, "used_percent": used, "reset_timestamp_seconds": "1800000000"].map { name, value in
+            ["metric": ["__name__": "codex_limit_\(name)", "host": host, "limit_id": "codex", "limit_name": "example", "window": window],
+             "value": [1_700_000_000, value] as [Any]]
+        }
+    }
+
     func testModuleRegistryCoversEveryModuleExactlyOnce() {
         XCTAssertEqual(NanoModuleRegistry.modules.count, NanoModuleID.allCases.count)
         XCTAssertEqual(Set(NanoModuleRegistry.modules.map(\.id)), Set(NanoModuleID.allCases))
@@ -39,6 +95,8 @@ final class IslandStateTests: XCTestCase {
             .music, .weather, .agents, .cue, .tray, .calendar, .timer, .mixer,
         ])
         XCTAssertEqual(NanoModuleRegistry.slots(for: .storage), [.medium, .strip, .quick])
+        XCTAssertEqual(NanoModuleRegistry.slots(for: .codexQuota), [.medium, .strip])
+        XCTAssertEqual(SettingsDestination.page(for: .codexQuota), .codexQuota)
         XCTAssertEqual(NanoModuleRegistry.slots(for: .mixer), [.wide, .strip, .quick])
         XCTAssertNil(NanoModuleRegistry.slots(for: .snap).first, "Snap works by dragging a window up")
         XCTAssertTrue(DashboardArea.area3.compatibleModules.contains(.battery))

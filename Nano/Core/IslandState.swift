@@ -115,6 +115,7 @@ final class IslandViewModel: ObservableObject {
         return snap
     }()
     lazy var storageStore = StorageStore()
+    lazy var codexQuotaStore = CodexQuotaStore()
     lazy var storageAgentScan: StorageAgentScan = {
         let scan = StorageAgentScan()
         scan.onFind = { [weak self] in self?.storageStore.addAgentFinding($0) }
@@ -558,6 +559,8 @@ final class IslandViewModel: ObservableObject {
             baseSize = SnapModuleView.size
         case .storage:
             baseSize = StorageModuleView.size
+        case .codexQuota:
+            baseSize = CGSize(width: 414, height: 268)
         case .battery, .bluetooth, .volume, .brightness,
              .notificationLabs:
             baseSize = CGSize(width: 580, height: 240)
@@ -2422,6 +2425,7 @@ final class IslandViewModel: ObservableObject {
 
     func shutdown() {
         mixerStore.stop()
+        codexQuotaStore.stop()
         windowSnap.setEnabled(false)
         ambientMonitoringStarted = false
         enabledModuleSnapshot = []
@@ -2467,6 +2471,13 @@ final class IslandViewModel: ObservableObject {
         windowSnap.setEnabled(current.contains(.snap))
         if current.contains(.storage) != previous.contains(.storage) {
             syncStorageSkill()
+        }
+        if current.contains(.codexQuota) != previous.contains(.codexQuota) {
+            if current.contains(.codexQuota) {
+                codexQuotaStore.start()
+            } else {
+                codexQuotaStore.stop()
+            }
         }
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
             mixerStore.setEnabled(current.contains(.mixer))

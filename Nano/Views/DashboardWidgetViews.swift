@@ -405,6 +405,8 @@ struct DashboardWidget: View {
             DashboardBatteryWidget(service: viewModel.systemStatusService, slot: slot)
         case .storage:
             DashboardStorageWidget(store: viewModel.storageStore, slot: slot)
+        case .codexQuota:
+            CodexQuotaSummary(store: viewModel.codexQuotaStore, strip: slot == .strip)
         case .mixer:
             DashboardMixerWidget(store: viewModel.mixerStore, slot: slot, toggleMic: viewModel.toggleMixerMicrophone)
         case .camera:

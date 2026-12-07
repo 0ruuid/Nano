@@ -15,6 +15,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
     case mixer
     case snap
     case storage
+    case codexQuota
     case permissions
     case privacy
     case support
@@ -34,6 +35,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .mixer: "Mixer"
         case .snap: "Snap"
         case .storage: String(localized: "Storage")
+        case .codexQuota: NanoModuleID.codexQuota.title
         case .permissions: String(localized: "Permissions")
         case .privacy: String(localized: "Nano & Privacy")
         case .support: String(localized: "Support & projects")
@@ -54,7 +56,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .snap: .columns
         case .storage: .hardDrive
         // Mixer shows its own symbol, so it does not share General's glyph.
-        case .island, .permissions, .mixer, .support: nil
+        case .island, .permissions, .mixer, .codexQuota, .support: nil
         }
     }
 
@@ -71,6 +73,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .mixer: "slider.vertical.3"
         case .snap: "rectangle.split.2x1"
         case .storage: "internaldrive"
+        case .codexQuota: NanoModuleID.codexQuota.symbol
         case .permissions: "hand.raised"
         case .privacy: "lock.shield"
         case .support: "heart"
@@ -102,6 +105,8 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
             ["window", "rectangle", "tile", "layout", "split", "halves", "resize", "move"]
         case .storage:
             ["disk", "space", "free", "cleanup", "clean", "cache", "caches", "full", "storage rescue"]
+        case .codexQuota:
+            ["codex", "grafana", "quota", "额度", "用量"]
         case .permissions:
             ["accessibility", "camera", "microphone", "location", "automation", "full disk access", "contacts", "grant"]
         case .privacy:
@@ -121,6 +126,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
             case .mixer: settings.isEnabled(.mixer)
             case .snap: settings.isEnabled(.snap)
             case .storage: settings.isEnabled(.storage)
+            case .codexQuota: settings.isEnabled(.codexQuota)
             default: true
             }
         }
@@ -135,6 +141,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .mixer: .mixer
         case .snap: .snap
         case .storage: .storage
+        case .codexQuota: .codexQuota
         default: nil
         }
     }
@@ -166,7 +173,7 @@ enum SettingsNavGroup: String, CaseIterable, Identifiable {
     var destinations: [SettingsDestination] {
         switch self {
         case .island: [.general, .island, .dashboard, .notifications]
-        case .work: [.bits, .agents, .voiceDictation, .cue, .mixer, .snap, .storage]
+        case .work: [.bits, .agents, .voiceDictation, .cue, .mixer, .snap, .storage, .codexQuota]
         case .nano: [.permissions, .privacy, .support]
         }
     }
@@ -347,14 +354,8 @@ struct NanoSettingsView: View {
                 select(page)
             }
         }
-        .onChange(of: settings.enabledModules) { _, enabledModules in
-            let leavingAgents = destination == .agents && !enabledModules.contains(.agents)
-            let leavingVoice = destination == .voiceDictation && !enabledModules.contains(.voiceDictation)
-            let leavingCue = destination == .cue && !enabledModules.contains(.cue)
-            let leavingMixer = destination == .mixer && !enabledModules.contains(.mixer)
-            let leavingSnap = destination == .snap && !enabledModules.contains(.snap)
-            let leavingStorage = destination == .storage && !enabledModules.contains(.storage)
-            guard leavingAgents || leavingVoice || leavingCue || leavingMixer || leavingSnap || leavingStorage else { return }
+        .onChange(of: settings.enabledModules) { _, _ in
+            guard let destination, !SettingsDestination.available(settings: settings).contains(destination) else { return }
             select(.general, playIcon: false)
         }
     }
@@ -688,6 +689,8 @@ struct NanoSettingsView: View {
             SnapSettingsPane(settings: settings)
         case .storage:
             StorageSettingsPane(settings: settings, viewModel: viewModel, store: viewModel.storageStore) { viewModel.openModule(.storage) }
+        case .codexQuota:
+            CodexQuotaSettingsPane(store: viewModel.codexQuotaStore) { viewModel.openModule(.codexQuota) }
         case .permissions:
             PermissionsSettingsPane(monitor: permissions)
         case .privacy:
@@ -1679,7 +1682,7 @@ private struct ChromeButtonsEditor: View {
 
     private func row(_ module: NanoModuleID, index: Int) -> some View {
         let on = settings.isEnabled(module)
-        let isBit = [NanoModuleID.cue, .mixer, .storage].contains(module)
+        let isBit = [NanoModuleID.cue, .mixer, .storage, .codexQuota].contains(module)
         return SettingsRow(
             verbatim: module.title,
             symbol: module.symbol,
@@ -1751,7 +1754,7 @@ private struct ChromeButtonsEditor: View {
 
     private var addMenu: some View {
         let free = NanoSettings.chromeButtonChoices.filter { !settings.chromeButtons.contains($0) }
-        let bits: [NanoModuleID] = [.cue, .mixer, .storage]
+        let bits: [NanoModuleID] = [.cue, .mixer, .storage, .codexQuota]
         return Menu {
             Section("Features") {
                 ForEach(free.filter { !bits.contains($0) }, id: \.self) { menuItem($0, offIn: "General") }

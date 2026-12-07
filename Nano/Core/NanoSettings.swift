@@ -192,6 +192,7 @@ enum NanoModuleID: String, CaseIterable, Identifiable, Codable, Sendable {
     case mixer
     case snap
     case storage
+    case codexQuota
 
     var id: String { rawValue }
 
@@ -537,7 +538,7 @@ final class NanoSettings: ObservableObject {
 
     /// What can sit under the island: the features, then the Bits.
     static let chromeButtonChoices: [NanoModuleID] = [
-        .agents, .music, .calendar, .weather, .timer, .camera, .tray, .cue, .mixer, .storage,
+        .agents, .music, .calendar, .weather, .timer, .camera, .tray, .cue, .mixer, .storage, .codexQuota,
     ]
     /// Five after Home, so six in all.
     static let maxChromeButtons = 5
