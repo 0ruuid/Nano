@@ -24,7 +24,7 @@ struct CodexQuotaSummary: View {
                                 .accessibilityHidden(true)
                             Text(status(for: window, now: now))
                                 .font(.system(size: 10))
-                                .foregroundStyle(store.error != nil ? Color.orange : Color.secondary)
+                                .foregroundStyle(store.error != nil ? Color.orange : secondary)
                                 .layoutPriority(1)
                         }
                     }
@@ -34,7 +34,7 @@ struct CodexQuotaSummary: View {
                 VStack(alignment: .leading, spacing: detail ? 9 : 7) {
                     Text("Codex · 7 days")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(secondary)
                     if let window = store.window {
                         Text(balance(window))
                             .font(DashboardStyle.digits(detail ? 29 : 23))
@@ -49,12 +49,12 @@ struct CodexQuotaSummary: View {
                         }
                         Text(status(for: window, now: now))
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(store.error != nil ? Color.orange : Color.secondary)
+                            .foregroundStyle(store.error != nil ? Color.orange : secondary)
                             .lineLimit(detail ? 2 : 1)
                     } else {
                         Text(state)
                             .font(.system(size: 14, weight: .medium))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(secondary)
                             .lineLimit(detail ? 2 : 1)
                     }
                     if detail {
@@ -74,6 +74,8 @@ struct CodexQuotaSummary: View {
             }
         }
     }
+
+    private var secondary: Color { onIsland ? DashboardStyle.secondary : .secondary }
 
     private func balance(_ window: NanoUsageWindow) -> String {
         let fraction = window.remainingPercent / 100
