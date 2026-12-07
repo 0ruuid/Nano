@@ -1504,7 +1504,7 @@ struct DashboardCalendarWidget: View {
                         .frame(width: 17, height: 17)
                 }
 
-                Text(date.formatted(.dateTime.day()))
+                Text(Calendar.current.component(.day, from: date).formatted())
                     .font(.system(size: 8, weight: .medium))
                     .foregroundStyle(
                         isSelected
@@ -1522,6 +1522,7 @@ struct DashboardCalendarWidget: View {
             .frame(maxWidth: .infinity, minHeight: 20)
         }
         .buttonStyle(.nanoPress)
+        .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
     }
 
     private var eventsPane: some View {

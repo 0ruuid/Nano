@@ -262,7 +262,7 @@ private struct CalendarMonthLayout: View {
             selectedDate = date
         } label: {
             VStack(spacing: 3) {
-                Text(date.formatted(.dateTime.day()))
+                Text(calendar.component(.day, from: date).formatted())
                     .font(.system(size: 11.5, weight: isToday || isSelected ? .bold : .medium, design: .rounded))
                     .foregroundStyle(
                         isToday ? Color.black : .white.opacity(isInMonth ? 0.86 : 0.24)
@@ -498,7 +498,7 @@ private struct CalendarWeekLayout: View {
                 Text(day.formatted(.dateTime.weekday(.abbreviated)).uppercased())
                     .font(.system(size: 8.5, weight: .semibold, design: .rounded))
                     .foregroundStyle(isSelected ? Color.black.opacity(0.5) : .white.opacity(0.36))
-                Text(day.formatted(.dateTime.day()))
+                Text(calendar.component(.day, from: day).formatted())
                     .font(.system(size: 16, weight: .bold, design: .rounded))
                     .foregroundStyle(isSelected ? Color.black : (isToday ? nanoCalendarAccent : .white.opacity(0.9)))
                 HStack(spacing: 3) {
