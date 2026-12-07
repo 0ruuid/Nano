@@ -1220,6 +1220,21 @@ final class IslandStateTests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testCompactActivityChipFitsChineseAndHonorsItsSideZone() {
+        for label in ["正在工作", "正在搜索文件", "Working"] {
+            let textWidth = (label as NSString).size(withAttributes: [
+                .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+            ]).width
+            XCTAssertGreaterThanOrEqual(NanoActivityChip.width(of: label) - 32, textWidth)
+        }
+        let long = "正在运行命令：" + String(repeating: "工作", count: 20)
+        XCTAssertEqual(NanoActivityChip.width(of: long, maxWidth: 80), 80)
+        let fitted = NanoActivityChip.fittedLabel(long, width: 48)
+        XCTAssertTrue(fitted.hasPrefix("正在"))
+        XCTAssertTrue(fitted.hasSuffix("…"))
+    }
+
     func testMultiSessionActivityChipUsesAClosedRainbowSpectrum() throws {
         let spectrum = NanoActivityChipPalette.multiSession
 

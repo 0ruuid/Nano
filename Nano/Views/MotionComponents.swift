@@ -116,30 +116,10 @@ extension AnyTransition {
     }
 }
 
-/// Travelling crest used by the compact working-state text.
-enum NanoCrestWave {
-    static let period = 2 * Double.pi / 3.6
-    static let itemOffset = 0.42 / 3.6
-
-    private static let sampleCount = 24
-    private static let crest: [Double] = (0...sampleCount).map { step in
-        let phase = Double(step) / Double(sampleCount) * 2 * .pi
-        return pow(max(sin(phase), 0), 4)
-    }
-
-    static let keyTimes: [NSNumber] = (0...sampleCount).map {
-        NSNumber(value: Double($0) / Double(sampleCount))
-    }
-
-    static let textOpacity: [NSNumber] = crest.map {
-        NSNumber(value: 0.72 + 0.28 * $0)
-    }
-}
-
 /// A restrained left-to-right acknowledgement for active provider marks.
 ///
 /// Each logo rises and brightens for 250 ms, settles over 350 ms, then the
-/// group rests before the next pass. Keeping this separate from the text crest
+/// group rests before the next pass. Keeping this separate from status text
 /// avoids the fuzzy halo that made neighboring provider shapes merge.
 enum NanoProviderRipple {
     static let duration: CFTimeInterval = 2.04
@@ -684,15 +664,15 @@ struct NanoActivityChip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.nanoMotionBudget) private var budget
 
-    private static let fontSize: CGFloat = 9.5
+    fileprivate static let font = NSFont.systemFont(ofSize: 10, weight: .semibold)
+    fileprivate static let labelInset: CGFloat = 24
+    fileprivate static let trailingInset: CGFloat = 8
     private static let height: CGFloat = 19
 
     var body: some View {
-        let label = truncated
-
         NanoActivityChipRepresentable(
             symbol: symbol,
-            text: label,
+            text: text,
             tint: NSColor(tint),
             rimPalette: rimPalette.map {
                 NSColor(red: $0.red, green: $0.green, blue: $0.blue, alpha: 1)
@@ -700,26 +680,29 @@ struct NanoActivityChip: View {
             revolution: revolution,
             isAnimating: !reduceMotion && !budget.isPaused
         )
-        .frame(width: Self.width(of: label), height: Self.height)
+        .frame(width: Self.width(of: text, maxWidth: maxWidth), height: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
+        .help(text)
     }
 
-    static var advance: CGFloat {
-        NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-            .maximumAdvancement.width
+    @MainActor
+    static func width(of label: String, maxWidth: CGFloat = 196) -> CGFloat {
+        min(maxWidth, labelInset + ceil(textWidth(label)) + trailingInset)
     }
 
-    static func width(of label: String) -> CGFloat {
-        16 + 11 + 5 + advance * CGFloat(label.count)
+    fileprivate static func textWidth(_ label: String) -> CGFloat {
+        (label as NSString).size(withAttributes: [.font: font]).width
     }
 
-    private var truncated: String {
-        let available = maxWidth - 16 - 5 - 12
-        let limit = max(Int(available / max(Self.advance, 1)), 8)
-
-        guard text.count > limit else { return text }
-        return String(text.prefix(limit - 1)) + "\u{2026}"
+    static func fittedLabel(_ label: String, width: CGFloat) -> String {
+        guard textWidth(label) > width else { return label }
+        var end = label.startIndex
+        for next in label.indices.dropFirst() {
+            guard textWidth(String(label[..<next]) + "…") <= width else { break }
+            end = next
+        }
+        return textWidth("…") <= width ? String(label[..<end]) + "…" : ""
     }
 }
 
@@ -781,7 +764,7 @@ private final class NanoActivityChipView: NSView {
     private let rimLayer = CAGradientLayer()
     private let rimMask = CAShapeLayer()
     private let symbolLayer = CALayer()
-    private var glyphLayers: [CATextLayer] = []
+    private let textLayer = CATextLayer()
 
     private var symbol = ""
     private var text = ""
@@ -796,7 +779,7 @@ private final class NanoActivityChipView: NSView {
         wantsLayer = true
         layer?.masksToBounds = false
 
-        backgroundLayer.backgroundColor = NSColor.black.withAlphaComponent(0.35).cgColor
+        backgroundLayer.backgroundColor = NSColor.black.withAlphaComponent(0.72).cgColor
         backgroundLayer.cornerRadius = 7
         backgroundLayer.cornerCurve = .continuous
         layer?.addSublayer(backgroundLayer)
@@ -816,6 +799,9 @@ private final class NanoActivityChipView: NSView {
 
         symbolLayer.contentsGravity = .resizeAspect
         layer?.addSublayer(symbolLayer)
+
+        textLayer.isWrapped = false
+        layer?.addSublayer(textLayer)
     }
 
     @available(*, unavailable)
@@ -894,50 +880,27 @@ private final class NanoActivityChipView: NSView {
         symbolLayer.frame = CGRect(x: 8, y: (bounds.height - symbolSide) / 2, width: symbolSide, height: symbolSide)
         symbolLayer.contents = symbolImage(side: symbolSide)
 
-        rebuildGlyphs(originX: 8 + symbolSide + 5)
-    }
-
-    private func rebuildGlyphs(originX: CGFloat) {
-        for layer in glyphLayers { layer.removeFromSuperlayer() }
-        glyphLayers.removeAll(keepingCapacity: true)
-
-        let font = NSFont.monospacedSystemFont(ofSize: 9.5, weight: .regular)
-        let advance = font.maximumAdvancement.width
+        let font = NanoActivityChip.font
+        let originX = NanoActivityChip.labelInset
+        let textHeight = ceil(font.ascender - font.descender) + 1
         let scale = window?.backingScaleFactor ?? 2
-
-        for (index, character) in text.enumerated() {
-            let glyph = CATextLayer()
-            glyph.string = String(character)
-            glyph.font = font
-            glyph.fontSize = font.pointSize
-            glyph.foregroundColor = NSColor.white.cgColor
-            glyph.contentsScale = scale
-            glyph.alignmentMode = .center
-            glyph.frame = CGRect(
-                x: originX + advance * CGFloat(index),
-                y: (bounds.height - 12) / 2,
-                width: advance,
-                height: 12
-            )
-            glyph.opacity = 0.72
-            layer?.addSublayer(glyph)
-            glyphLayers.append(glyph)
-        }
+        textLayer.contentsScale = scale
+        let width = max(0, bounds.width - originX - NanoActivityChip.trailingInset)
+        let label = NanoActivityChip.fittedLabel(text, width: width)
+        textLayer.string = NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: NSColor.white])
+        textLayer.frame = CGRect(x: originX, y: ((bounds.height - textHeight) * scale / 2).rounded() / scale,
+                                 width: width,
+                                 height: textHeight)
     }
 
-    /// One animation per layer, installed once. The staggered `beginTime` is
-    /// what produces the travelling wave without any per-frame bookkeeping.
     private func applyAnimations() {
         guard built else { return }
-
-        rimLayer.removeAllAnimations()
-        for glyph in glyphLayers { glyph.removeAllAnimations() }
-
         guard isAnimating, window != nil else {
+            stopAnimating()
             rimLayer.transform = CATransform3DIdentity
-            for glyph in glyphLayers { glyph.opacity = 0.72 }
             return
         }
+        guard rimLayer.animation(forKey: "nano.chip.rim")?.duration != revolution else { return }
 
         let spin = CABasicAnimation(keyPath: "transform.rotation.z")
         spin.fromValue = 0
@@ -946,26 +909,10 @@ private final class NanoActivityChipView: NSView {
         spin.repeatCount = .infinity
         spin.isRemovedOnCompletion = false
         rimLayer.add(spin, forKey: "nano.chip.rim")
-
-        // Matches the old crest: sin^4, so mostly dim with a sharp bright pass.
-        let start = CACurrentMediaTime()
-
-        for (index, glyph) in glyphLayers.enumerated() {
-            let wave = CAKeyframeAnimation(keyPath: "opacity")
-            wave.values = NanoCrestWave.textOpacity
-            wave.keyTimes = NanoCrestWave.keyTimes
-            wave.duration = NanoCrestWave.period
-            wave.repeatCount = .infinity
-            wave.isRemovedOnCompletion = false
-            wave.beginTime = start - (NanoCrestWave.itemOffset * Double(index))
-                .truncatingRemainder(dividingBy: NanoCrestWave.period)
-            glyph.add(wave, forKey: "nano.chip.wave")
-        }
     }
 
     func stopAnimating() {
-        rimLayer.removeAllAnimations()
-        for glyph in glyphLayers { glyph.removeAllAnimations() }
+        rimLayer.removeAnimation(forKey: "nano.chip.rim")
     }
 
     private var rimColors: [CGColor] {
