@@ -116,7 +116,7 @@ final class IslandViewModel: ObservableObject {
     }()
     lazy var storageStore = StorageStore()
     lazy var codexQuotaStore = CodexQuotaStore()
-    lazy var systemMonitorStore = SystemMonitorStore()
+    lazy var systemMonitorStore = SystemMonitorStore(defaults: settings.defaults)
     lazy var storageAgentScan: StorageAgentScan = {
         let scan = StorageAgentScan()
         scan.onFind = { [weak self] in self?.storageStore.addAgentFinding($0) }

@@ -48,7 +48,9 @@ Everything runs on your Mac. No account, no analytics, no ads.
 - **Agent Quota.** Codex’s remaining seven-day quota from Grafana, with its reset time. By 0ruuid.
 - **System Monitor.** CPU, memory, startup and external disk capacity, and live upload/download.
   Add it in Bits, then open it from Settings or place its widget in the dashboard.
-  Sampling runs only while the monitor or its widget is visible.
+  Reorder or hide cards and pick a grid/list layout and dot, bar or numeric style.
+  Click CPU or Memory to see the top apps and processes by usage. Sampling runs
+  only while the monitor or its widget is visible; app sampling runs only in details.
 
 To set up Agent Quota, enable it in **Settings → Bits**, then open **Agent Quota**
 in the sidebar. Enter the Grafana HTTPS address, data source UID, optional

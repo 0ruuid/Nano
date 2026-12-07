@@ -47,11 +47,11 @@ actor SystemMonitorReader {
     private var lastCPU: [UInt32]?
     private var lastNetwork: ([String: NetworkCounters], ContinuousClock.Instant)?
 
-    func sample() -> MonitorSample {
+    func sample(includeNetwork: Bool = true) -> MonitorSample {
         let port = mach_host_self()
         defer { mach_port_deallocate(mach_task_self_, port) }
         let ticks = Self.readCPU(port)
-        let network = Self.readNetwork()
+        let network = includeNetwork ? Self.readNetwork() : nil
         let now = ContinuousClock.now
         let cpu = lastCPU.flatMap { previous in ticks.flatMap { Self.cpuFraction(from: previous, to: $0) } }
         let traffic = network.flatMap { current in
@@ -191,6 +191,59 @@ final class SystemMonitorStore: ObservableObject {
     @Published private(set) var volumes: [MonitorVolume]?
 
     static let historyLimit = 30
+    @Published var style: MonitorStyle { didSet { defaults.set(style.rawValue, forKey: "systemMonitor.style") } }
+    @Published var layout: MonitorLayout { didSet { defaults.set(layout.rawValue, forKey: "systemMonitor.layout") } }
+    @Published private(set) var panels: [MonitorPanel] {
+        didSet { defaults.set(panels.map(\.rawValue), forKey: "systemMonitor.panels") }
+    }
+    @Published private(set) var hidden: Set<MonitorPanel> {
+        didSet { defaults.set(hidden.map(\.rawValue), forKey: "systemMonitor.hidden") }
+    }
+    private let defaults: UserDefaults
+    var visiblePanels: [MonitorPanel] { panels.filter { !hidden.contains($0) } }
+    var rows: [[MonitorPanel]] {
+        guard layout == .grid else { return visiblePanels.map { [$0] } }
+        var rows: [[MonitorPanel]] = []
+        for panel in visiblePanels {
+            if !panel.isDisk, let last = rows.last, last.count < 3, last.first?.isDisk == false {
+                rows[rows.count - 1].append(panel)
+            } else {
+                rows.append([panel])
+            }
+        }
+        return rows
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        style = defaults.string(forKey: "systemMonitor.style").flatMap(MonitorStyle.init(rawValue:)) ?? .dots
+        layout = defaults.string(forKey: "systemMonitor.layout").flatMap(MonitorLayout.init(rawValue:)) ?? .grid
+        var seen: Set<MonitorPanel> = []
+        panels = ((defaults.stringArray(forKey: "systemMonitor.panels") ?? []).compactMap(MonitorPanel.init(rawValue:))
+                  + MonitorPanel.allCases).filter { seen.insert($0).inserted }
+        let saved = Set((defaults.stringArray(forKey: "systemMonitor.hidden") ?? []).compactMap(MonitorPanel.init(rawValue:)))
+        hidden = saved.count == MonitorPanel.allCases.count ? [] : saved
+    }
+
+    func setVisible(_ panel: MonitorPanel, shown: Bool) {
+        if shown { hidden.remove(panel) }
+        else if visiblePanels.count > 1 {
+            hidden.insert(panel)
+            if panel == .network { history = [] }
+        }
+    }
+
+    func move(_ panel: MonitorPanel, by offset: Int) {
+        guard let index = panels.firstIndex(of: panel), panels.indices.contains(index + offset) else { return }
+        panels.swapAt(index, index + offset)
+    }
+
+    func resetLayout() {
+        panels = MonitorPanel.allCases
+        hidden = []
+        style = .dots
+        layout = .grid
+    }
     private var watchers: Set<UUID> = []
     private var liveTask: Task<Void, Never>?
     private var volumeTask: Task<Void, Never>?
@@ -200,10 +253,11 @@ final class SystemMonitorStore: ObservableObject {
         let reader = SystemMonitorReader()
         liveTask = Task { [weak self] in
             while !Task.isCancelled {
-                let sample = await reader.sample()
+                guard let includeNetwork = self?.visiblePanels.contains(.network) else { return }
+                let sample = await reader.sample(includeNetwork: includeNetwork)
                 guard !Task.isCancelled, let self else { return }
                 self.sample = sample
-                if let traffic = sample.traffic {
+                if !hidden.contains(.network), let traffic = sample.traffic {
                     history.append(traffic)
                     if history.count > Self.historyLimit { history.removeFirst() }
                 }
@@ -213,9 +267,12 @@ final class SystemMonitorStore: ObservableObject {
         let diskReader = MonitorVolumeReader()
         volumeTask = Task { [weak self] in
             while !Task.isCancelled {
-                let volumes = await diskReader.read()
-                guard !Task.isCancelled, let self else { return }
-                self.volumes = volumes
+                guard let needsVolumes = self?.visiblePanels.contains(where: \.isDisk) else { return }
+                if needsVolumes {
+                    let volumes = await diskReader.read()
+                    guard !Task.isCancelled else { return }
+                    self?.volumes = volumes
+                }
                 try? await Task.sleep(for: .seconds(10))
             }
         }
@@ -234,5 +291,135 @@ final class SystemMonitorStore: ObservableObject {
         sample = nil
         history = []
         volumes = nil
+    }
+}
+
+// Saved independently of the dashboard slot assignments.
+enum MonitorPanel: String, CaseIterable, Identifiable, Sendable {
+    case cpu, memory, network, storage, external
+    var id: Self { self }
+    var title: LocalizedStringResource {
+        switch self {
+        case .cpu: "CPU"
+        case .memory: "Memory"
+        case .network: "Network"
+        case .storage: "Startup disk"
+        case .external: "External drives"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .cpu: "cpu"
+        case .memory: "memorychip"
+        case .network: "arrow.up.arrow.down"
+        case .storage: "internaldrive"
+        case .external: "externaldrive"
+        }
+    }
+    var isDisk: Bool { self == .storage || self == .external }
+}
+
+enum MonitorStyle: String, CaseIterable, Identifiable {
+    case dots, bars, numbers
+    var id: Self { self }
+    var title: LocalizedStringResource {
+        switch self {
+        case .dots: "Dot matrix"
+        case .bars: "Solid bars"
+        case .numbers: "Numbers only"
+        }
+    }
+}
+
+enum MonitorLayout: String, CaseIterable, Identifiable {
+    case grid, list
+    var id: Self { self }
+    var title: LocalizedStringResource {
+        switch self {
+        case .grid: "Grid layout"
+        case .list: "List layout"
+        }
+    }
+}
+
+struct MonitorProcess: Identifiable, Sendable {
+    let id: String
+    let name: String
+    let appPath: String?
+    var cpu: Double
+    var memory: UInt64
+}
+
+/// Sample only while the ranking is open, without a subprocess or privileged helper.
+actor MonitorProcessReader {
+    private struct Counter {
+        let start: UInt64
+        let work: UInt64
+        let time: ContinuousClock.Instant
+        let id: String
+        let name: String
+        let appPath: String?
+    }
+    private var previous: [Int32: Counter] = [:]
+
+    func sample() -> [MonitorProcess] {
+        let count = proc_listallpids(nil, 0)
+        guard count > 0 else { return [] }
+        var pids = [Int32](repeating: 0, count: Int(count) + 64)
+        let found = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
+        var next: [Int32: Counter] = [:]
+        var groups: [String: MonitorProcess] = [:]
+        for pid in pids.prefix(max(0, Int(found))) where pid > 0 {
+            guard !Task.isCancelled else { return [] }
+            var usage = rusage_info_v2()
+            let status = withUnsafeMutablePointer(to: &usage) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                    proc_pid_rusage(pid, RUSAGE_INFO_V2, $0)
+                }
+            }
+            guard status == 0 else { continue }
+            let old = previous[pid].flatMap { $0.start == usage.ri_proc_start_abstime ? $0 : nil }
+            let identity = old.map { ($0.id, $0.name, $0.appPath) } ?? Self.identity(pid)
+            let now = ContinuousClock.now
+            let work = usage.ri_user_time + usage.ri_system_time
+            let cpu = old.map { Self.cpu(previous: $0.work, current: work, elapsed: $0.time.duration(to: now)) } ?? 0
+            next[pid] = Counter(start: usage.ri_proc_start_abstime, work: work, time: now,
+                                id: identity.0, name: identity.1, appPath: identity.2)
+            var row = groups[identity.0] ?? MonitorProcess(id: identity.0, name: identity.1, appPath: identity.2, cpu: 0, memory: 0)
+            row.cpu += cpu
+            row.memory += usage.ri_phys_footprint
+            groups[row.id] = row
+        }
+        previous = next
+        return Array(groups.values)
+    }
+
+    static func cpu(previous: UInt64, current: UInt64, elapsed: Duration) -> Double {
+        let parts = elapsed.components
+        let seconds = Double(parts.seconds) + Double(parts.attoseconds) / 1e18
+        guard current >= previous, seconds > 0 else { return 0 }
+        return Double(current - previous) / 1e9 / seconds
+    }
+
+    static func enclosingApp(_ path: String) -> String? {
+        guard let range = path.range(of: ".app/", options: .caseInsensitive) else { return nil }
+        return String(path[..<range.upperBound].dropLast())
+    }
+
+    private static func identity(_ pid: Int32) -> (String, String, String?) {
+        var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let length = buffer.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
+        let path = length > 0 ? String(decoding: buffer.prefix(while: { $0 != 0 }), as: UTF8.self) : ""
+        if let app = enclosingApp(path) {
+            let url = URL(fileURLWithPath: app)
+            let bundle = Bundle(url: url)
+            let name = bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+                ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String ?? url.deletingPathExtension().lastPathComponent
+            return (app, name, app)
+        }
+        if !path.isEmpty { return ("pid:\(pid)", URL(fileURLWithPath: path).lastPathComponent, nil) }
+        let named = buffer.withUnsafeMutableBytes { proc_name(pid, $0.baseAddress, UInt32($0.count)) }
+        let name = named > 0 ? String(decoding: buffer.prefix(while: { $0 != 0 }), as: UTF8.self) : "\(pid)"
+        return ("pid:\(pid)", name, nil)
     }
 }

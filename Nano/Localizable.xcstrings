@@ -3619,6 +3619,22 @@
         }
       }
     },
+    "100% equals one logical core.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%100 bir mantıksal çekirdeğe eşittir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "100% 相当于占满一个逻辑核心。"
+          }
+        }
+      }
+    },
     "2 weeks": {
       "localizations": {
         "tr": {
@@ -6591,6 +6607,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回它"
+          }
+        }
+      }
+    },
+    "Back to overview": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genel bakışa dön"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回总览"
           }
         }
       }
@@ -11313,6 +11345,22 @@
         }
       }
     },
+    "Dot matrix": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nokta matrisi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点阵"
+          }
+        }
+      }
+    },
     "Download": {
       "localizations": {
         "tr": {
@@ -14037,6 +14085,22 @@
         }
       }
     },
+    "Grid layout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izgara düzeni"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网格布局"
+          }
+        }
+      }
+    },
     "Grok billing is disabled in this configuration.": {
       "localizations": {
         "tr": {
@@ -14065,6 +14129,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grok 登录已过期。请运行 grok login。"
+          }
+        }
+      }
+    },
+    "Grouped by app. Unavailable processes are omitted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamaya göre gruplandırılır. Erişilemeyen işlemler gösterilmez."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按应用汇总，无法读取的进程不会显示。"
           }
         }
       }
@@ -14385,6 +14465,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏会话"
+          }
+        }
+      }
+    },
+    "Hide the cards you don’t need. The status strip shows the first two visible cards.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gereksiz kartları gizle. Durum şeridi ilk iki görünür kartı gösterir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可隐藏不需要的卡片。状态条显示排在最前的两张可见卡片。"
           }
         }
       }
@@ -16165,6 +16261,38 @@
         }
       }
     },
+    "Layout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布局"
+          }
+        }
+      }
+    },
+    "Layout and appearance": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzen ve görünüm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "布局与样式"
+          }
+        }
+      }
+    },
     "Learn from my fixes": {
       "localizations": {
         "tr": {
@@ -16625,6 +16753,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "列出 API 速率 — 计划已包含此内容。"
+          }
+        }
+      }
+    },
+    "List layout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste düzeni"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表布局"
           }
         }
       }
@@ -17545,6 +17689,22 @@
         }
       }
     },
+    "Meter style": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gösterge stili"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指示条样式"
+          }
+        }
+      }
+    },
     "Mic muted": {
       "localizations": {
         "tr": {
@@ -17827,6 +17987,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "模型"
+          }
+        }
+      }
+    },
+    "Monitor cards": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzleme kartları"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监控卡片"
           }
         }
       }
@@ -19601,6 +19777,22 @@
         }
       }
     },
+    "No app usage available": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama kullanımı bilgisi yok"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取应用占用"
+          }
+        }
+      }
+    },
     "No battery": {
       "localizations": {
         "tr": {
@@ -21117,6 +21309,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "以数字形式显示"
+          }
+        }
+      }
+    },
+    "Numbers only": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca sayılar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅数字"
           }
         }
       }
@@ -26191,6 +26399,22 @@
         }
       }
     },
+    "Reset layout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzeni sıfırla"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复默认布局"
+          }
+        }
+      }
+    },
     "Reset size and position": {
       "localizations": {
         "tr": {
@@ -26731,6 +26955,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "与听写快捷键相同。请选择另一个不同的快捷键，以便两个都能使用。"
+          }
+        }
+      }
+    },
+    "Sampling app usage…": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama kullanımı ölçülüyor…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在采样应用占用…"
           }
         }
       }
@@ -28211,6 +28451,22 @@
         }
       }
     },
+    "Show app usage": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama kullanımını göster"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看应用占用"
+          }
+        }
+      }
+    },
     "Show changed files": {
       "localizations": {
         "tr": {
@@ -29299,6 +29555,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "纯黑、液态玻璃或混合"
+          }
+        }
+      }
+    },
+    "Solid bars": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolu çubuklar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实心条"
           }
         }
       }

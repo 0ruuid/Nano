@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 private enum MonitorColor {
@@ -20,45 +21,69 @@ struct SystemMonitorOverview: View {
     @ObservedObject var store: SystemMonitorStore
     var onIsland = true
     @State private var watcher = UUID()
+    @State private var detail: MonitorPanel?
 
     private var secondary: Color { onIsland ? .white.opacity(0.58) : .secondary }
     private var track: Color { (onIsland ? Color.white : .primary).opacity(0.09) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 13) {
-                HStack(alignment: .top, spacing: 8) {
-                    metric("CPU", symbol: "cpu", value: store.sample?.cpu, tint: MonitorColor.cpu,
-                               detail: String(localized: "All cores"))
-                    metric("Memory", symbol: "memorychip", value: store.sample?.memory?.fraction, tint: MonitorColor.memory,
-                               detail: store.sample?.memory.map { "\(Self.bytes(Int64($0.used))) / \(Self.bytes(Int64($0.total)))" } ?? "—")
-                    network
+        Group {
+            if let detail {
+                MonitorProcessList(panel: detail, onIsland: onIsland) { self.detail = nil }
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach(store.rows, id: \.self) { row in
+                            HStack(alignment: .top, spacing: 8) {
+                                ForEach(row) { panel in card(panel) }
+                            }
+                        }
+                    }
                 }
-                storage
+                .scrollIndicators(.never)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .scrollIndicators(.never)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .samplesSystem(store, id: watcher)
     }
 
-    private func metric(_ title: LocalizedStringKey, symbol: String, value: Double?, tint: Color, detail: String) -> some View {
+    @ViewBuilder
+    private func card(_ panel: MonitorPanel) -> some View {
+        switch panel {
+        case .cpu, .memory:
+            let cpu = panel == .cpu
+            Button { detail = panel } label: {
+                metric(panel, value: cpu ? store.sample?.cpu : store.sample?.memory?.fraction,
+                       tint: cpu ? MonitorColor.cpu : MonitorColor.memory,
+                       detail: cpu ? String(localized: "All cores")
+                         : store.sample?.memory.map { "\(Self.bytes(Int64($0.used))) / \(Self.bytes(Int64($0.total)))" } ?? "—")
+            }
+            .buttonStyle(.nanoPress)
+            .help("Show app usage")
+        case .network: network
+        case .storage, .external: disks(panel)
+        }
+    }
+
+    private func metric(_ panel: MonitorPanel, value: Double?, tint: Color, detail: String) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Label(title, systemImage: symbol)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(secondary)
+            HStack(spacing: 4) {
+                Label { Text(panel.title) } icon: { Image(systemName: panel.symbol) }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(secondary)
             Text(Self.percent(value))
                 .font(DashboardStyle.digits(24))
                 .lineLimit(1)
-            MonitorDots(fraction: value, tint: tint, track: track)
-                .frame(height: 9)
-                .accessibilityHidden(true)
+            MonitorMeter(fraction: value, tint: tint, track: track, style: store.style, height: 9)
             Text(detail)
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .foregroundStyle(secondary)
                 .lineLimit(1)
         }
-        .frame(height: 89, alignment: .topLeading)
+        .frame(height: store.style == .numbers ? 61 : 78, alignment: .topLeading)
         .monitorWell(track)
     }
 
@@ -71,11 +96,13 @@ struct SystemMonitorOverview: View {
                 speed("Download", symbol: "arrow.down", value: store.sample?.traffic?.received, tint: MonitorColor.download)
                 speed("Upload", symbol: "arrow.up", value: store.sample?.traffic?.sent, tint: MonitorColor.upload)
             }
-            NetworkTrace(history: store.history, grid: track)
-                .frame(height: 25)
-                .accessibilityHidden(true)
+            if store.style != .numbers {
+                NetworkTrace(history: store.history, grid: track)
+                    .frame(height: 25)
+                    .accessibilityHidden(true)
+            }
         }
-        .frame(height: 89, alignment: .topLeading)
+        .frame(height: store.style == .numbers ? 61 : 78, alignment: .topLeading)
         .monitorWell(track)
     }
 
@@ -93,26 +120,18 @@ struct SystemMonitorOverview: View {
         .accessibilityValue(Self.rate(value))
     }
 
-    private var storage: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Storage", systemImage: "internaldrive")
+    private func disks(_ panel: MonitorPanel) -> some View {
+        let startup = panel == .storage
+        let disks = store.volumes?.filter { $0.isStartup == startup }
+        return VStack(alignment: .leading, spacing: 8) {
+            Label { Text(panel.title) } icon: { Image(systemName: panel.symbol) }
                 .font(.system(size: 12, weight: .semibold))
-            if let volumes = store.volumes {
-                if let startup = volumes.first(where: \.isStartup) {
-                    volumeRow(startup, tint: MonitorColor.disk)
-                } else {
-                    Text("Startup disk unavailable").font(.system(size: 11)).foregroundStyle(secondary)
-                }
-                let external = volumes.filter { !$0.isStartup }
-                Divider()
-                Label("External drives", systemImage: "externaldrive")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(secondary)
-                if external.isEmpty {
-                    Text("No external drives connected")
+            if let disks {
+                if disks.isEmpty {
+                    Text(startup ? "Startup disk unavailable" : "No external drives connected")
                         .font(.system(size: 11)).foregroundStyle(secondary)
                 } else {
-                    ForEach(external) { volumeRow($0, tint: MonitorColor.external) }
+                    ForEach(disks) { volumeRow($0, tint: startup ? MonitorColor.disk : MonitorColor.external) }
                 }
             } else {
                 Text("Reading disk capacity…").font(.system(size: 11)).foregroundStyle(secondary)
@@ -135,9 +154,7 @@ struct SystemMonitorOverview: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            MonitorDots(fraction: volume.fraction, tint: tint, track: track)
-                .frame(height: 12)
-                .accessibilityHidden(true)
+            MonitorMeter(fraction: volume.fraction, tint: tint, track: track, style: store.style, height: 12)
         }
     }
 
@@ -149,7 +166,7 @@ struct SystemMonitorOverview: View {
         ByteCountFormatter.string(fromByteCount: value, countStyle: .decimal)
     }
 
-    private static func rate(_ value: Double?) -> String {
+    static func rate(_ value: Double?) -> String {
         guard let value else { return "—" }
         return String(localized: "\(bytes(Int64(min(value.rounded(), 1e15))))/s")
     }
@@ -160,6 +177,27 @@ private extension View {
         self.padding(11)
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .background(track, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+private struct MonitorMeter: View {
+    let fraction: Double?
+    let tint: Color
+    let track: Color
+    let style: MonitorStyle
+    let height: CGFloat
+
+    var body: some View {
+        switch style {
+        case .dots:
+            MonitorDots(fraction: fraction, tint: tint, track: track)
+                .frame(height: height).accessibilityHidden(true)
+        case .bars:
+            DashboardBar(value: fraction ?? 0, height: min(5, height), tint: tint, track: track)
+                .accessibilityHidden(true)
+        case .numbers:
+            EmptyView()
+        }
     }
 }
 
@@ -231,41 +269,50 @@ struct SystemMonitorWidget: View {
     var body: some View {
         VStack(alignment: .leading, spacing: slot == .strip ? 5 : 10) {
             DashboardStyle.label(String(localized: "System Monitor"), symbol: "waveform.path.ecg")
-            HStack(spacing: 12) {
-                reading("CPU", fraction: store.sample?.cpu, tint: MonitorColor.cpu)
-                reading("Memory", fraction: store.sample?.memory?.fraction, tint: MonitorColor.memory)
-            }
-            if slot != .strip {
-                HStack {
-                    Label("Storage", systemImage: "internaldrive")
-                        .foregroundStyle(DashboardStyle.secondary)
-                    Spacer(minLength: 4)
-                    if let disk = store.volumes?.first(where: \.isStartup) {
-                        Text("\(SystemMonitorOverview.bytes(disk.available)) free")
-                            .font(DashboardStyle.digits(12))
-                    } else {
-                        Text("—")
-                    }
-                }
-                .font(.system(size: 11))
-                .lineLimit(1)
+            if slot == .strip {
+                HStack(spacing: 10) { ForEach(store.visiblePanels.prefix(2)) { reading($0) } }
+            } else {
+                ForEach(store.visiblePanels) { reading($0) }
             }
         }
         .samplesSystem(store, id: watcher)
     }
 
-    private func reading(_ label: LocalizedStringKey, fraction: Double?, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+    private func reading(_ panel: MonitorPanel) -> some View {
+        let fraction = switch panel {
+        case .cpu: store.sample?.cpu
+        case .memory: store.sample?.memory?.fraction
+        default: nil as Double?
+        }
+        return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 4) {
-                Text(label).foregroundStyle(DashboardStyle.secondary)
+                if slot != .strip { Image(systemName: panel.symbol).foregroundStyle(DashboardStyle.secondary) }
+                Text(panel.title).foregroundStyle(DashboardStyle.secondary)
                 Spacer(minLength: 0)
-                Text(SystemMonitorOverview.percent(fraction)).font(DashboardStyle.digits(11))
+                Text(value(panel, fraction: fraction))
+                    .font(DashboardStyle.digits(11)).lineLimit(1).minimumScaleFactor(0.72)
             }
             .font(.system(size: 10))
             .lineLimit(1)
-            MonitorDots(fraction: fraction, tint: tint, track: .white.opacity(0.12))
-                .frame(height: 4)
-                .accessibilityHidden(true)
+            if panel == .cpu || panel == .memory {
+                MonitorMeter(fraction: fraction, tint: panel == .cpu ? MonitorColor.cpu : MonitorColor.memory,
+                             track: .white.opacity(0.12), style: store.style, height: 4)
+            }
+        }
+    }
+
+    private func value(_ panel: MonitorPanel, fraction: Double?) -> String {
+        switch panel {
+        case .cpu, .memory: return SystemMonitorOverview.percent(fraction)
+        case .network:
+            guard let traffic = store.sample?.traffic else { return "—" }
+            return "↓ \(SystemMonitorOverview.rate(traffic.received))"
+        case .storage:
+            guard let disk = store.volumes?.first(where: \.isStartup) else { return "—" }
+            return String(localized: "\(SystemMonitorOverview.bytes(disk.available)) free")
+        case .external:
+            guard let volumes = store.volumes else { return "—" }
+            return volumes.filter { !$0.isStartup }.count.formatted()
         }
     }
 }
@@ -286,6 +333,33 @@ struct SystemMonitorSettingsPane: View {
                     }
                 }
                 .controlSize(.small)
+            }
+            SettingsSection("Layout and appearance") {
+                SettingsRow("Layout") {
+                    Picker("Layout", selection: $store.layout) {
+                        ForEach(MonitorLayout.allCases) { Text($0.title).tag($0) }
+                    }.labelsHidden().fixedSize()
+                }
+                SettingsRow("Meter style") {
+                    Picker("Meter style", selection: $store.style) {
+                        ForEach(MonitorStyle.allCases) { Text($0.title).tag($0) }
+                    }.labelsHidden().fixedSize()
+                }
+            }
+            SettingsSection("Monitor cards", footer: "Hide the cards you don’t need. The status strip shows the first two visible cards.") {
+                ForEach(Array(store.panels.enumerated()), id: \.element) { index, panel in
+                    SettingsRow(panel.title, symbol: panel.symbol) {
+                        Button { store.move(panel, by: -1) } label: { Image(systemName: "chevron.up") }
+                            .help("Move Up").accessibilityLabel("Move Up").disabled(index == 0)
+                        Button { store.move(panel, by: 1) } label: { Image(systemName: "chevron.down") }
+                            .help("Move Down").accessibilityLabel("Move Down").disabled(index == store.panels.count - 1)
+                        Toggle(isOn: Binding(get: { !store.hidden.contains(panel) },
+                                             set: { store.setVisible(panel, shown: $0) })) { Text(panel.title) }
+                            .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                            .disabled(store.visiblePanels == [panel])
+                    }
+                }
+                SettingsRow("Reset layout") { Button("Reset layout") { store.resetLayout() } }
             }
         }
     }
@@ -309,5 +383,81 @@ struct SystemMonitorStageArt: View {
         .padding(12)
         .background(.black.opacity(0.77), in: RoundedRectangle(cornerRadius: 10))
         .accessibilityHidden(true)
+    }
+}
+
+private struct MonitorProcessList: View {
+    let panel: MonitorPanel
+    let onIsland: Bool
+    let back: () -> Void
+    @State private var rows: [MonitorProcess]?
+    @State private var icons: [String: NSImage] = [:]
+
+    private var secondary: Color { onIsland ? .white.opacity(0.58) : .secondary }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Button(action: back) { Label("Back to overview", systemImage: "chevron.left") }
+                    .buttonStyle(.nanoPress)
+                Spacer()
+                Text(panel.title).font(.system(size: 13, weight: .semibold))
+            }
+            .font(.system(size: 11, weight: .medium))
+            if let rows, !rows.isEmpty {
+                ScrollView {
+                    LazyVStack(spacing: 5) {
+                        ForEach(rows) { row in
+                            HStack(spacing: 8) {
+                                if let path = row.appPath, let icon = icons[path] {
+                                    Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+                                } else {
+                                    Image(systemName: "terminal").frame(width: 20).foregroundStyle(secondary)
+                                }
+                                Text(row.name).lineLimit(1).truncationMode(.middle)
+                                Spacer(minLength: 6)
+                                Text(panel == .cpu ? SystemMonitorOverview.percent(row.cpu)
+                                     : SystemMonitorOverview.bytes(Int64(clamping: row.memory)))
+                                    .font(DashboardStyle.digits(12))
+                            }
+                            .font(.system(size: 12, weight: .medium))
+                            .padding(.horizontal, 10).padding(.vertical, 5)
+                            .background((onIsland ? Color.white : .primary).opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+                        }
+                    }
+                }
+                Text(panel == .cpu ? "100% equals one logical core." : "Grouped by app. Unavailable processes are omitted.")
+                    .font(.system(size: 10)).foregroundStyle(secondary)
+            } else {
+                Text(rows == nil ? "Sampling app usage…" : "No app usage available")
+                    .font(.system(size: 12)).foregroundStyle(secondary)
+                Spacer()
+            }
+        }
+        .task(id: panel) {
+            let reader = MonitorProcessReader()
+            // CPU requires two distinct counter samples; memory can show immediately.
+            if panel == .cpu {
+                _ = await reader.sample()
+                try? await Task.sleep(for: .seconds(1))
+            }
+            while !Task.isCancelled {
+                let sample = await reader.sample()
+                guard !Task.isCancelled else { return }
+                let sorted = sample.sorted { a, b in
+                    if panel == .cpu, a.cpu != b.cpu { return a.cpu > b.cpu }
+                    if a.memory != b.memory { return a.memory > b.memory }
+                    return a.id < b.id
+                }
+                let top = Array(sorted.prefix(16))
+                for row in top {
+                    if let path = row.appPath, icons[path] == nil {
+                        icons[path] = NSWorkspace.shared.icon(forFile: path)
+                    }
+                }
+                rows = top
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
     }
 }

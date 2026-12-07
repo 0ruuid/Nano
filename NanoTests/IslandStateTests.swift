@@ -78,6 +78,32 @@ final class IslandStateTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testSystemMonitorSavesLayoutAndLeavesAtLeastOneVisibleCard() {
+        let name = "NanoTests.MonitorLayout.\(UUID())"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        let monitor = SystemMonitorStore(defaults: defaults)
+        monitor.setVisible(.network, shown: false)
+        monitor.move(.memory, by: -1)
+        monitor.layout = .list
+        monitor.style = .bars
+        let restored = SystemMonitorStore(defaults: defaults)
+        XCTAssertEqual(restored.rows, [[.memory], [.cpu], [.storage], [.external]])
+        XCTAssertEqual(restored.style, .bars)
+        for panel in restored.panels { restored.setVisible(panel, shown: false) }
+        XCTAssertEqual(restored.visiblePanels.count, 1)
+        restored.resetLayout()
+        XCTAssertEqual(restored.rows, [[.cpu, .memory, .network], [.storage], [.external]])
+    }
+
+    func testProcessMetricsUseOneCoreAndGroupNestedHelpers() {
+        let path = "/Applications/Browser.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper"
+        XCTAssertEqual(MonitorProcessReader.enclosingApp(path), "/Applications/Browser.app")
+        XCTAssertEqual(MonitorProcessReader.cpu(previous: 2_000_000_000, current: 5_000_000_000, elapsed: .seconds(2)), 1.5)
+        XCTAssertEqual(MonitorProcessReader.cpu(previous: 9, current: 1, elapsed: .seconds(1)), 0)
+    }
+
     func testSystemMonitorUsesCounterDeltasAndIgnoresNewOrResetInterfaces() {
         XCTAssertEqual(SystemMonitorReader.cpuFraction(from: [100, 100, 200, 0], to: [120, 130, 250, 0]), 0.5)
         XCTAssertEqual(SystemMonitorReader.cpuFraction(from: [.max, 0, 0, 0], to: [0, 0, 1, 0]), 0.5)
