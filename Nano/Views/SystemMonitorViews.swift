@@ -56,7 +56,7 @@ struct SystemMonitorOverview: View {
                 metric(panel, value: cpu ? store.sample?.cpu : store.sample?.memory?.fraction,
                        tint: cpu ? MonitorColor.cpu : MonitorColor.memory,
                        detail: cpu ? String(localized: "All cores")
-                         : store.sample?.memory.map { "\(Self.bytes(Int64($0.used))) / \(Self.bytes(Int64($0.total)))" } ?? "—")
+                         : store.sample?.memory.map { String(localized: "Estimated: \(Self.bytes(Int64($0.used))) / \(Self.bytes(Int64($0.total)))") } ?? "—")
             }
             .buttonStyle(.nanoPress)
             .help("Show app usage")
@@ -390,12 +390,14 @@ private struct MonitorProcessList: View {
     let panel: MonitorPanel
     let onIsland: Bool
     let back: () -> Void
-    @State private var rows: [MonitorProcess]?
+    @State private var samples: [MonitorProcess]?
+    @State private var groupApps = true
     @State private var icons: [String: NSImage] = [:]
 
     private var secondary: Color { onIsland ? .white.opacity(0.58) : .secondary }
 
     var body: some View {
+        let rows = rows
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Button(action: back) { Label("Back to overview", systemImage: "chevron.left") }
@@ -404,6 +406,13 @@ private struct MonitorProcessList: View {
                 Text(panel.title).font(.system(size: 13, weight: .semibold))
             }
             .font(.system(size: 11, weight: .medium))
+            Picker("Usage view", selection: $groupApps) {
+                Text("By app").tag(true)
+                Text("By process").tag(false)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
             if let rows, !rows.isEmpty {
                 ScrollView {
                     LazyVStack(spacing: 5) {
@@ -415,21 +424,31 @@ private struct MonitorProcessList: View {
                                     Image(systemName: "terminal").frame(width: 20).foregroundStyle(secondary)
                                 }
                                 Text(row.name).lineLimit(1).truncationMode(.middle)
+                                if !groupApps, let pid = row.pid {
+                                    Text("PID \(pid)").font(.system(size: 10).monospacedDigit()).foregroundStyle(secondary)
+                                } else if row.processCount > 1 {
+                                    Text("\(row.processCount) processes").font(.system(size: 10)).foregroundStyle(secondary)
+                                }
                                 Spacer(minLength: 6)
-                                Text(panel == .cpu ? SystemMonitorOverview.percent(row.cpu)
+                                Text(panel == .cpu ? row.cpu.formatted(.percent.precision(.fractionLength(1)))
                                      : SystemMonitorOverview.bytes(Int64(clamping: row.memory)))
                                     .font(DashboardStyle.digits(12))
                             }
                             .font(.system(size: 12, weight: .medium))
                             .padding(.horizontal, 10).padding(.vertical, 5)
                             .background((onIsland ? Color.white : .primary).opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+                            .onAppear {
+                                if let path = row.appPath, icons[path] == nil {
+                                    icons[path] = NSWorkspace.shared.icon(forFile: path)
+                                }
+                            }
                         }
                     }
                 }
-                Text(panel == .cpu ? "100% equals one logical core." : "Grouped by app. Unavailable processes are omitted.")
+                Text(footnote)
                     .font(.system(size: 10)).foregroundStyle(secondary)
             } else {
-                Text(rows == nil ? "Sampling app usage…" : "No app usage available")
+                Text(samples == nil ? "Sampling app usage…" : "No app usage available")
                     .font(.system(size: 12)).foregroundStyle(secondary)
                 Spacer()
             }
@@ -444,20 +463,25 @@ private struct MonitorProcessList: View {
             while !Task.isCancelled {
                 let sample = await reader.sample()
                 guard !Task.isCancelled else { return }
-                let sorted = sample.sorted { a, b in
-                    if panel == .cpu, a.cpu != b.cpu { return a.cpu > b.cpu }
-                    if a.memory != b.memory { return a.memory > b.memory }
-                    return a.id < b.id
-                }
-                let top = Array(sorted.prefix(16))
-                for row in top {
-                    if let path = row.appPath, icons[path] == nil {
-                        icons[path] = NSWorkspace.shared.icon(forFile: path)
-                    }
-                }
-                rows = top
+                samples = sample
                 try? await Task.sleep(for: .seconds(3))
             }
         }
+    }
+
+    private var rows: [MonitorUsageRow]? {
+        samples.map {
+            let sorted = MonitorUsageRow.make($0, groupApps: groupApps).sorted { a, b in
+                if panel == .cpu, a.cpu != b.cpu { return a.cpu > b.cpu }
+                if a.memory != b.memory { return a.memory > b.memory }
+                return a.id < b.id
+            }
+            return groupApps ? Array(sorted.prefix(16)) : sorted
+        }
+    }
+
+    private var footnote: LocalizedStringKey {
+        if panel == .cpu { return "100% equals one logical core." }
+        return groupApps ? "Sum of process memory footprints, not system memory used." : "Process memory footprint. Unavailable processes are omitted."
     }
 }

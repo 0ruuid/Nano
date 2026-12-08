@@ -104,6 +104,21 @@ final class IslandStateTests: XCTestCase {
         XCTAssertEqual(MonitorProcessReader.cpu(previous: 9, current: 1, elapsed: .seconds(1)), 0)
     }
 
+    func testSystemMonitorKeepsProcessValuesSeparateFromAppTotals() throws {
+        let app = "/Applications/Browser.app"
+        let samples = [MonitorProcess(id: 10, name: "Browser", appPath: app, appName: "Browser", cpu: 0.25, memory: 100),
+                       MonitorProcess(id: 11, name: "Renderer", appPath: app, appName: "Browser", cpu: 0.5, memory: 200)]
+        let group = try XCTUnwrap(MonitorUsageRow.make(samples, groupApps: true).first)
+        XCTAssertEqual(group.memory, 300)
+        XCTAssertEqual(group.cpu, 0.75)
+        XCTAssertEqual(group.processCount, 2)
+        XCTAssertNil(group.pid)
+        let separate = MonitorUsageRow.make(samples, groupApps: false)
+        XCTAssertEqual(separate.count, 2)
+        XCTAssertEqual(separate.first { $0.pid == 11 }?.memory, 200)
+        XCTAssertEqual(separate.first { $0.pid == 11 }?.name, "Renderer")
+    }
+
     func testSystemMonitorUsesCounterDeltasAndIgnoresNewOrResetInterfaces() {
         XCTAssertEqual(SystemMonitorReader.cpuFraction(from: [100, 100, 200, 0], to: [120, 130, 250, 0]), 0.5)
         XCTAssertEqual(SystemMonitorReader.cpuFraction(from: [.max, 0, 0, 0], to: [0, 0, 1, 0]), 0.5)

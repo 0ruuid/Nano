@@ -2584,6 +2584,22 @@
         }
       }
     },
+    "%lld processes": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld işlem"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个进程"
+          }
+        }
+      }
+    },
     "%lld pt": {
       "localizations": {
         "tr": {
@@ -7097,6 +7113,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "灵动岛下方的按钮"
+          }
+        }
+      }
+    },
+    "By app": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamaya göre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按应用"
+          }
+        }
+      }
+    },
+    "By process": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İşleme göre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按进程"
           }
         }
       }
@@ -12397,6 +12445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "根据标准 API 价格估算的词元成本，而非您的订阅账单。不包含每请求长上下文和服务层级调整、工具费用及缓存存储。"
+          }
+        }
+      }
+    },
+    "Estimated: %@ / %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tahmini: %@ / %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "估算：%@ / %@"
           }
         }
       }
@@ -22811,6 +22875,22 @@
         }
       }
     },
+    "PID %d": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PID %d"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PID %d"
+          }
+        }
+      }
+    },
     "Pages": {
       "localizations": {
         "tr": {
@@ -24177,6 +24257,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐私设置"
+          }
+        }
+      }
+    },
+    "Process memory footprint. Unavailable processes are omitted.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İşlem bellek ayak izi gösterilir. Erişilemeyen işlemler listelenmez."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示进程的内存占用，不显示无法读取的进程。"
           }
         }
       }
@@ -30583,6 +30679,22 @@
         }
       }
     },
+    "Sum of process memory footprints, not system memory used.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İşlem bellek ayak izlerinin toplamıdır; kullanılan sistem belleği değildir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进程内存占用的加总，不等于系统已用内存。"
+          }
+        }
+      }
+    },
     "Summary": {
       "localizations": {
         "tr": {
@@ -33895,6 +34007,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法获取用量"
+          }
+        }
+      }
+    },
+    "Usage view": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım görünümü"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "占用视图"
           }
         }
       }

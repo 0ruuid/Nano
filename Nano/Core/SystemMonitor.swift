@@ -343,11 +343,38 @@ enum MonitorLayout: String, CaseIterable, Identifiable {
 }
 
 struct MonitorProcess: Identifiable, Sendable {
+    let id: Int32
+    let name: String
+    let appPath: String?
+    let appName: String?
+    let cpu: Double
+    let memory: UInt64
+}
+
+struct MonitorUsageRow: Identifiable {
     let id: String
     let name: String
     let appPath: String?
     var cpu: Double
     var memory: UInt64
+    var processCount: Int
+    let pid: Int32?
+
+    static func make(_ samples: [MonitorProcess], groupApps: Bool) -> [Self] {
+        var rows: [String: Self] = [:]
+        for sample in samples {
+            let app = groupApps ? sample.appPath : nil
+            let key = app ?? "pid:\(sample.id)"
+            var row = rows[key] ?? Self(id: key, name: app == nil ? sample.name : (sample.appName ?? sample.name),
+                                        appPath: sample.appPath, cpu: 0, memory: 0,
+                                        processCount: 0, pid: app == nil ? sample.id : nil)
+            row.cpu += sample.cpu
+            row.memory += sample.memory
+            row.processCount += 1
+            rows[key] = row
+        }
+        return Array(rows.values)
+    }
 }
 
 /// Sample only while the ranking is open, without a subprocess or privileged helper.
@@ -356,9 +383,12 @@ actor MonitorProcessReader {
         let start: UInt64
         let work: UInt64
         let time: ContinuousClock.Instant
-        let id: String
+        let identity: Identity
+    }
+    private struct Identity {
         let name: String
-        let appPath: String?
+        var appPath: String? = nil
+        var appName: String? = nil
     }
     private var previous: [Int32: Counter] = [:]
 
@@ -368,7 +398,7 @@ actor MonitorProcessReader {
         var pids = [Int32](repeating: 0, count: Int(count) + 64)
         let found = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
         var next: [Int32: Counter] = [:]
-        var groups: [String: MonitorProcess] = [:]
+        var rows: [MonitorProcess] = []
         for pid in pids.prefix(max(0, Int(found))) where pid > 0 {
             guard !Task.isCancelled else { return [] }
             var usage = rusage_info_v2()
@@ -379,19 +409,16 @@ actor MonitorProcessReader {
             }
             guard status == 0 else { continue }
             let old = previous[pid].flatMap { $0.start == usage.ri_proc_start_abstime ? $0 : nil }
-            let identity = old.map { ($0.id, $0.name, $0.appPath) } ?? Self.identity(pid)
+            let identity = old?.identity ?? Self.identity(pid)
             let now = ContinuousClock.now
             let work = usage.ri_user_time + usage.ri_system_time
             let cpu = old.map { Self.cpu(previous: $0.work, current: work, elapsed: $0.time.duration(to: now)) } ?? 0
-            next[pid] = Counter(start: usage.ri_proc_start_abstime, work: work, time: now,
-                                id: identity.0, name: identity.1, appPath: identity.2)
-            var row = groups[identity.0] ?? MonitorProcess(id: identity.0, name: identity.1, appPath: identity.2, cpu: 0, memory: 0)
-            row.cpu += cpu
-            row.memory += usage.ri_phys_footprint
-            groups[row.id] = row
+            next[pid] = Counter(start: usage.ri_proc_start_abstime, work: work, time: now, identity: identity)
+            rows.append(MonitorProcess(id: pid, name: identity.name, appPath: identity.appPath,
+                                       appName: identity.appName, cpu: cpu, memory: usage.ri_phys_footprint))
         }
         previous = next
-        return Array(groups.values)
+        return rows
     }
 
     static func cpu(previous: UInt64, current: UInt64, elapsed: Duration) -> Double {
@@ -406,7 +433,7 @@ actor MonitorProcessReader {
         return String(path[..<range.upperBound].dropLast())
     }
 
-    private static func identity(_ pid: Int32) -> (String, String, String?) {
+    private static func identity(_ pid: Int32) -> Identity {
         var buffer = [UInt8](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let length = buffer.withUnsafeMutableBytes { proc_pidpath(pid, $0.baseAddress, UInt32($0.count)) }
         let path = length > 0 ? String(decoding: buffer.prefix(while: { $0 != 0 }), as: UTF8.self) : ""
@@ -415,11 +442,11 @@ actor MonitorProcessReader {
             let bundle = Bundle(url: url)
             let name = bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
                 ?? bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String ?? url.deletingPathExtension().lastPathComponent
-            return (app, name, app)
+            return Identity(name: URL(fileURLWithPath: path).lastPathComponent, appPath: app, appName: name)
         }
-        if !path.isEmpty { return ("pid:\(pid)", URL(fileURLWithPath: path).lastPathComponent, nil) }
+        if !path.isEmpty { return Identity(name: URL(fileURLWithPath: path).lastPathComponent) }
         let named = buffer.withUnsafeMutableBytes { proc_name(pid, $0.baseAddress, UInt32($0.count)) }
         let name = named > 0 ? String(decoding: buffer.prefix(while: { $0 != 0 }), as: UTF8.self) : "\(pid)"
-        return ("pid:\(pid)", name, nil)
+        return Identity(name: name)
     }
 }
