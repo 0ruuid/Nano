@@ -913,7 +913,7 @@ private struct BitCard: View {
         case .mixer: MixerStageArt(store: viewModel.mixerStore)
         case .storage: StorageStageArt(store: viewModel.storageStore, measures: settings.isEnabled(.storage))
         case .codexQuota:
-            CodexQuotaSummary(store: viewModel.codexQuotaStore, strip: true, onIsland: false)
+            CodexQuotaSummary(store: viewModel.codexQuotaStore, layout: .strip, onIsland: false)
                 .padding(12)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
         case .systemMonitor: SystemMonitorStageArt()

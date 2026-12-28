@@ -2,11 +2,14 @@ import SwiftUI
 
 /// One quota snapshot, with the same reading order on the dashboard and in details.
 struct CodexQuotaSummary: View {
+    enum Layout { case detail, medium, wide, strip }
+
     @ObservedObject var store: CodexQuotaStore
-    var detail = false
-    var strip = false
+    var layout: Layout
     var onIsland = true
 
+    private var detail: Bool { layout == .detail }
+    private var strip: Bool { layout == .strip }
     private var tint: Color { AgentProviderID.codex.accentColor }
     private var secondary: Color { onIsland ? DashboardStyle.secondary : .secondary }
     private var track: Color { onIsland ? .white.opacity(0.12) : .primary.opacity(0.1) }
@@ -19,24 +22,37 @@ struct CodexQuotaSummary: View {
                     let day = window.resetsAt.flatMap {
                         CodexWeeklyQuota.dayNumber(at: context.date, resetsAt: $0)
                     }
-                    if detail {
-                        breakdown(window, day: day, now: context.date)
-                    } else {
-                        widget(window, day: day, now: context.date)
+                    switch layout {
+                    case .detail: breakdown(window, day: day, now: context.date)
+                    case .medium, .wide: card(window, day: day, now: context.date)
+                    case .strip: statusStrip(window, day: day, now: context.date)
                     }
                 }
             } else {
-                VStack(alignment: .leading, spacing: strip ? 4 : 9) {
-                    provider
-                    Text(state)
-                        .font(.system(size: strip ? 10 : 12, weight: .medium))
-                        .foregroundStyle(secondary)
-                        .lineLimit(detail ? 2 : 1)
-                    if detail, let error = store.error {
-                        Text(error)
-                            .font(.system(size: 11))
-                            .foregroundStyle(.orange)
-                            .lineLimit(2)
+                switch layout {
+                case .detail:
+                    emptyQuota
+                case .medium:
+                    VStack(alignment: .leading) {
+                        emptyQuota
+                        Spacer(minLength: 0)
+                        AgentBalanceBadge(store: store.balanceStore, onIsland: onIsland, style: .row)
+                    }
+                case .wide:
+                    HStack {
+                        emptyQuota
+                        Spacer(minLength: 0)
+                        AgentBalanceBadge(store: store.balanceStore, onIsland: onIsland, style: .capsule)
+                    }
+                case .strip:
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            emptyQuota.fixedSize(horizontal: true, vertical: false)
+                            Spacer(minLength: 8)
+                            AgentBalanceBadge(store: store.balanceStore, onIsland: onIsland, style: .compact)
+                                .fixedSize(horizontal: true, vertical: false)
+                        }
+                        emptyQuota
                     }
                 }
             }
@@ -44,14 +60,36 @@ struct CodexQuotaSummary: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var emptyQuota: some View {
+        VStack(alignment: .leading, spacing: strip ? 4 : 9) {
+            provider
+            Text(state)
+                .font(.system(size: strip ? 10 : 12, weight: .medium))
+                .foregroundStyle(secondary)
+                .lineLimit(detail ? 2 : 1)
+            if detail, let error = store.error {
+                Text(error)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.orange)
+                    .lineLimit(2)
+            }
+        }
+    }
+
     private var provider: some View {
         HStack(spacing: 6) {
             AgentBrandMark(provider: .codex, size: strip ? 12 : 16)
                 .accessibilityHidden(true)
             Text(verbatim: "Codex")
-                .font(.system(size: strip ? 11 : 13, weight: .semibold))
-                .lineLimit(1)
-            Text("7 days")
+                .font(.system(size: strip ? 10 : 13, weight: .semibold))
+        }
+        .fixedSize()
+    }
+
+    @ViewBuilder
+    private func dayLabel(_ day: Int?) -> some View {
+        if let day {
+            Text("Day \(day) of \(CodexWeeklyQuota.days)")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(secondary)
                 .lineLimit(1)
@@ -59,8 +97,7 @@ struct CodexQuotaSummary: View {
     }
 
     private func breakdown(_ window: NanoUsageWindow, day: Int?, now: Date) -> some View {
-        let reference = day.map(CodexWeeklyQuota.referencePercent(on:))
-        return VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 7) {
                 AgentBrandMark(provider: .codex, size: 15).accessibilityHidden(true)
                 Text(verbatim: "Codex").font(.system(size: 13, weight: .semibold))
@@ -88,10 +125,7 @@ struct CodexQuotaSummary: View {
                 Circle().fill(tint).frame(width: 6, height: 6).accessibilityHidden(true)
                 usageValue("Used", percent: window.usedPercent)
                 Spacer(minLength: 6)
-                if let reference {
-                    Capsule().fill(secondary).frame(width: 2, height: 9).accessibilityHidden(true)
-                    usageValue("Today’s guide", percent: reference)
-                }
+                guide(day, label: "Today’s guide")
             }
         }
         .padding(15)
@@ -100,54 +134,109 @@ struct CodexQuotaSummary: View {
         .overlay { RoundedRectangle(cornerRadius: 17).strokeBorder(track.opacity(0.65), lineWidth: 1) }
     }
 
-    private func widget(_ window: NanoUsageWindow, day: Int?, now: Date) -> some View {
-        let reference = day.map(CodexWeeklyQuota.referencePercent(on:))
-        return VStack(alignment: .leading, spacing: strip ? 2 : 8) {
-            if strip {
-                HStack(spacing: 0) {
-                    ViewThatFits(in: .horizontal) {
-                        provider.fixedSize(horizontal: true, vertical: false)
-                        Text(verbatim: "Codex").font(.system(size: 11, weight: .semibold))
-                    }
-                    Spacer(minLength: 4)
-                    Text("\(percent(window.remainingPercent)) remaining")
-                        .font(DashboardStyle.digits(11))
-                        .fixedSize()
-                }
-                if let reference {
-                    usageComparison(window, reference: reference)
-                }
-                segmentedMeter(used: window.usedPercent, day: day, height: 3)
-                resetStatus(window, now: now)
-            } else {
+    private func card(_ window: NanoUsageWindow, day: Int?, now: Date) -> some View {
+        let wide = layout == .wide
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
                 provider
-                Text("\(percent(window.remainingPercent)) remaining").font(DashboardStyle.digits(22))
-                segmentedMeter(used: window.usedPercent, day: day, height: 6)
-                if let reference {
-                    usageComparison(window, reference: reference)
+                if wide {
+                    dayLabel(day)
+                    Spacer(minLength: 8)
+                    countdown(window, now: now)
+                } else {
+                    Spacer(minLength: 8)
+                    dayLabel(day)
                 }
-                resetStatus(window, now: now)
+            }
+            if wide { Spacer(minLength: 0) }
+            HStack {
+                remaining(window, size: wide ? 40 : 34)
+                if wide {
+                    Spacer(minLength: 8)
+                    AgentBalanceBadge(store: store.balanceStore, onIsland: onIsland)
+                }
+            }
+            segmentedMeter(used: window.usedPercent, day: day, height: 6)
+            HStack(spacing: 6) {
+                Circle().fill(tint).frame(width: 5, height: 5).accessibilityHidden(true)
+                usageValue("Used", percent: window.usedPercent)
+                Spacer(minLength: 4)
+                guide(day)
+            }
+            Spacer(minLength: 0)
+            if !wide {
+                countdown(window, now: now)
+                AgentBalanceBadge(store: store.balanceStore, onIsland: onIsland, style: .row)
             }
         }
         .lineLimit(1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func statusStrip(_ window: NanoUsageWindow, day: Int?, now: Date) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 9) {
+                HStack(spacing: 8) {
+                    provider
+                    remaining(window, size: 19, labelSize: 10)
+                }
+                .fixedSize()
+                stripMeter(window, day: day).frame(minWidth: 82)
+                countdown(window, now: now, compact: true).fixedSize()
+                AgentBalanceBadge(store: store.balanceStore, onIsland: onIsland, style: .compact)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            HStack(spacing: 11) {
+                VStack(alignment: .leading, spacing: 2) {
+                    provider
+                    remaining(window, size: 16, labelSize: 9)
+                }
+                .frame(minWidth: 72, alignment: .leading)
+                Rectangle().fill(track).frame(width: 1, height: 24).accessibilityHidden(true)
+                stripMeter(window, day: day).frame(minWidth: 70)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    provider
+                    Spacer(minLength: 4)
+                    remaining(window, size: 13, labelSize: 9)
+                }
+                stripMeter(window, day: day)
+            }
+        }
+        .lineLimit(1)
+        .accessibilityHint(Text(status(for: window, now: now)))
+        .help(resetHelp(window))
+    }
+
+    private func stripMeter(_ window: NanoUsageWindow, day: Int?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            segmentedMeter(used: window.usedPercent, day: day, height: 4)
+            guide(day)
+        }
     }
 
     @ViewBuilder
-    private func usageComparison(_ window: NanoUsageWindow, reference: Double?) -> some View {
-        let used = usageValue("Used", percent: window.usedPercent)
-        if let reference {
-            let guide = usageValue("Today’s guide", percent: reference)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: strip ? 8 : 12) {
-                    used
-                    guide
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                guide
+    private func guide(_ day: Int?, label: LocalizedStringKey = "Guide") -> some View {
+        if let day {
+            HStack(spacing: 4) {
+                Capsule().fill(secondary).frame(width: detail ? 2 : 1.5, height: detail ? 9 : 8).accessibilityHidden(true)
+                usageValue(label, percent: CodexWeeklyQuota.referencePercent(on: day))
             }
-        } else {
-            used
         }
+    }
+
+    private func remaining(_ window: NanoUsageWindow, size: CGFloat, labelSize: CGFloat = 12) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(percent(window.remainingPercent))
+                .font(DashboardStyle.digits(size))
+                .tracking(size > 24 ? -1.2 : 0)
+            Text("Remaining")
+                .font(.system(size: labelSize, weight: .medium))
+                .foregroundStyle(secondary)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 
     private func usageValue(_ label: LocalizedStringKey, percent value: Double) -> some View {
@@ -194,10 +283,12 @@ struct CodexQuotaSummary: View {
         .accessibilityHidden(true)
     }
 
-    private func resetStatus(_ window: NanoUsageWindow, now: Date) -> some View {
-        Text(status(for: window, now: now))
+    private func countdown(_ window: NanoUsageWindow, now: Date, compact: Bool = false) -> some View {
+        Label(status(for: window, now: now, compact: compact), systemImage: "clock")
             .font(.system(size: strip ? 10 : 11, weight: .medium))
             .foregroundStyle(store.error != nil ? Color.orange : secondary)
+            .accessibilityLabel(status(for: window, now: now))
+            .help(resetHelp(window))
     }
 
     private func percent(_ value: Double) -> String {
@@ -210,11 +301,12 @@ struct CodexQuotaSummary: View {
         return store.isConfigured ? String(localized: "Waiting for quota update") : String(localized: "Connect Grafana in Settings")
     }
 
-    private func status(for window: NanoUsageWindow, now: Date) -> String {
+    private func status(for window: NanoUsageWindow, now: Date, compact: Bool = false) -> String {
         let seconds = window.resetsAt.map { Int($0.timeIntervalSince(now).rounded(.up)) } ?? 0
         guard seconds > 0 else { return String(localized: "Waiting for quota update") }
+        guard store.error == nil else { return String(localized: "Quota not updated") }
         let countdown = NanoUsageFormat.countdown(seconds: max(seconds, 60))
-        return store.error == nil ? String(localized: "Resets in \(countdown)") : String(localized: "Quota not updated")
+        return compact ? countdown : String(localized: "Resets in \(countdown)")
     }
 
     private static func beijingTime(_ date: Date) -> String {
@@ -232,30 +324,36 @@ struct CodexQuotaSummary: View {
 }
 
 struct AgentBalanceBadge: View {
+    enum Style { case capsule, compact, row }
+
     @ObservedObject var store: NewAPIBalanceStore
     var onIsland = true
+    var style: Style = .capsule
 
     var body: some View {
         if let balance = store.balance {
             HStack(spacing: 6) {
                 Image(systemName: "creditcard").accessibilityHidden(true)
                 Text("Balance")
+                if style == .row { Spacer(minLength: 6) }
                 Text(balance.formatted)
-                    .font(DashboardStyle.digits(15))
+                    .font(DashboardStyle.digits(style == .compact ? 13 : 15))
                     .foregroundStyle(onIsland ? .white : .primary)
                     .lineLimit(1)
             }
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(onIsland ? .white.opacity(0.65) : .secondary)
             .padding(.horizontal, 9)
-            .frame(height: 29)
-            .background(onIsland ? .white.opacity(0.055) : .primary.opacity(0.05), in: Capsule())
-            .overlay { Capsule().strokeBorder(onIsland ? .white.opacity(0.09) : .primary.opacity(0.1), lineWidth: 1) }
+            .frame(height: style == .capsule ? 29 : 28)
+            .background(onIsland ? .white.opacity(0.055) : .primary.opacity(0.05), in: shape)
+            .overlay { shape.strokeBorder(onIsland ? .white.opacity(0.09) : .primary.opacity(0.1), lineWidth: 1) }
             .opacity(store.error == nil ? 1 : 0.72)
             .accessibilityElement(children: .combine)
             .help(store.error ?? String(localized: "Balance"))
         }
     }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: style == .row ? 8 : 15) }
 }
 
 struct CodexQuotaSettingsPane: View {
@@ -271,7 +369,7 @@ struct CodexQuotaSettingsPane: View {
     var body: some View {
         SettingsPage(title: "Agent Quota", subtitle: "See your remaining seven-day quota and when it resets.") {
             SettingsCard {
-                CodexQuotaSummary(store: store, detail: true, onIsland: false)
+                CodexQuotaSummary(store: store, layout: .detail, onIsland: false)
                 HStack {
                     Button("Open on the island", action: openIsland)
                     Button("Edit Dashboard…") {

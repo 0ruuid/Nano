@@ -65,7 +65,7 @@ struct IslandModuleView: View {
                 case .storage:
                     StorageModuleView(store: viewModel.storageStore, scan: viewModel.storageAgentScan, viewModel: viewModel)
                 case .codexQuota:
-                    CodexQuotaSummary(store: viewModel.codexQuotaStore, detail: true)
+                    CodexQuotaSummary(store: viewModel.codexQuotaStore, layout: .detail)
                         .frame(maxHeight: .infinity, alignment: .topLeading)
                 case .systemMonitor:
                     SystemMonitorOverview(store: viewModel.systemMonitorStore)

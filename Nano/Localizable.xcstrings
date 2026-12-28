@@ -14373,6 +14373,22 @@
         }
       }
     },
+    "Guide": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Referans"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参考"
+          }
+        }
+      }
+    },
     "Handle notifications with Nano": {
       "localizations": {
         "tr": {
