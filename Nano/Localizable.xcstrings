@@ -4159,6 +4159,38 @@
         }
       }
     },
+    "Access denied. Check the token’s Profile → View permission.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişim reddedildi. Belirtecin Profil → Görüntüle iznini kontrol edin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问被拒绝。请检查令牌是否启用了「个人资料 → 查看」。"
+          }
+        }
+      }
+    },
+    "Access token": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişim belirteci"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问令牌"
+          }
+        }
+      }
+    },
     "Access, one at a time": {
       "localizations": {
         "tr": {
@@ -6703,6 +6735,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回默认宽度和间距"
+          }
+        }
+      }
+    },
+    "Balance": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bakiye"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "余额"
+          }
+        }
+      }
+    },
+    "Balance connection": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bakiye bağlantısı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "余额连接"
           }
         }
       }
@@ -10071,6 +10135,22 @@
         }
       }
     },
+    "Could not reach the balance server.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bakiye sunucusuna ulaşılamadı."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接余额服务器。"
+          }
+        }
+      }
+    },
     "Could not read your location. %@": {
       "localizations": {
         "tr": {
@@ -10637,6 +10717,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "日"
+          }
+        }
+      }
+    },
+    "Day %lld of %lld": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld günün %1$lld. günü"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %1$lld／%2$lld 天"
           }
         }
       }
@@ -11213,6 +11309,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "断开 Grafana 连接？"
+          }
+        }
+      }
+    },
+    "Disconnect balance?": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bakiye bağlantısı kesilsin mi?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "断开余额连接？"
           }
         }
       }
@@ -12333,6 +12445,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "请输入 Grafana 的 HTTPS 地址和数据源 UID。"
+          }
+        }
+      }
+    },
+    "Enter an HTTPS server address.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir HTTPS sunucu adresi girin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 HTTPS 服务器地址。"
+          }
+        }
+      }
+    },
+    "Enter an access token beginning with nap_.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "nap_ ile başlayan bir erişim belirteci girin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入以 nap_ 开头的访问令牌。"
           }
         }
       }
@@ -15339,6 +15483,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "导入 JSON…"
+          }
+        }
+      }
+    },
+    "In Security & Access, create a nap_ access token with Profile → View. Nano stores the token in Keychain.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güvenlik ve Erişim bölümünde Profil → Görüntüle izinli bir nap_ erişim belirteci oluşturun. Nano belirteci Anahtar Zinciri’nde saklar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在服务的「安全与访问」中创建 nap_ 访问令牌，只勾选「个人资料 → 查看」。Nano 会将令牌存入钥匙串。"
           }
         }
       }
@@ -18861,6 +19021,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nano 无法访问钥匙串中保存的 Grafana 凭据。"
+          }
+        }
+      }
+    },
+    "Nano could not access the saved balance connection in Keychain.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano, Anahtar Zinciri’nde kayıtlı bakiye bağlantısına erişemedi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nano 无法访问钥匙串中保存的余额连接。"
           }
         }
       }
@@ -27897,6 +28073,22 @@
         }
       }
     },
+    "Server address": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunucu adresi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器地址"
+          }
+        }
+      }
+    },
     "Service account token": {
       "localizations": {
         "tr": {
@@ -31793,6 +31985,22 @@
         }
       }
     },
+    "The server did not return a valid balance.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sunucu geçerli bir bakiye döndürmedi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器未返回有效的余额。"
+          }
+        }
+      }
+    },
     "The server didn't accept the token.": {
       "localizations": {
         "tr": {
@@ -32669,6 +32877,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "今日天气，只需悬停即可查看。"
+          }
+        }
+      }
+    },
+    "Today’s guide": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bugünkü referans"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日参考"
           }
         }
       }
@@ -33927,22 +34151,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "用量提醒"
-          }
-        }
-      }
-    },
-    "Usage guide": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kullanım referansı"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用量参考"
           }
         }
       }

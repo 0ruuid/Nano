@@ -82,7 +82,7 @@ struct IslandModuleView: View {
     /// Usage, title, and context only. Home / pin / settings live on the
     /// detached chrome pill under the island.
     private var moduleHeader: some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: module == .codexQuota ? .center : .top, spacing: 9) {
             // The agent module states its own identity through the session
             // list and the provider marks, so the symbol and name are noise.
             if module != .agents {
@@ -113,6 +113,10 @@ struct IslandModuleView: View {
             }
 
             Spacer(minLength: 0)
+
+            if module == .codexQuota {
+                AgentBalanceBadge(store: viewModel.codexQuotaStore.balanceStore)
+            }
 
             if module == .agents {
                 Button {

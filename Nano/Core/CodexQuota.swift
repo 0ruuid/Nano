@@ -87,17 +87,24 @@ enum CodexQuotaError: LocalizedError, Equatable {
 }
 
 enum CodexWeeklyQuota {
-    private static let days = 7
+    static let days = 7
     private static let day: TimeInterval = 24 * 60 * 60
     static let duration = Double(days) * day
 
     static func referencePercent(at date: Date, resetsAt: Date) -> Double? {
+        dayNumber(at: date, resetsAt: resetsAt).map(referencePercent(on:))
+    }
+
+    static func referencePercent(on day: Int) -> Double {
+        Double(day) / Double(days) * 100
+    }
+
+    static func dayNumber(at date: Date, resetsAt: Date) -> Int? {
         let offset = date.timeIntervalSince(resetsAt)
         guard (-duration..<duration).contains(offset) else { return nil }
         // The last reported reset also anchors the next week while Grafana refreshes.
         let elapsedDays = Int((offset < 0 ? offset + duration : offset) / day)
-        // The reference is the cumulative budget through the end of the current day.
-        return Double(elapsedDays + 1) / Double(days) * 100
+        return elapsedDays + 1
     }
 }
 
@@ -158,7 +165,18 @@ enum CodexQuotaClient {
                                resetsAt: Date(timeIntervalSince1970: reset), resetAfterSeconds: nil)
     }
 
-    // The credential is scoped to this configured endpoint, not to a redirect target.
+    static func fetch(_ connection: CodexQuotaConnection, secret: String) async throws -> NanoUsageWindow {
+        let request = try connection.request(secret: secret)
+        let (data, response) = try await QuotaHTTP.data(for: request)
+        guard let response = response as? HTTPURLResponse else { throw CodexQuotaError.invalidResponse }
+        if [401, 403].contains(response.statusCode) { throw CodexQuotaError.denied }
+        guard response.statusCode == 200 else { throw CodexQuotaError.invalidResponse }
+        return try parse(data, host: connection.host)
+    }
+}
+
+enum QuotaHTTP {
+    // Keep credentials on the configured origin.
     private final class NoRedirects: NSObject, URLSessionTaskDelegate {
         func urlSession(_ session: URLSession, task: URLSessionTask,
                         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -175,13 +193,8 @@ enum CodexQuotaClient {
         return URLSession(configuration: configuration)
     }()
 
-    static func fetch(_ connection: CodexQuotaConnection, secret: String) async throws -> NanoUsageWindow {
-        let request = try connection.request(secret: secret)
-        let (data, response) = try await session.data(for: request, delegate: NoRedirects())
-        guard let response = response as? HTTPURLResponse else { throw CodexQuotaError.invalidResponse }
-        if [401, 403].contains(response.statusCode) { throw CodexQuotaError.denied }
-        guard response.statusCode == 200 else { throw CodexQuotaError.invalidResponse }
-        return try parse(data, host: connection.host)
+    static func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await session.data(for: request, delegate: NoRedirects())
     }
 }
 
@@ -191,6 +204,7 @@ final class CodexQuotaStore: ObservableObject {
     @Published private(set) var window: NanoUsageWindow?
     @Published private(set) var error: String?
     @Published private(set) var isRefreshing = false
+    let balanceStore = NewAPIBalanceStore()
 
     private var enabled = false
     private var loaded = false
@@ -203,11 +217,17 @@ final class CodexQuotaStore: ObservableObject {
     func start() {
         guard !enabled else { return }
         enabled = true
+        balanceStore.start()
         loadIfNeeded()
         refresh()
     }
 
     func stop() {
+        balanceStore.stop()
+        clearConnection()
+    }
+
+    private func clearConnection() {
         enabled = false
         timer?.invalidate()
         timer = nil
@@ -226,7 +246,7 @@ final class CodexQuotaStore: ObservableObject {
         loaded = true
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         do {
-            let saved = try Keychain.load()
+            let saved = try QuotaKeychain.load(Record.self, account: "grafana")
             connection = saved?.connection
             secret = saved?.secret
         } catch {
@@ -241,7 +261,7 @@ final class CodexQuotaStore: ObservableObject {
             else { "" }
         let window = try await CodexQuotaClient.fetch(draft, secret: value)
         try Task.checkCancellation()
-        try Keychain.save(.init(connection: draft, secret: value))
+        try QuotaKeychain.save(Record(connection: draft, secret: value), account: "grafana")
         // A refresh for the previous connection must not overwrite this one.
         refreshTask?.cancel()
         refreshTask = nil
@@ -254,9 +274,9 @@ final class CodexQuotaStore: ObservableObject {
     }
 
     func disconnect() throws {
-        try Keychain.save(nil)
+        try QuotaKeychain.save(nil as Record?, account: "grafana")
         let wasEnabled = enabled
-        stop()
+        clearConnection()
         enabled = wasEnabled
         loaded = true
     }
@@ -302,47 +322,47 @@ final class CodexQuotaStore: ObservableObject {
         (error as? CodexQuotaError)?.localizedDescription ?? CodexQuotaError.network.localizedDescription
     }
 
-    private enum Keychain {
-        struct Record: Codable {
-            let connection: CodexQuotaConnection
-            let secret: String
-        }
+    private struct Record: Codable {
+        let connection: CodexQuotaConnection
+        let secret: String
+    }
+}
 
-        private static var query: [String: Any] {
-            [kSecClass as String: kSecClassGenericPassword,
-             kSecAttrService as String: (Bundle.main.bundleIdentifier ?? "com.nanoapp.Nano") + ".codex-quota",
-             kSecAttrAccount as String: "grafana"]
-        }
+enum QuotaKeychain {
+    private static func query(account: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: (Bundle.main.bundleIdentifier ?? "com.nanoapp.Nano") + ".codex-quota",
+         kSecAttrAccount as String: account]
+    }
 
-        static func load() throws -> Record? {
-            var lookup = query
-            lookup[kSecReturnData as String] = true
-            lookup[kSecMatchLimit as String] = kSecMatchLimitOne
-            var item: CFTypeRef?
-            let status = SecItemCopyMatching(lookup as CFDictionary, &item)
-            if status == errSecItemNotFound { return nil }
-            guard status == errSecSuccess, let data = item as? Data,
-                  let record = try? JSONDecoder().decode(Record.self, from: data)
-            else { throw CodexQuotaError.keychain }
-            return record
-        }
+    static func load<Record: Decodable>(_ type: Record.Type, account: String) throws -> Record? {
+        var lookup = query(account: account)
+        lookup[kSecReturnData as String] = true
+        lookup[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(lookup as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess, let data = item as? Data,
+              let record = try? JSONDecoder().decode(type, from: data)
+        else { throw CodexQuotaError.keychain }
+        return record
+    }
 
-        static func save(_ record: Record?) throws {
-            let query = query
-            guard let record else {
-                let status = SecItemDelete(query as CFDictionary)
-                guard status == errSecSuccess || status == errSecItemNotFound else { throw CodexQuotaError.keychain }
-                return
-            }
-            let data = try JSONEncoder().encode(record)
-            let values = [kSecValueData as String: data]
-            let status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
-            if status == errSecItemNotFound {
-                let item = query.merging(values) { _, value in value }
-                guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw CodexQuotaError.keychain }
-            } else if status != errSecSuccess {
-                throw CodexQuotaError.keychain
-            }
+    static func save<Record: Encodable>(_ record: Record?, account: String) throws {
+        let query = query(account: account)
+        guard let record else {
+            let status = SecItemDelete(query as CFDictionary)
+            guard status == errSecSuccess || status == errSecItemNotFound else { throw CodexQuotaError.keychain }
+            return
+        }
+        let data = try JSONEncoder().encode(record)
+        let values = [kSecValueData as String: data]
+        let status = SecItemUpdate(query as CFDictionary, values as CFDictionary)
+        if status == errSecItemNotFound {
+            let item = query.merging(values) { _, value in value }
+            guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else { throw CodexQuotaError.keychain }
+        } else if status != errSecSuccess {
+            throw CodexQuotaError.keychain
         }
     }
 }

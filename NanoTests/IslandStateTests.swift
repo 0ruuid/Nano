@@ -58,12 +58,38 @@ final class IslandStateTests: XCTestCase {
         XCTAssertNil(reference(start.addingTimeInterval(-1)))
         for (day, expected) in percentages.enumerated() {
             let boundary = start.addingTimeInterval(Double(day) * 86_400)
+            XCTAssertEqual(CodexWeeklyQuota.dayNumber(at: boundary, resetsAt: reset), day + 1)
             XCTAssertEqual(try XCTUnwrap(reference(boundary)), expected, accuracy: 0.000_001)
             XCTAssertEqual(try XCTUnwrap(reference(boundary.addingTimeInterval(86_399))),
                            expected, accuracy: 0.000_001)
         }
         XCTAssertEqual(try XCTUnwrap(reference(reset)), percentages[0], accuracy: 0.000_001)
+        XCTAssertEqual(CodexWeeklyQuota.dayNumber(at: reset, resetsAt: reset), 1)
         XCTAssertNil(reference(reset.addingTimeInterval(7 * 86_400)))
+    }
+
+    func testNewAPIBalanceKeepsTheTokenOnTheAccountRequest() throws {
+        let address = "https://example.test:3443/service/dashboard/overview"
+        let requests = try NewAPIBalanceClient.requests(address: address, token: "nap_test")
+        XCTAssertEqual(requests.account.url?.absoluteString, "https://example.test:3443/service/api/user/self")
+        XCTAssertEqual(requests.account.value(forHTTPHeaderField: "Authorization"), "Bearer nap_test")
+        XCTAssertEqual(requests.status.url?.absoluteString, "https://example.test:3443/service/api/status")
+        XCTAssertNil(requests.status.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertThrowsError(try NewAPIBalanceClient.requests(address: "http://example.test", token: "nap_test"))
+        XCTAssertThrowsError(try NewAPIBalanceClient.requests(address: address, token: "sk-test"))
+    }
+
+    func testNewAPIBalanceConvertsTheAccountQuotaUsingServerSettings() throws {
+        let account = Data(#"{"success":true,"data":{"quota":84210000}}"#.utf8)
+        let status = Data(#"{"success":true,"data":{"quota_per_unit":500000,"quota_display_type":"USD"}}"#.utf8)
+        let balance = try NewAPIBalanceClient.parse(account: account, status: status)
+        XCTAssertEqual(balance.amount, Decimal(string: "168.42"))
+        XCTAssertEqual(balance.currencyCode, "USD")
+        XCTAssertEqual(balance.formatted, "$168.42")
+        let failed = Data(#"{"success":false,"data":{"quota":0}}"#.utf8)
+        XCTAssertThrowsError(try NewAPIBalanceClient.parse(account: failed, status: status))
+        let invalid = Data(#"{"success":true,"data":{"quota_per_unit":0,"quota_display_type":"USD"}}"#.utf8)
+        XCTAssertThrowsError(try NewAPIBalanceClient.parse(account: account, status: invalid))
     }
 
     func testCodexQuotaUsesOnlyHTTPSAndKeepsCredentialsOutOfTheURL() throws {
