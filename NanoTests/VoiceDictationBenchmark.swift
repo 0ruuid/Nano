@@ -66,7 +66,6 @@ final class VoiceDictationBenchmark: XCTestCase {
     private var report: [String: Any] = [:]
 
     override func setUp() async throws {
-        try await super.setUp()
         try XCTSkipUnless(
             ProcessInfo.processInfo.environment["NANO_VD_BENCHMARK"] == "1",
             "Set NANO_VD_BENCHMARK=1 to run the engine benchmark."
@@ -86,7 +85,6 @@ final class VoiceDictationBenchmark: XCTestCase {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(savedClipboard, forType: .string)
         }
-        try await super.tearDown()
     }
 
     func testBenchmarkAllEngines() async throws {

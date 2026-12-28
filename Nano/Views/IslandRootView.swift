@@ -1706,8 +1706,8 @@ struct IslandChromeBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @GestureState private var pressedIndex: Int?
 
-    static let itemSize: CGFloat = 32
-    static let itemSpacing: CGFloat = 8
+    nonisolated static let itemSize: CGFloat = 32
+    nonisolated static let itemSpacing: CGFloat = 8
 
     private struct Item {
         let symbol: String
@@ -1877,21 +1877,26 @@ struct IslandSurfaceBackground: View {
     @ViewBuilder
     private var glass: some View {
         ZStack {
-            if #available(macOS 26.0, *) {
-                Color.clear
-                    // The outer island alone owns the animated silhouette. Changing the
-                    // native glass shape as well crossfades its old backing surface.
-                    .glassEffect(.regular, in: .rect(cornerRadius: 0))
-                    .opacity(0.34 + (glassIntensity * 0.66))
-            } else {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .opacity(0.34 + (glassIntensity * 0.66))
-            }
+            glassMaterial.opacity(0.34 + (glassIntensity * 0.66))
 
             glassTintColor.color
                 .opacity(0.035 + (glassIntensity * 0.145))
         }
+    }
+
+    @ViewBuilder
+    private var glassMaterial: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            // The outer island alone owns the animated silhouette. Changing the
+            // native glass shape as well crossfades its old backing surface.
+            Color.clear.glassEffect(.regular, in: .rect(cornerRadius: 0))
+        } else {
+            Rectangle().fill(.ultraThinMaterial)
+        }
+        #else
+        Rectangle().fill(.ultraThinMaterial)
+        #endif
     }
 }
 

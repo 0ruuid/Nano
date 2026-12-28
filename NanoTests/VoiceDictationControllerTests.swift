@@ -34,7 +34,6 @@ final class VoiceDictationControllerTests: XCTestCase {
     private var root: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         suite = "nano-vd-controller-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)
         root = FileManager.default.temporaryDirectory
@@ -44,7 +43,6 @@ final class VoiceDictationControllerTests: XCTestCase {
     override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suite)
         try? FileManager.default.removeItem(at: root)
-        try await super.tearDown()
     }
 
     private func makeController(enabled: Bool = true) -> VoiceDictationController {

@@ -16,7 +16,6 @@ final class SettingsWindowUITests: XCTestCase {
     private var window: NSWindow?
 
     override func setUp() async throws {
-        try await super.setUp()
         suite = "nano-ui-\(UUID().uuidString)"
         NanoTestProbe.frames = [:]
     }
@@ -25,7 +24,6 @@ final class SettingsWindowUITests: XCTestCase {
         window?.orderOut(nil)
         window = nil
         UserDefaults().removePersistentDomain(forName: suite)
-        try await super.tearDown()
     }
 
     // MARK: Harness

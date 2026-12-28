@@ -3851,7 +3851,7 @@ struct ExpandableAgentReply: View {
     static let collapsedLines = 8
 
     /// Worth a toggle only when expanding shows something the excerpt does not.
-    static func hasMore(excerpt: String, full: String?) -> Bool {
+    nonisolated static func hasMore(excerpt: String, full: String?) -> Bool {
         guard let full else { return false }
         return full.count > excerpt.count || full.contains("\n")
     }

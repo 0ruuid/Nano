@@ -2696,6 +2696,7 @@ final class IslandStateTests: XCTestCase {
         XCTAssertEqual(settings.storageCleanupModel(for: .gemini), "flash")
     }
 
+    @MainActor
     func testStorageReadsDockerSizesInPowersOfAThousand() {
         XCTAssertEqual(StorageStore.dockerBytes("1.5GB"), 1_500_000_000)
         XCTAssertEqual(StorageStore.dockerBytes("512kB"), 512_000)
@@ -3614,6 +3615,7 @@ final class IslandStateTests: XCTestCase {
         XCTAssertEqual(viewModel.preferredSize.height, fullHeight - 62)
     }
 
+    @MainActor
     func testUsagePillShowsResetOnceAWindowIsPastHalf() {
         let quiet = NanoUsageWindow(id: "claude.5h", label: "5h", usedPercent: 40, resetsAt: nil, resetAfterSeconds: 3_600)
         XCTAssertNil(AgentUsagePill.pressingReset([quiet]))
@@ -3752,6 +3754,7 @@ final class IslandStateTests: XCTestCase {
 
     /// Plan ids arrive as slugs and differ per provider. The label tidies them
     /// into words without renaming the tier.
+    @MainActor
     func testPlanLabelTidiesProviderSlugs() {
         // OpenAI sells Free, Go, Plus, Pro, Business; Pro's 5x tier reports as
         // `prolite`, which names nothing on its pricing page.
@@ -5894,6 +5897,7 @@ final class IslandStateTests: XCTestCase {
         XCTAssertEqual(incremental.first?.lastUserPrompt, "Move the top part of these icons")
     }
 
+    @MainActor
     func testCursorStoreReadsCreatedAtAndSystemModel() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("NanoCursorModel-\(UUID().uuidString)", isDirectory: true)
@@ -6264,12 +6268,14 @@ final class StubUpdateFeedProtocol: URLProtocol {
 final class IslandChromeBarRoutingTests: XCTestCase {
     private let width: CGFloat = 128
 
+    @MainActor
     func testASingleItemOwnsTheWholeCapsule() {
         for x in stride(from: CGFloat(0), through: width, by: 4) {
             XCTAssertEqual(IslandChromeBar.itemIndex(at: x, count: 1, width: width), 0, "x=\(x)")
         }
     }
 
+    @MainActor
     func testThreeItemsSplitTheCapsuleAtTheGaps() {
         // 3 × 32 + 2 × 8 = 112, so items start at 8: [8,40] [48,80] [88,120].
         XCTAssertEqual(IslandChromeBar.itemIndex(at: 0, count: 3, width: width), 0)
@@ -6282,11 +6288,13 @@ final class IslandChromeBarRoutingTests: XCTestCase {
         XCTAssertEqual(IslandChromeBar.itemIndex(at: 128, count: 3, width: width), 2)
     }
 
+    @MainActor
     func testTwoItemsMeetInTheMiddle() {
         XCTAssertEqual(IslandChromeBar.itemIndex(at: 63.9, count: 2, width: width), 0)
         XCTAssertEqual(IslandChromeBar.itemIndex(at: 64.1, count: 2, width: width), 1)
     }
 
+    @MainActor
     func testPointsOutsideTheCapsuleHitNothing() {
         XCTAssertNil(IslandChromeBar.itemIndex(at: -1, count: 1, width: width))
         XCTAssertNil(IslandChromeBar.itemIndex(at: width + 1, count: 1, width: width))

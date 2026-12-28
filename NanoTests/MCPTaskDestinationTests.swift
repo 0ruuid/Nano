@@ -18,14 +18,12 @@ final class MCPTaskDestinationTests: XCTestCase {
     private var directory: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("NanoMCPSync-\(UUID().uuidString)", isDirectory: true)
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: directory)
-        try await super.tearDown()
     }
 
     // MARK: Without a server

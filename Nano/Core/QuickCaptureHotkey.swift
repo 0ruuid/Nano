@@ -13,15 +13,16 @@ final class QuickCaptureHotkey {
     private(set) var registrationError: String?
 
     private let hotKeyID: UInt32
-    private var hotKeyRef: EventHotKeyRef?
-    private var handlerRef: EventHandlerRef?
+    // The main actor owns these handles until synchronous teardown.
+    nonisolated(unsafe) private var hotKeyRef: EventHotKeyRef?
+    nonisolated(unsafe) private var handlerRef: EventHandlerRef?
     private static let signature: OSType = 0x4E56_4355 // 'NVCU'
 
     init(id: UInt32) {
         hotKeyID = id
     }
 
-    isolated deinit {
+    deinit {
         if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
         if let handlerRef { RemoveEventHandler(handlerRef) }
     }

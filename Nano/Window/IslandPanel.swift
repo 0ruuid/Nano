@@ -214,10 +214,14 @@ struct NanoDisplayObstruction: Equatable {
 
 extension NSScreen {
     var isBuiltInTouchDisplay: Bool {
+        #if compiler(>=6.4)
         guard #available(macOS 27.0, *), touchCapabilities.contains(.multiTouch),
               let number = deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
         else { return false }
         return CGDisplayIsBuiltin(CGDirectDisplayID(number.uint32Value)) != 0
+        #else
+        return false
+        #endif
     }
 }
 

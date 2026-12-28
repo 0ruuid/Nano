@@ -8,14 +8,12 @@ final class VoiceDictationModelStoreTests: XCTestCase {
     private var root: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("nano-vd-models-\(UUID().uuidString)", isDirectory: true)
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: root)
-        try await super.tearDown()
     }
 
     // MARK: Manifest

@@ -9,14 +9,12 @@ final class VoiceDictationSettingsTests: XCTestCase {
     private var defaults: UserDefaults!
 
     override func setUp() async throws {
-        try await super.setUp()
         suite = "nano-vd-settings-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)
     }
 
     override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suite)
-        try await super.tearDown()
     }
 
     func testDefaultsFollowTheHandoff() {

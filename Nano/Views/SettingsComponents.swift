@@ -647,7 +647,7 @@ struct SettingsBanner: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action, action: perform)
+            Button(action: perform) { Text(action) }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)

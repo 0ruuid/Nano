@@ -51,7 +51,11 @@ final class RemindersDestination: TaskDestination {
     static var hasAccess: Bool { authorization == .fullAccess }
 
     static func requestFullAccess(with store: EKEventStore = EKEventStore()) async -> Bool {
-        let granted = (try? await store.requestFullAccessToReminders()) ?? false
+        let granted = await withCheckedContinuation { continuation in
+            store.requestFullAccessToReminders { granted, error in
+                continuation.resume(returning: granted && error == nil)
+            }
+        }
         if granted { grantedThisLaunch = true }
         return granted
     }

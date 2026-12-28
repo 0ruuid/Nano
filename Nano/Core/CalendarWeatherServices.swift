@@ -3,7 +3,11 @@ import CoreLocation
 import EventKit
 import Security
 import Foundation
+#if compiler(>=6.2)
 import WeatherKit
+#else
+@preconcurrency import WeatherKit
+#endif
 
 struct NanoCalendarEvent: Identifiable, Equatable, Sendable {
     let id: String

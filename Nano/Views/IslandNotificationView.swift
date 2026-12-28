@@ -2657,9 +2657,10 @@ struct PreviewPicture: View {
         }
     }
 
-    nonisolated static func load(_ url: URL) async -> NSImage? {
+    @MainActor static func load(_ url: URL) async -> NSImage? {
         if url.isFileURL {
-            return await Task.detached(priority: .userInitiated) { NSImage(contentsOf: url) }.value
+            let data = await Task.detached(priority: .userInitiated) { try? Data(contentsOf: url) }.value
+            return data.flatMap(NSImage.init(data:))
         }
         guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
         return NSImage(data: data)

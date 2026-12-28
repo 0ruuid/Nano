@@ -127,7 +127,7 @@ final class IslandViewModel: ObservableObject {
     lazy var mixerStore: MixerStore = {
         let store = MixerStore(defaults: settings.defaults)
         store.objectWillChange.sink { [weak self] _ in
-            Task { @MainActor in self?.objectWillChange.send() }
+            Task { @MainActor [weak self] in self?.objectWillChange.send() }
         }.store(in: &cancellables)
         return store
     }()
@@ -137,7 +137,7 @@ final class IslandViewModel: ObservableObject {
         // count follows the open cues.
         store.objectWillChange
             .sink { [weak self] _ in
-                Task { @MainActor in self?.objectWillChange.send() }
+                Task { @MainActor [weak self] in self?.objectWillChange.send() }
             }
             .store(in: &cancellables)
         return store
@@ -219,7 +219,7 @@ final class IslandViewModel: ObservableObject {
             .dropFirst()
             .debounce(for: .seconds(2), scheduler: RunLoop.main)
             .sink { [weak self] _ in
-                Task { @MainActor in self?.offerQuillSuggestionIfDue() }
+                Task { @MainActor [weak self] in self?.offerQuillSuggestionIfDue() }
             }
             .store(in: &cancellables)
         // Which terminal tabs hold an agent: sessions seen in the last half
@@ -238,7 +238,7 @@ final class IslandViewModel: ObservableObject {
         // Recording state drives the compact island; forward like the others.
         controller.objectWillChange
             .sink { [weak self] _ in
-                Task { @MainActor in self?.objectWillChange.send() }
+                Task { @MainActor [weak self] in self?.objectWillChange.send() }
             }
             .store(in: &cancellables)
         return controller
@@ -270,7 +270,7 @@ final class IslandViewModel: ObservableObject {
         // change lands, so reading the count now would give the old one.
         store.objectWillChange
             .sink { [weak self] _ in
-                Task { @MainActor in self?.objectWillChange.send() }
+                Task { @MainActor [weak self] in self?.objectWillChange.send() }
             }
             .store(in: &cancellables)
         store.discoveryDidChange = { [weak self] isIntegrityScan in
@@ -392,7 +392,7 @@ final class IslandViewModel: ObservableObject {
         // Pending request cards add height too.
         bridge.objectWillChange
             .sink { [weak self] _ in
-                Task { @MainActor in
+                Task { @MainActor [weak self] in
                     self?.syncAgentNotification()
                     self?.objectWillChange.send()
                 }
@@ -1260,8 +1260,8 @@ final class IslandViewModel: ObservableObject {
             self?.routeToWorkingAgent()
             Task { @MainActor [weak self] in
                 await Task.yield()
-                guard let self, phase == .hoverDashboard else { return }
-                activateDashboardServices()
+                guard let self, self.phase == .hoverDashboard else { return }
+                self.activateDashboardServices()
             }
         }
     }

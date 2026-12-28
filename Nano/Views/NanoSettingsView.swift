@@ -746,14 +746,13 @@ struct SettingsWindowSurface: View {
     @ViewBuilder
     private var settingsGlass: some View {
         ZStack {
+            #if compiler(>=6.2)
             if #available(macOS 26.0, *) {
                 Color.clear
                     .glassEffect(.regular, in: .rect(cornerRadius: 0))
-                Rectangle().fill(.thickMaterial)
-            } else {
-                Rectangle().fill(.thickMaterial)
             }
-
+            #endif
+            Rectangle().fill(.thickMaterial)
         }
     }
 }
@@ -767,11 +766,16 @@ struct SettingsContentPaneBackground: View {
         ZStack {
             if reduceTransparency {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
-            } else if #available(macOS 26.0, *) {
-                Color.clear
-                    .glassEffect(.regular, in: shape)
             } else {
+                #if compiler(>=6.2)
+                if #available(macOS 26.0, *) {
+                    Color.clear.glassEffect(.regular, in: shape)
+                } else {
+                    shape.fill(.thickMaterial)
+                }
+                #else
                 shape.fill(.thickMaterial)
+                #endif
             }
 
             if !reduceTransparency {

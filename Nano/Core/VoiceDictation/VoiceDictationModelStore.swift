@@ -286,7 +286,7 @@ final class VoiceDictationModelStore: ObservableObject {
                     files: descriptor.files,
                     at: directory
                 )
-                await MainActor.run {
+                await MainActor.run { [weak self] in
                     guard let self, self.legacyVerificationTasks[id] != nil else { return }
                     self.states[id] = verifiedState
                     self.legacyVerificationTasks[id] = nil

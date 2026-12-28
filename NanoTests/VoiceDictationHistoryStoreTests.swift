@@ -6,7 +6,6 @@ final class VoiceDictationHistoryStoreTests: XCTestCase {
     private var fileURL: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         fileURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("nano-vd-history-\(UUID().uuidString)", isDirectory: true)
             .appendingPathComponent("history.json")
@@ -14,7 +13,6 @@ final class VoiceDictationHistoryStoreTests: XCTestCase {
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: fileURL.deletingLastPathComponent())
-        try await super.tearDown()
     }
 
     /// A clock the test advances by hand.

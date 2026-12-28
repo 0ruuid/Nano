@@ -134,7 +134,14 @@ secrets; the installer does not compile Nano.
 
 ## Build from source
 
-You need Xcode 27 or later.
+Use Xcode 16.4 or later. Builds made with newer SDKs can also use the
+system glass on macOS 26 and touch display detection on macOS 27.
+
+To build the same Apple Silicon Preview locally, install CMake and run
+`tools/build-local-preview.sh`. The DMG is in `Build/`. To build and update
+an installed Preview in one command, quit Nano and run
+`tools/build-local-preview.sh --install`. It uses the Preview installer and
+checks the existing signing identity before replacing the app.
 
 ```sh
 git clone https://github.com/valenxi0/Nano.git

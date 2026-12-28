@@ -136,7 +136,6 @@ final class CueSyncEngineTests: XCTestCase {
     private var engine: CueSyncEngine!
 
     override func setUp() async throws {
-        try await super.setUp()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("NanoCueSync-\(UUID().uuidString)", isDirectory: true)
         store = CueStore(directoryURL: directory)
@@ -149,7 +148,6 @@ final class CueSyncEngineTests: XCTestCase {
     override func tearDown() async throws {
         engine.stop()
         try? FileManager.default.removeItem(at: directory)
-        try await super.tearDown()
     }
 
     private func makeEngine() -> CueSyncEngine {

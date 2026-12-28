@@ -1850,8 +1850,8 @@ final class AgentSessionStore: ObservableObject {
         reconciliationTimer?.invalidate()
         let timer = Timer(timeInterval: Self.reconciliationInterval, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                guard let self, !isScanning else { return }
-                await filesystemMonitor?.reconcile(
+                guard let self, !self.isScanning else { return }
+                await self.filesystemMonitor?.reconcile(
                     additionalDirectories: AgentSessionParsers.recentCodexDiscoveryDirectories()
                 )
             }

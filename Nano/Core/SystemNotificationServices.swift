@@ -189,9 +189,10 @@ final class ContactPhotoProvider: ObservableObject {
         let key = handle.lowercased()
         if let cached = cache[key] { return cached }
         guard authorization == .authorized else { return nil }
-        let image: NSImage? = await Task.detached(priority: .utility) {
-            Self.lookup(handle: handle, in: CNContactStore())
+        let thumbnail = await Task.detached(priority: .utility) {
+            Self.thumbnailData(for: handle, in: CNContactStore())
         }.value
+        let image = thumbnail.flatMap(NSImage.init(data:))
         cache[key] = image
         return image
     }
@@ -205,16 +206,14 @@ final class ContactPhotoProvider: ObservableObject {
         return CNContact.predicateForContacts(matching: CNPhoneNumber(stringValue: trimmed))
     }
 
-    private nonisolated static func lookup(handle: String, in store: CNContactStore) -> NSImage? {
+    private nonisolated static func thumbnailData(for handle: String, in store: CNContactStore) -> Data? {
         guard let predicate = predicate(for: handle) else { return nil }
         let keys: [CNKeyDescriptor] = [
             CNContactThumbnailImageDataKey as CNKeyDescriptor,
             CNContactImageDataAvailableKey as CNKeyDescriptor,
         ]
-        guard let contacts = try? store.unifiedContacts(matching: predicate, keysToFetch: keys),
-              let data = contacts.compactMap(\.thumbnailImageData).first
-        else { return nil }
-        return NSImage(data: data)
+        let contacts = try? store.unifiedContacts(matching: predicate, keysToFetch: keys)
+        return contacts?.compactMap(\.thumbnailImageData).first
     }
 }
 

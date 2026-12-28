@@ -172,7 +172,6 @@ final class TodoistDestinationTests: XCTestCase {
     private let stub = StubTodoist.shared
 
     override func setUp() async throws {
-        try await super.setUp()
         stub.reset()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("NanoTodoist-\(UUID().uuidString)", isDirectory: true)
@@ -186,7 +185,6 @@ final class TodoistDestinationTests: XCTestCase {
     override func tearDown() async throws {
         engine.stop()
         try? FileManager.default.removeItem(at: directory)
-        try await super.tearDown()
     }
 
     private static func session() -> URLSession {

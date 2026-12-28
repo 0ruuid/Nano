@@ -1732,6 +1732,7 @@ final class IslandNotificationTests: XCTestCase {
 
     }
 
+    @MainActor
     private func sceneViews(in root: NSView) -> [SCNView] {
         root.subviews.flatMap { view in
             (view as? SCNView).map { [$0] } ?? sceneViews(in: view)

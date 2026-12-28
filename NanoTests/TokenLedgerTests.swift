@@ -857,6 +857,7 @@ final class TokenLedgerTests: XCTestCase {
         XCTAssertNil(TokenLedger.date(fromDay: "April 26"))
     }
 
+    @MainActor
     func testProcessedTotalIncludesCacheReadsAndNewTokensExcludeThem() {
         let counts = NanoTokenCounts(
             freshInput: 666_000_000,
@@ -1144,6 +1145,7 @@ final class TokenLedgerTests: XCTestCase {
         XCTAssertNil(sessions[2].model)
     }
 
+    @MainActor
     func testTokenSummaryBreakdownListsProviders() {
         let text = AgentTokenSummary.breakdown(
             counts: NanoTokenCounts(freshInput: 10, cacheRead: 90, output: 8),

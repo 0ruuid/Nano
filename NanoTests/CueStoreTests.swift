@@ -8,14 +8,12 @@ final class CueStoreTests: XCTestCase {
     private var directory: URL!
 
     override func setUp() async throws {
-        try await super.setUp()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("NanoCue-\(UUID().uuidString)", isDirectory: true)
     }
 
     override func tearDown() async throws {
         try? FileManager.default.removeItem(at: directory)
-        try await super.tearDown()
     }
 
     func testCuesPersistWithFoldersOrderAndScope() throws {

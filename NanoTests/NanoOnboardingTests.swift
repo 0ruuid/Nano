@@ -9,7 +9,6 @@ final class NanoOnboardingTests: XCTestCase {
     private var defaults: UserDefaults!
 
     override func setUp() async throws {
-        try await super.setUp()
         suiteName = "NanoOnboardingTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)!
         defaults.removePersistentDomain(forName: suiteName)
@@ -19,7 +18,6 @@ final class NanoOnboardingTests: XCTestCase {
         defaults.removePersistentDomain(forName: suiteName)
         defaults = nil
         suiteName = nil
-        try await super.tearDown()
     }
 
     func testCompletionFlagDefaultsOffAndPersists() {

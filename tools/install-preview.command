@@ -37,8 +37,20 @@ check_update_identity() {
     fi
 }
 
+cleanup_install() {
+    local work=$1 installed=$2
+    # Keep the backup if rollback cannot put it back.
+    if [[ -d "$work/previous.app" && ! -e "$installed" ]]; then
+        /bin/mv "$work/previous.app" "$installed" || {
+            printf 'Previous app kept at %s/previous.app\n' "$work" >&2
+            return 1
+        }
+    fi
+    /bin/rm -rf -- "$work"
+}
+
 main() {
-    local here source installed identity identities work
+    local here source installed identity identities work cleanup
     here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
     source=${1:-"$here/Nano Preview.app"}
     installed='/Applications/Nano Preview.app'
@@ -59,11 +71,8 @@ main() {
     fi
 
     work=$(/usr/bin/mktemp -d /Applications/.nano-preview.XXXXXX) || fail 'Cannot stage an update in /Applications.'
-    # Keep the backup if rollback cannot put it back; never touch Nano's data.
-    trap 'if [[ -d "$work/previous.app" && ! -e "$installed" ]]; then
-              /bin/mv "$work/previous.app" "$installed" || { printf "Previous app kept at %s/previous.app\n" "$work" >&2; exit 1; }
-          fi
-          /bin/rm -rf -- "$work"' EXIT
+    printf -v cleanup 'cleanup_install %q %q' "$work" "$installed"
+    trap "$cleanup" EXIT
     /usr/bin/ditto "$source" "$work/staged.app"
     sign_preview "$work/staged.app" "$identity"
     if [[ -e "$installed" ]]; then

@@ -20,16 +20,17 @@ final class VoiceDictationHotkeyMonitor {
     private(set) var registrationError: String?
     private(set) var isCancelKeyRegistered = false
 
-    private var hotKeyRef: EventHotKeyRef?
-    private var cancelKeyRef: EventHotKeyRef?
-    private var handlerRef: EventHandlerRef?
+    // The main actor owns these handles until synchronous teardown.
+    nonisolated(unsafe) private var hotKeyRef: EventHotKeyRef?
+    nonisolated(unsafe) private var cancelKeyRef: EventHotKeyRef?
+    nonisolated(unsafe) private var handlerRef: EventHandlerRef?
     private var isDown = false
     private static let signature: OSType = 0x4E56_4443 // 'NVDC'
     private static let dictationHotKeyID: UInt32 = 1
     private static let cancelHotKeyID: UInt32 = 2
     static let escapeKeyCode: UInt32 = 53
 
-    isolated deinit {
+    deinit {
         if let hotKeyRef { UnregisterEventHotKey(hotKeyRef) }
         if let cancelKeyRef { UnregisterEventHotKey(cancelKeyRef) }
         if let handlerRef { RemoveEventHandler(handlerRef) }
