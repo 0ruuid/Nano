@@ -86,6 +86,20 @@ enum CodexQuotaError: LocalizedError, Equatable {
     }
 }
 
+enum CodexWeeklyQuota {
+    private static let days = 7
+    private static let day: TimeInterval = 24 * 60 * 60
+    static let duration = Double(days) * day
+
+    static func referencePercent(at date: Date, resetsAt: Date) -> Double? {
+        let offset = date.timeIntervalSince(resetsAt)
+        guard (-duration..<duration).contains(offset) else { return nil }
+        // The last reported reset also anchors the next week while Grafana refreshes.
+        let elapsedDays = Int((offset < 0 ? offset + duration : offset) / day)
+        return Double(elapsedDays) / Double(days - 1) * 100
+    }
+}
+
 enum CodexQuotaClient {
     private struct Response: Decodable {
         struct Payload: Decodable {
@@ -122,7 +136,7 @@ enum CodexQuotaClient {
         let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
         let rows = payload.result.filter { $0.metric["limit_id"] == "codex" }
         let weeks = rows.filter {
-            $0.metric["__name__"] == "codex_limit_window_seconds" && $0.number == 604_800
+            $0.metric["__name__"] == "codex_limit_window_seconds" && $0.number == CodexWeeklyQuota.duration
                 && (host.isEmpty || $0.metric["host"] == host)
         }
         guard let week = weeks.first else { throw CodexQuotaError.noWindow }

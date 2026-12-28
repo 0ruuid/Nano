@@ -33931,6 +33931,22 @@
         }
       }
     },
+    "Usage guide": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım referansı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用量参考"
+          }
+        }
+      }
+    },
     "Usage limit reached.": {
       "localizations": {
         "tr": {

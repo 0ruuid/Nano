@@ -46,6 +46,26 @@ final class IslandStateTests: XCTestCase {
         }
     }
 
+    func testCodexQuotaReferenceChangesAtDailyBoundariesAndResetsToZero() throws {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let reset = start.addingTimeInterval(7 * 86_400)
+        let percentages = [0, 100.0 / 6, 100.0 / 3, 50, 200.0 / 3, 500.0 / 6, 100]
+
+        func reference(_ date: Date) -> Double? {
+            CodexWeeklyQuota.referencePercent(at: date, resetsAt: reset)
+        }
+
+        XCTAssertNil(reference(start.addingTimeInterval(-1)))
+        for (day, expected) in percentages.enumerated() {
+            let boundary = start.addingTimeInterval(Double(day) * 86_400)
+            XCTAssertEqual(try XCTUnwrap(reference(boundary)), expected, accuracy: 0.000_001)
+            XCTAssertEqual(try XCTUnwrap(reference(boundary.addingTimeInterval(86_399))),
+                           expected, accuracy: 0.000_001)
+        }
+        XCTAssertEqual(reference(reset), 0)
+        XCTAssertNil(reference(reset.addingTimeInterval(7 * 86_400)))
+    }
+
     func testCodexQuotaUsesOnlyHTTPSAndKeepsCredentialsOutOfTheURL() throws {
         var connection = CodexQuotaConnection(address: "https://example.test:3443/grafana/",
                                               datasource: "source_123", organization: "2", username: "reader")

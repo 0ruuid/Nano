@@ -12,12 +12,18 @@ struct CodexQuotaSummary: View {
     private var track: Color { onIsland ? .white.opacity(0.12) : .primary.opacity(0.1) }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
+        Group {
             if let window = store.window {
-                if detail {
-                    breakdown(window, now: context.date)
-                } else {
-                    widget(window, now: context.date)
+                let start = window.resetsAt?.addingTimeInterval(-CodexWeeklyQuota.duration) ?? .now
+                TimelineView(.periodic(from: start, by: 60)) { context in
+                    let reference = window.resetsAt.flatMap {
+                        CodexWeeklyQuota.referencePercent(at: context.date, resetsAt: $0)
+                    }
+                    if detail {
+                        breakdown(window, reference: reference, now: context.date)
+                    } else {
+                        widget(window, reference: reference, now: context.date)
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: strip ? 4 : 9) {
@@ -52,7 +58,7 @@ struct CodexQuotaSummary: View {
         }
     }
 
-    private func breakdown(_ window: NanoUsageWindow, now: Date) -> some View {
+    private func breakdown(_ window: NanoUsageWindow, reference: Double?, now: Date) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(percent(window.remainingPercent))
@@ -66,10 +72,7 @@ struct CodexQuotaSummary: View {
             HStack(spacing: 8) {
                 provider
                 Spacer(minLength: 6)
-                Text("Used")
-                    .foregroundStyle(secondary)
-                Text(percent(window.usedPercent))
-                    .font(DashboardStyle.digits(13))
+                usageComparison(window, reference: reference)
             }
             Rectangle().fill(track).frame(height: 1)
                 .accessibilityHidden(true)
@@ -93,40 +96,72 @@ struct CodexQuotaSummary: View {
         .help(store.error ?? String(localized: "Refreshes automatically"))
     }
 
-    private func widget(_ window: NanoUsageWindow, now: Date) -> some View {
-        ViewThatFits(in: .horizontal) {
+    private func widget(_ window: NanoUsageWindow, reference: Double?, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: strip ? 2 : 8) {
             if strip {
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 8) {
-                        provider
-                        Spacer(minLength: 0)
-                        Text("\(percent(window.remainingPercent)) remaining")
-                            .font(DashboardStyle.digits(11))
-                            .fixedSize()
-                    }
-                    HStack(spacing: 8) {
-                        meter(window, height: 4)
-                        resetStatus(window, now: now)
-                            .fixedSize()
-                    }
-                }
-            }
-            VStack(alignment: .leading, spacing: strip ? 3 : 8) {
-                if strip {
-                    HStack(spacing: 6) {
+                HStack(spacing: 0) {
+                    ViewThatFits(in: .horizontal) {
+                        provider.fixedSize(horizontal: true, vertical: false)
                         Text(verbatim: "Codex").font(.system(size: 11, weight: .semibold))
-                        Spacer(minLength: 0)
-                        Text("\(percent(window.remainingPercent)) remaining").font(DashboardStyle.digits(11))
                     }
-                } else {
-                    provider
-                    Text("\(percent(window.remainingPercent)) remaining").font(DashboardStyle.digits(22))
+                    Spacer(minLength: 4)
+                    Text("\(percent(window.remainingPercent)) remaining")
+                        .font(DashboardStyle.digits(11))
+                        .fixedSize()
                 }
-                meter(window, height: strip ? 3 : 6)
+                if let reference {
+                    usageComparison(window, reference: reference)
+                }
+                meter(window, height: 3)
+                resetStatus(window, now: now)
+            } else {
+                provider
+                Text("\(percent(window.remainingPercent)) remaining").font(DashboardStyle.digits(22))
+                meter(window, height: 6)
+                if let reference {
+                    usageComparison(window, reference: reference)
+                }
                 resetStatus(window, now: now)
             }
         }
         .lineLimit(1)
+    }
+
+    @ViewBuilder
+    private func usageComparison(_ window: NanoUsageWindow, reference: Double?) -> some View {
+        let used = usageValue("Used", percent: window.usedPercent)
+        if let reference {
+            let guide = usageValue("Usage guide", percent: reference)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: strip ? 8 : 12) {
+                    used
+                    guide
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                if detail {
+                    VStack(alignment: .trailing, spacing: 4) {
+                        used
+                        guide
+                    }
+                } else {
+                    guide
+                }
+            }
+        } else {
+            used
+        }
+    }
+
+    private func usageValue(_ label: LocalizedStringKey, percent value: Double) -> some View {
+        HStack(spacing: 4) {
+            Text(label)
+                .font(.system(size: strip ? 10 : 11))
+                .foregroundStyle(secondary)
+            Text(percent(value))
+                .font(DashboardStyle.digits(detail ? 13 : 11))
+                .fixedSize()
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func meter(_ window: NanoUsageWindow, height: CGFloat) -> some View {
