@@ -46,10 +46,10 @@ final class IslandStateTests: XCTestCase {
         }
     }
 
-    func testCodexQuotaReferenceChangesAtDailyBoundariesAndResetsToZero() throws {
+    func testCodexQuotaReferenceIncludesTheCurrentDaysBudget() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let reset = start.addingTimeInterval(7 * 86_400)
-        let percentages = [0, 100.0 / 6, 100.0 / 3, 50, 200.0 / 3, 500.0 / 6, 100]
+        let percentages = [14.285_714, 28.571_429, 42.857_143, 57.142_857, 71.428_571, 85.714_286, 100]
 
         func reference(_ date: Date) -> Double? {
             CodexWeeklyQuota.referencePercent(at: date, resetsAt: reset)
@@ -62,7 +62,7 @@ final class IslandStateTests: XCTestCase {
             XCTAssertEqual(try XCTUnwrap(reference(boundary.addingTimeInterval(86_399))),
                            expected, accuracy: 0.000_001)
         }
-        XCTAssertEqual(reference(reset), 0)
+        XCTAssertEqual(try XCTUnwrap(reference(reset)), percentages[0], accuracy: 0.000_001)
         XCTAssertNil(reference(reset.addingTimeInterval(7 * 86_400)))
     }
 

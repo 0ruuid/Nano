@@ -96,7 +96,8 @@ enum CodexWeeklyQuota {
         guard (-duration..<duration).contains(offset) else { return nil }
         // The last reported reset also anchors the next week while Grafana refreshes.
         let elapsedDays = Int((offset < 0 ? offset + duration : offset) / day)
-        return Double(elapsedDays) / Double(days - 1) * 100
+        // The reference is the cumulative budget through the end of the current day.
+        return Double(elapsedDays + 1) / Double(days) * 100
     }
 }
 
