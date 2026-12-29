@@ -46,6 +46,32 @@ final class IslandStateTests: XCTestCase {
         }
     }
 
+    func testCodexQuotaSelectsTheSameAccountForUsageAndResetOnASharedHost() throws {
+        let host = "shared-host"
+        let first = quotaSeries(host: host, used: "54", account: "account-a")
+        let second = quotaSeries(host: host, used: "14", account: "account-b", reset: "1800003600")
+        let response = try quotaResponse(second + first)
+        XCTAssertThrowsError(try CodexQuotaClient.parse(response, host: host)) {
+            XCTAssertEqual($0 as? CodexQuotaError, .ambiguous)
+        }
+        let quota = try CodexQuotaClient.parse(response, host: host, account: " account-a ")
+        XCTAssertEqual(quota.remainingPercent, 46)
+        XCTAssertEqual(quota.resetsAt, Date(timeIntervalSince1970: 1_800_000_000))
+        let incomplete = try quotaResponse(Array(first.dropLast()) + second)
+        XCTAssertThrowsError(try CodexQuotaClient.parse(incomplete, host: host, account: "account-a")) {
+            XCTAssertEqual($0 as? CodexQuotaError, .incomplete)
+        }
+    }
+
+    func testCodexQuotaLoadsExistingGrafanaConnectionsWithoutAnAccount() throws {
+        let json = Data(#"{"address":"https://example.test","datasource":"metrics","organization":"2","host":"shared-host","authentication":"token","username":""}"#.utf8)
+        let saved = try JSONDecoder().decode(CodexQuotaConnection.self, from: json)
+        XCTAssertNil(saved.account)
+        var updated = saved
+        updated.account = "account-a"
+        XCTAssertTrue(updated.canReuseSecret(from: saved))
+    }
+
     func testCodexQuotaReferenceIncludesTheCurrentDaysBudget() throws {
         let start = Date(timeIntervalSince1970: 1_800_000_000)
         let reset = start.addingTimeInterval(7 * 86_400)
@@ -117,10 +143,13 @@ final class IslandStateTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["status": "success", "data": ["resultType": "vector", "result": rows]])
     }
 
-    private func quotaSeries(host: String, used: String, window: String = "weekly", length: String = "604800") -> [[String: Any]] {
-        ["window_seconds": length, "used_percent": used, "reset_timestamp_seconds": "1800000000"].map { name, value in
-            ["metric": ["__name__": "codex_limit_\(name)", "host": host, "limit_id": "codex", "limit_name": "example", "window": window],
-             "value": [1_700_000_000, value] as [Any]]
+    private func quotaSeries(host: String, used: String, window: String = "weekly", length: String = "604800",
+                             account: String? = nil, reset: String = "1800000000") -> [[String: Any]] {
+        let samples = [("window_seconds", length), ("used_percent", used), ("reset_timestamp_seconds", reset)]
+        return samples.map { name, value in
+            var labels = ["__name__": "codex_limit_\(name)", "host": host, "limit_id": "codex", "limit_name": "example", "window": window]
+            labels["account"] = account
+            return ["metric": labels, "value": [1_700_000_000, value] as [Any]]
         }
     }
 

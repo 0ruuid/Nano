@@ -20,6 +20,7 @@ struct CodexQuotaConnection: Codable, Sendable {
     var host = ""
     var authentication: Authentication = .basic
     var username = ""
+    var account: String?
 
     func request(secret: String) throws -> URLRequest {
         let address = address.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -78,7 +79,7 @@ enum CodexQuotaError: LocalizedError, Equatable {
         case .denied: String(localized: "Grafana denied access. Check the credentials and data source permissions.")
         case .invalidResponse: String(localized: "Grafana did not return a valid quota response.")
         case .noWindow: String(localized: "No seven-day Codex quota was found.")
-        case .ambiguous: String(localized: "Several seven-day quotas matched. Specify a host or check for duplicate series.")
+        case .ambiguous: String(localized: "Several seven-day quotas matched. Enter the account label and, if needed, the host label.")
         case .incomplete: String(localized: "The quota or reset time is missing or invalid.")
         case .keychain: String(localized: "Nano could not access the saved Grafana credentials in Keychain.")
         case .network: String(localized: "Could not reach Grafana. Check the address and try again.")
@@ -137,19 +138,21 @@ enum CodexQuotaClient {
         }
     }
 
-    static func parse(_ data: Data, host: String) throws -> NanoUsageWindow {
+    static func parse(_ data: Data, host: String, account: String? = nil) throws -> NanoUsageWindow {
         guard let response = try? JSONDecoder().decode(Response.self, from: data),
               response.status == "success", let payload = response.data, payload.resultType == "vector"
         else { throw CodexQuotaError.invalidResponse }
         let host = host.trimmingCharacters(in: .whitespacesAndNewlines)
+        let account = account?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let rows = payload.result.filter { $0.metric["limit_id"] == "codex" }
         let weeks = rows.filter {
             $0.metric["__name__"] == "codex_limit_window_seconds" && $0.number == CodexWeeklyQuota.duration
                 && (host.isEmpty || $0.metric["host"] == host)
+                && (account.isEmpty || $0.metric["account"] == account)
         }
         guard let week = weeks.first else { throw CodexQuotaError.noWindow }
         guard weeks.count == 1 else { throw CodexQuotaError.ambiguous }
-        let keys = ["host", "limit_id", "limit_name", "window"]
+        let keys = ["host", "account", "limit_id", "limit_name", "window"]
         func value(_ name: String) throws -> Double {
             let rows = rows.filter { row in
                 row.metric["__name__"] == name && keys.allSatisfy { row.metric[$0] == week.metric[$0] }
@@ -171,7 +174,7 @@ enum CodexQuotaClient {
         guard let response = response as? HTTPURLResponse else { throw CodexQuotaError.invalidResponse }
         if [401, 403].contains(response.statusCode) { throw CodexQuotaError.denied }
         guard response.statusCode == 200 else { throw CodexQuotaError.invalidResponse }
-        return try parse(data, host: connection.host)
+        return try parse(data, host: connection.host, account: connection.account)
     }
 }
 

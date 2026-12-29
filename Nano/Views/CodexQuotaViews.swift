@@ -385,6 +385,10 @@ struct CodexQuotaSettingsPane: View {
                     field("Grafana address", text: $connection.address, prompt: "https://grafana.example.com")
                     field("Data source UID", text: $connection.datasource)
                     field("Organization ID", text: $connection.organization, prompt: "Optional")
+                    field("Account label", text: Binding(
+                        get: { connection.account ?? "" },
+                        set: { connection.account = $0.isEmpty ? nil : $0 }
+                    ), prompt: "Optional")
                     field("Host label", text: $connection.host, prompt: "Optional")
                     SettingsRow("Authentication") {
                         Picker("Authentication", selection: $connection.authentication) {
@@ -405,7 +409,7 @@ struct CodexQuotaSettingsPane: View {
                     }
                 }
                 .disabled(connecting)
-                SettingsRow("Test and save", subtitle: "If more than one seven-day quota matches, fill in the host label.") {
+                SettingsRow("Test and save", subtitle: "Use the account name shown in the Grafana legend when multiple accounts share a host.") {
                     if store.isConfigured {
                         Button("Disconnect", role: .destructive) { confirmsDisconnect = true }
                             .disabled(connecting)
@@ -413,7 +417,7 @@ struct CodexQuotaSettingsPane: View {
                     Button(connecting ? "Connecting…" : "Test and save", action: connect)
                         .disabled(connecting)
                 }
-                if let message {
+                if let message = message ?? store.error {
                     Text(message).font(.system(size: 11)).foregroundStyle(.orange)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)

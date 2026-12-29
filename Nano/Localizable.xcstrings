@@ -4271,6 +4271,22 @@
         }
       }
     },
+    "Account label": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hesap etiketi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账号标签"
+          }
+        }
+      }
+    },
     "Account or billing problem. Check your account.": {
       "localizations": {
         "tr": {
@@ -15387,22 +15403,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "空闲"
-          }
-        }
-      }
-    },
-    "If more than one seven-day quota matches, fill in the host label.": {
-      "localizations": {
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Birden fazla yedi günlük kota eşleşirse host etiketini gir."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "若匹配到多个七天额度，请填写 Host 标签。"
           }
         }
       }
@@ -28473,18 +28473,18 @@
         }
       }
     },
-    "Several seven-day quotas matched. Specify a host or check for duplicate series.": {
+    "Several seven-day quotas matched. Enter the account label and, if needed, the host label.": {
       "localizations": {
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Birden fazla yedi günlük kota eşleşti. Bir host belirt veya yinelenen serileri kontrol et."
+            "value": "Birden fazla yedi günlük kota eşleşti. Hesap etiketini ve gerekirse host etiketini gir."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "匹配到多个七天额度。请指定 Host，或检查是否有重复的指标序列。"
+            "value": "匹配到多个七天额度。请填写账号标签，必要时再填写 Host 标签。"
           }
         }
       }
@@ -34359,6 +34359,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "请使用 HTTPS；只有这台 Mac 上的本地服务器（localhost）可以使用 HTTP。"
+          }
+        }
+      }
+    },
+    "Use the account name shown in the Grafana legend when multiple accounts share a host.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birden fazla hesap aynı hostu kullanıyorsa Grafana grafiğindeki hesap adını gir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多个账号共用 Host 时，请填写 Grafana 图例里的账号名。"
           }
         }
       }
